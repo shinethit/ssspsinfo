@@ -20,8 +20,10 @@ interface AdminNavigationProps {
 export default function AdminNavigation({ navItems, activeTab, onSelectTab, role, email, onChangePassword, onLogout }: AdminNavigationProps) {
   return (
     <>
-      {/* Sidebar */}
-      <aside className="hidden lg:flex w-72 flex-col bg-white border-r border-slate-200 fixed inset-y-0 z-20 shadow-xs">
+      {/* Sidebar — v24.22 docking: fixed to the viewport's left edge,
+          starting below the fixed h-16 Layout header (top-16) so the
+          dark title block is never covered by it. */}
+      <aside className="hidden lg:flex w-72 flex-col bg-white border-r border-slate-200 fixed left-0 top-16 bottom-0 z-20 shadow-xs">
         <div className="p-5 border-b border-slate-200 bg-gradient-to-br from-sky-950 via-sky-900 to-slate-900 text-white">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-emerald-500/20 border border-emerald-400/30 rounded-xl">

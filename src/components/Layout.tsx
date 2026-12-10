@@ -77,6 +77,19 @@ export default function Layout() {
   }, [sidebarOpen]);
   const location = useLocation();
   const navigate = useNavigate();
+  // v24.22: the admin route shows only its own sidebar (AdminNavigation) —
+  // the site sidebar is suppressed here and the content offset below is
+  // removed with it. Exactly one route matches: '/admin' (there are no
+  // '/admin/*' sub-routes; the '/admin/' prefix keeps the rule true if
+  // one is ever added, without matching any public route).
+  const isAdminRoute = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+  // v24.22: a drawer left open on a public page must not survive onto
+  // the admin route, where there is no drawer to close it from (the
+  // hamburger is hidden there too) — and the body-scroll lock above
+  // must not stay engaged with no drawer open.
+  useEffect(() => {
+    if (isAdminRoute) setSidebarOpen(false);
+  }, [isAdminRoute]);
   // v24.15 (P15): back goes -1 only when in-app navigation happened since
   // load, else '/' — window.history.length counts the whole tab session.
   const goBack = useInAppBack();
@@ -147,14 +160,20 @@ export default function Layout() {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(prev => !prev)}
-              aria-label="Toggle Sidebar Navigation"
-              className="p-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-sky-900 transition focus:outline-hidden focus:ring-2 focus:ring-sky-500 cursor-pointer shrink-0"
-            >
-              {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
+            {/* v24.22: hidden on the admin route — the site drawer is
+                suppressed there, so the button would open nothing. The
+                admin page's own tab/logout controls live in its header
+                (phones) and sidebar (desktop). */}
+            {!isAdminRoute && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(prev => !prev)}
+                aria-label="Toggle Sidebar Navigation"
+                className="p-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-sky-900 transition focus:outline-hidden focus:ring-2 focus:ring-sky-500 cursor-pointer shrink-0"
+              >
+                {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              </button>
+            )}
 
             <Link
               to="/"
@@ -196,7 +215,7 @@ export default function Layout() {
         2. SIDEBAR NAVIGATION
       */}
       {/* Mobile Backdrop Overlay */}
-      {sidebarOpen && (
+      {sidebarOpen && !isAdminRoute && (
         <div
           onClick={closeSidebar}
           className="fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-40 lg:hidden transition-opacity print:hidden"
@@ -204,7 +223,8 @@ export default function Layout() {
         />
       )}
 
-      {/* Sidebar Container */}
+      {/* Sidebar Container — v24.22: suppressed on the admin route. */}
+      {!isAdminRoute && (
       <aside
         className={`fixed top-16 bottom-0 left-0 w-64 bg-white border-r border-slate-200 z-50 flex flex-col justify-between overflow-y-auto transition-transform duration-300 ease-in-out shadow-lg lg:shadow-none print:hidden ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
@@ -346,6 +366,7 @@ export default function Layout() {
           </div>
         </div>
       </aside>
+      )}
 
       {/* 
         3. MAIN CONTENT AREA
@@ -355,13 +376,20 @@ export default function Layout() {
           Admin Console bar could never stick to the page scroll and the
           admin content scrolled underneath it instead. 'clip' still stops
           horizontal overflow but is not a scroll container, so sticky works. */}
-      <div className="pt-16 lg:pl-64 print:pt-0 print:pl-0 flex flex-col flex-1 w-full max-w-full overflow-x-clip min-h-screen">
+      {/* v24.22: no lg:pl-64 on the admin route — the site sidebar is
+          gone there, so the offset would leave a 256px empty strip. */}
+      <div className={`${isAdminRoute ? 'pt-16' : 'pt-16 lg:pl-64'} print:pt-0 print:pl-0 flex flex-col flex-1 w-full max-w-full overflow-x-clip min-h-screen`}>
         {/* Real-time Admin News Ticker (စာတန်းပြေး ကြေညာချက်) — v24.10: hidden on
             /admin so the admin screens keep that vertical space for their own
             content; the ticker is public news, not admin tooling. */}
         {!location.pathname.startsWith('/admin') && <NewsTickerBar />}
 
-        <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 overflow-x-clip">
+        {/* v24.22 docking: on the admin route the column is full-width
+            with no horizontal padding — Admin.tsx supplies its own
+            padding and its lg:pl-72 offset, so admin content starts
+            exactly past the docked 288px sidebar. Public routes keep
+            the centered max-w-5xl column. */}
+        <main className={isAdminRoute ? 'w-full py-6 sm:py-10 flex-1 overflow-x-clip' : 'w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 overflow-x-clip'}>
           <Outlet />
         </main>
 
