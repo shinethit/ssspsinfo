@@ -109,17 +109,17 @@ export default function AdminTickersTab({ tickers, onRefresh }: AdminTickersTabP
             <textarea required rows={3} value={tickerText} onChange={e => setTickerText(e.target.value)} placeholder="အရေးကြီး သတင်းစကား..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-bold text-slate-700 mb-1">အရေးကြီးမှု အဆင့်</label>
-              <select value={tickerPriority} onChange={e => setTickerPriority(e.target.value as any)} className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+              <select value={tickerPriority} onChange={e => setTickerPriority(e.target.value as any)} className="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
                 <option value="info">🔵 သာမန် (Info)</option>
                 <option value="warning">🟡 သတိပေးချက် (Warning)</option>
                 <option value="urgent">🔴 အရေးပေါ် (Urgent)</option>
               </select>
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-bold text-slate-700 mb-1">ချိတ်ဆက်မည့် Link</label>
-              <input value={tickerLink} onChange={e => setTickerLink(e.target.value)} placeholder="/announcements..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+              <input value={tickerLink} onChange={e => setTickerLink(e.target.value)} placeholder="/announcements..." className="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
             </div>
           </div>
           <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">

@@ -118,16 +118,16 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
             {formErrors.title && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.title.message)}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-bold text-slate-700 mb-1">ကဏ္ဍ *</label>
-              <select {...announcementForm.register('category')} className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+              <select {...announcementForm.register('category')} className="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
                 {ANNOUNCEMENT_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
               {formErrors.category && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.category.message)}</p>}
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-bold text-slate-700 mb-1">ရက်စွဲ *</label>
-              <input type="date" {...announcementForm.register('eventDate')} className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+              <input type="date" {...announcementForm.register('eventDate')} className="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
               {formErrors.eventDate && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.eventDate.message)}</p>}
             </div>
           </div>

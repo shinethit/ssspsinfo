@@ -88,8 +88,8 @@ export default function AdminGalleryManager() {
         </h3>
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
-            <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="ဓာတ်ပုံ ခေါင်းစဉ်" className="p-2.5 border rounded-xl text-sm" />
-            <input required value={album} onChange={e => setAlbum(e.target.value)} placeholder="အယ်လ်ဘမ် (ဥပမာ - အားကစားပွဲ)" className="p-2.5 border rounded-xl text-sm" />
+            <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="ဓာတ်ပုံ ခေါင်းစဉ်" className="min-w-0 p-2.5 border rounded-xl text-sm" />
+            <input required value={album} onChange={e => setAlbum(e.target.value)} placeholder="အယ်လ်ဘမ် (ဥပမာ - အားကစားပွဲ)" className="min-w-0 p-2.5 border rounded-xl text-sm" />
           </div>
           <ImageUploadDropzone
             value={imageUrl}

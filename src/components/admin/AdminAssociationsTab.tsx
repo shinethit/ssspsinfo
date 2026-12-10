@@ -101,33 +101,33 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-bold text-slate-700 mb-1">အသင်းအဖွဲ့ အမည် *</label>
             <input {...associationForm.register('name')} placeholder="အသင်းအမည်..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
             {formErrors.name && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.name.message)}</p>}
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-bold text-slate-700 mb-1">မြို့နယ်</label>
             <input {...associationForm.register('township')} placeholder="ဥပမာ - တောင်ကြီး" className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-bold text-slate-700 mb-1">ဖုန်းနံပါတ်</label>
             <input type="tel" inputMode="tel" {...associationForm.register('phone')} placeholder="09..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-bold text-slate-700 mb-1">အီးမေးလ်</label>
             <input type="email" {...associationForm.register('email')} placeholder="example@mail.com" className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
             {formErrors.email && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.email.message)}</p>}
           </div>
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <label className="block text-xs font-bold text-slate-700 mb-1">လိပ်စာ</label>
             <input {...associationForm.register('address')} placeholder="အသင်းရုံး လိပ်စာ..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <label className="block text-xs font-bold text-slate-700 mb-1">ဖော်ပြချက်</label>
             <input {...associationForm.register('description')} placeholder="အသင်းအကြောင်း အကျဉ်းချုပ်..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs font-bold text-slate-700 mb-1">Logo URL</label>
             <input {...associationForm.register('logoUrl')} placeholder="https://..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
@@ -143,24 +143,38 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
               + အဖွဲ့ဝင် ထပ်ထည့်ရန်
             </button>
           </div>
-          <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-96 overflow-y-auto overflow-x-hidden pr-1">
             {memberFields.map((field, index) => (
-              <div key={field.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 grid sm:grid-cols-5 gap-2.5 items-center">
-                <div>
-                  <input {...associationForm.register(`members.${index}.name` as const)} placeholder="အမည် *" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
-                  {formErrors.members?.[index]?.name && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.members[index]?.name?.message)}</p>}
-                </div>
-                <div>
-                  <input {...associationForm.register(`members.${index}.role` as const)} placeholder="ရာထူး *" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
-                  {formErrors.members?.[index]?.role && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.members[index]?.role?.message)}</p>}
-                </div>
-                <input {...associationForm.register(`members.${index}.school` as const)} placeholder="ကိုယ်စားပြုကျောင်း" className="min-h-[40px] p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
-                <input type="tel" inputMode="tel" {...associationForm.register(`members.${index}.phone` as const)} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
-                <div className="flex items-center gap-1.5">
-                  <input {...associationForm.register(`members.${index}.photoUrl` as const)} placeholder="ပုံ Link" className="min-h-[40px] flex-1 p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+              <div key={field.id} className="min-w-0 p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <h5 className="text-xs font-extrabold text-slate-800">အဖွဲ့ဝင် #{index + 1}</h5>
                   {memberFields.length > 1 && (
                     <button type="button" onClick={() => removeMember(index)} className="min-h-[40px] min-w-[40px] p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                   )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  <div className="min-w-0">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">အမည် *</label>
+                    <input {...associationForm.register(`members.${index}.name` as const)} placeholder="အမည် *" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                    {formErrors.members?.[index]?.name && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.members[index]?.name?.message)}</p>}
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">ရာထူး *</label>
+                    <input {...associationForm.register(`members.${index}.role` as const)} placeholder="ရာထူး *" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                    {formErrors.members?.[index]?.role && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.members[index]?.role?.message)}</p>}
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">ကိုယ်စားပြုကျောင်း</label>
+                    <input {...associationForm.register(`members.${index}.school` as const)} placeholder="ကိုယ်စားပြုကျောင်း" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">ဖုန်းနံပါတ်</label>
+                    <input type="tel" inputMode="tel" {...associationForm.register(`members.${index}.phone` as const)} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">ပုံ Link</label>
+                    <input {...associationForm.register(`members.${index}.photoUrl` as const)} placeholder="ပုံ Link" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                  </div>
                 </div>
               </div>
             ))}

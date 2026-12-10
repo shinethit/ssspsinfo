@@ -160,22 +160,22 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
         {/* TAB 1: BASIC INFO */}
         {activeTab === 'basic' && (
           <div className="grid sm:grid-cols-2 gap-5 animate-in fade-in">
-            <div className="sm:col-span-2">
+            <div className="min-w-0 sm:col-span-2">
               <ImageUploadDropzone value={schoolForm.watch('logoUrl') || ''} onChange={(url) => schoolForm.setValue('logoUrl', url)} label="ကျောင်း Logo / အမှတ်တံဆိပ်" folder="shan-state-schools" onOpenSettings={handleOpenCloudinarySettings} />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-600 mb-1">ကျောင်းအမည် *</label>
               <input {...schoolForm.register('name')} placeholder="ကျောင်းအမည်" className="w-full p-2.5 border rounded-lg text-sm focus:border-sky-500 outline-none" />
               {formErrors.name && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.name.message)}</p>}
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-600 mb-1">ကျောင်းအဆင့် *</label>
               <select {...schoolForm.register('level')} className="w-full p-2.5 border rounded-lg text-sm bg-white font-bold focus:border-sky-500 outline-none">
                 {schoolLevels.map((l) => <option key={l.id} value={l.name}>{l.name}</option>)}
               </select>
               {formErrors.level && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.level.message)}</p>}
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-600 mb-1">ကျောင်း အခြေအနေ</label>
               <select {...schoolForm.register('status')} className="w-full p-2.5 border rounded-lg text-sm bg-white focus:border-sky-500 outline-none">
                 <option value="active">🟢 လည်ပတ်ဆဲ (Active)</option>
@@ -189,26 +189,26 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
                 toggle paths, which record a real transaction. The year and
                 payment-date fields stay: they describe the fee, not its
                 paid state. */}
-            <div className="space-y-3 p-3 border rounded-xl bg-slate-50">
+            <div className="min-w-0 space-y-3 p-3 border rounded-xl bg-slate-50">
               <div className="grid grid-cols-2 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-sm font-semibold text-slate-600 mb-1">ပညာသင်နှစ် (Academic Year)</label>
-                  <input type="text" {...schoolForm.register('feeAcademicYear')} placeholder="ဥပမာ - ၂၀၂၄-၂၀၂၅" className="min-h-[40px] w-full p-2 border rounded-lg text-sm bg-white" />
+                  <input type="text" {...schoolForm.register('feeAcademicYear')} placeholder="ဥပမာ - ၂၀၂၄-၂၀၂၅" className="min-h-[40px] w-full min-w-0 p-2 border rounded-lg text-sm bg-white" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-sm font-semibold text-slate-600 mb-1">သွင်းသည့် ရက်စွဲ (Payment Date)</label>
-                  <input type="date" {...schoolForm.register('feePaidDate')} className="min-h-[40px] w-full p-2 border rounded-lg text-sm bg-white" />
+                  <input type="date" {...schoolForm.register('feePaidDate')} className="min-h-[40px] w-full min-w-0 p-2 border rounded-lg text-sm bg-white" />
                 </div>
               </div>
             </div>
 
-            <div className="sm:col-span-2 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+            <div className="min-w-0 sm:col-span-2 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
                <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5"><MapPin className="w-4 h-4 text-sky-600" /> တည်နေရာ</h4>
                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <input {...schoolForm.register('address')} placeholder="ကျောင်းလိပ်စာ" className="w-full p-2.5 border rounded-lg text-sm bg-white" />
-                  <input {...schoolForm.register('township')} placeholder="မြို့နယ်" className="w-full p-2.5 border rounded-lg text-sm bg-white" />
-                  <input {...schoolForm.register('city')} placeholder="မြို့" className="w-full p-2.5 border rounded-lg text-sm bg-white" />
-                  <select {...schoolForm.register('zone')} className="w-full p-2.5 border rounded-lg text-sm bg-white">
+                  <input {...schoolForm.register('address')} placeholder="ကျောင်းလိပ်စာ" className="w-full min-w-0 p-2.5 border rounded-lg text-sm bg-white" />
+                  <input {...schoolForm.register('township')} placeholder="မြို့နယ်" className="w-full min-w-0 p-2.5 border rounded-lg text-sm bg-white" />
+                  <input {...schoolForm.register('city')} placeholder="မြို့" className="w-full min-w-0 p-2.5 border rounded-lg text-sm bg-white" />
+                  <select {...schoolForm.register('zone')} className="w-full min-w-0 p-2.5 border rounded-lg text-sm bg-white">
                     <option value="">- ဇုန် ရွေးပါ -</option>
                     {/* v24.15 (P17): a non-standard zone (e.g. from Excel import)
                         is kept as an extra option for the whole edit session —
@@ -229,8 +229,8 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
                </div>
             </div>
 
-            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4 bg-sky-50/50 p-4 rounded-xl border border-sky-100">
-              <div>
+            <div className="min-w-0 sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4 bg-sky-50/50 p-4 rounded-xl border border-sky-100">
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">ကျောင်းသားဦးရေ Range</label>
                 <select 
                   {...schoolForm.register('studentRange')} 
@@ -246,7 +246,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
                   ))}
                 </select>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">တိကျသော ဦးရေ</label>
                 {/* v24.16 follow-up (P1): type="text" + inputMode so Myanmar
                     digits (၅၀၀) and commas can be typed — type="number"
@@ -271,7 +271,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
                   className="w-full p-2.5 border rounded-lg text-sm bg-white" 
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">နှစ်စဉ်ကြေး (ကျပ်)</label>
                 {/* v24.16 follow-up (P1): type="text" + inputMode="decimal"
                     so Myanmar digits can be typed; Admin onSchoolSubmit
@@ -290,7 +290,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
         {/* TAB 2: PHONES */}
         {activeTab === 'phones' && (
           <div className="grid sm:grid-cols-2 gap-5 animate-in fade-in">
-            <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
+            <div className="min-w-0 border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Phone className="w-4 h-4 text-sky-600"/> ကျောင်း ဖုန်း</h4>
                 <button type="button" onClick={() => setExtraSchoolPhones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
@@ -305,7 +305,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
               ))}
             </div>
 
-            <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
+            <div className="min-w-0 border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> တည်ထောင်သူ ဖုန်း</h4>
                 <button type="button" onClick={() => setExtraFounderPhones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
@@ -321,7 +321,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
               ))}
             </div>
 
-            <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
+            <div className="min-w-0 border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> စီမံအုပ်ချုပ်သူ ဖုန်း</h4>
                 <button type="button" onClick={() => setExtraAdminPhones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
@@ -342,7 +342,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
         {/* TAB 3: PERSONS & NOTES */}
         {activeTab === 'persons' && (
           <div className="grid sm:grid-cols-2 gap-5 animate-in fade-in">
-            <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
+            <div className="min-w-0 border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> တာဝန်ခံ (၁)</h4>
                 <button type="button" onClick={() => setExtraCoord1Phones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
@@ -358,7 +358,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
               ))}
             </div>
 
-            <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
+            <div className="min-w-0 border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> တာဝန်ခံ (၂)</h4>
                 <button type="button" onClick={() => setExtraCoord2Phones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
@@ -374,7 +374,7 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
               ))}
             </div>
 
-            <div className="sm:col-span-2 space-y-2">
+            <div className="min-w-0 sm:col-span-2 space-y-2">
                <label className="block text-xs font-semibold text-slate-600">ကျောင်းဘက်မှ မှတ်ချက်</label>
                <textarea {...schoolForm.register('schoolNote')} rows={2} placeholder="မှတ်ချက်..." className="w-full p-2.5 border rounded-lg text-sm focus:border-sky-500 outline-none" />
             </div>

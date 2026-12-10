@@ -155,22 +155,22 @@ export default function AdminEventManager() {
           <Plus className="w-5 h-5 text-sky-600" /> {editingEventId ? 'ပွဲ/အခမ်းအနား ပြင်ဆင်ရန်' : 'ပွဲ/အခမ်းအနား အသစ် တင်ရန်'}
         </h3>
         <form onSubmit={handleCreate} className="grid sm:grid-cols-2 gap-4">
-          <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="ပွဲ/အခမ်းအနား ခေါင်းစဉ်" className="p-2.5 border rounded-xl text-sm" />
-          <input required type="date" value={date} onChange={e => setDate(e.target.value)} className="p-2.5 border rounded-xl text-sm" />
-          <input required value={location} onChange={e => setLocation(e.target.value)} placeholder="နေရာ (ဥပမာ - တောင်ကြီးမြို့)" className="p-2.5 border rounded-xl text-sm sm:col-span-2" />
-          <select value={zone} onChange={e => setZone(e.target.value)} className="p-2.5 border rounded-xl text-sm sm:col-span-2 bg-white">
+          <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="ပွဲ/အခမ်းအနား ခေါင်းစဉ်" className="min-w-0 p-2.5 border rounded-xl text-sm" />
+          <input required type="date" value={date} onChange={e => setDate(e.target.value)} className="min-w-0 p-2.5 border rounded-xl text-sm" />
+          <input required value={location} onChange={e => setLocation(e.target.value)} placeholder="နေရာ (ဥပမာ - တောင်ကြီးမြို့)" className="min-w-0 p-2.5 border rounded-xl text-sm sm:col-span-2" />
+          <select value={zone} onChange={e => setZone(e.target.value)} className="min-w-0 p-2.5 border rounded-xl text-sm sm:col-span-2 bg-white">
             <option value="">- ဇုန် မသတ်မှတ် (Association-wide / အားလုံးအတွက်) -</option>
             {STANDARD_ZONES.map(z => <option key={z} value={z}>{z}</option>)}
           </select>
-          <select value={eventType} onChange={e => setEventType(e.target.value as 'general' | 'festival' | 'sport' | 'school_activity')} className="p-2.5 border rounded-xl text-sm sm:col-span-2 bg-white" title="ပွဲ အမျိုးအစား">
+          <select value={eventType} onChange={e => setEventType(e.target.value as 'general' | 'festival' | 'sport' | 'school_activity')} className="min-w-0 p-2.5 border rounded-xl text-sm sm:col-span-2 bg-white" title="ပွဲ အမျိုးအစား">
             <option value="general">အမျိုးအစား: အထွေထွေ</option>
             <option value="festival">အမျိုးအစား: ပွဲ/အခမ်းအနား</option>
             <option value="sport">အမျိုးအစား: အားကစား</option>
             <option value="school_activity">အမျိုးအစား: ကျောင်း Activity</option>
           </select>
-          <input type="number" min="1" step="1" value={capacity} onChange={e => setCapacity(e.target.value)} placeholder="လူဦးရေ ကန့်သတ်ချက် (Optional — ဥပမာ 100)" className="p-2.5 border rounded-xl text-sm sm:col-span-2" />
-          <textarea required value={description} onChange={e => setDescription(e.target.value)} placeholder="အသေးစိတ် အကြောင်းအရာ" rows={2} className="p-2.5 border rounded-xl text-sm sm:col-span-2" />
-          <div className="flex gap-2 sm:col-span-2">
+          <input type="number" min="1" step="1" value={capacity} onChange={e => setCapacity(e.target.value)} placeholder="လူဦးရေ ကန့်သတ်ချက် (Optional — ဥပမာ 100)" className="min-w-0 p-2.5 border rounded-xl text-sm sm:col-span-2" />
+          <textarea required value={description} onChange={e => setDescription(e.target.value)} placeholder="အသေးစိတ် အကြောင်းအရာ" rows={2} className="min-w-0 p-2.5 border rounded-xl text-sm sm:col-span-2" />
+          <div className="min-w-0 flex gap-2 sm:col-span-2">
             <button type="submit" disabled={isSubmitting} className="bg-sky-900 text-white px-6 py-2.5 rounded-xl font-bold text-sm justify-self-start">
               {isSubmitting ? 'တင်နေပါသည်...' : editingEventId ? 'ပြင်ဆင်ချက် သိမ်းမည်' : 'ပွဲ/အခမ်းအနား တင်မည်'}
             </button>

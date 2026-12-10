@@ -98,14 +98,14 @@ export default function AdminDocumentManager() {
           <FolderOpen className="w-5 h-5 text-amber-600" /> {editingDocId ? 'စာရွက်စာတမ်း ပြင်ဆင်ရန်' : 'စာရွက်စာတမ်း အသစ်တင်ရန်'}
         </h3>
         <form onSubmit={handleCreate} className="grid sm:grid-cols-2 gap-4">
-          <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="စာရွက်စာတမ်း အမည်" className="p-2.5 border rounded-xl text-sm sm:col-span-2" />
-          <select value={category} onChange={e => setCategory(e.target.value)} className="p-2.5 border rounded-xl text-sm">
+          <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="စာရွက်စာတမ်း အမည်" className="min-w-0 p-2.5 border rounded-xl text-sm sm:col-span-2" />
+          <select value={category} onChange={e => setCategory(e.target.value)} className="min-w-0 p-2.5 border rounded-xl text-sm">
             <option value="စည်းမျဉ်း">စည်းမျဉ်း</option>
             <option value="ဖောင်ပုံစံ">ဖောင်ပုံစံ</option>
             <option value="အစီရင်ခံစာ">အစီရင်ခံစာ</option>
           </select>
-          <input required type="url" value={fileUrl} onChange={e => setFileUrl(e.target.value)} placeholder="ဖိုင် Link (ဥပမာ - Google Drive Link)" className="p-2.5 border rounded-xl text-sm" />
-          <div className="flex gap-2 sm:col-span-2">
+          <input required type="url" value={fileUrl} onChange={e => setFileUrl(e.target.value)} placeholder="ဖိုင် Link (ဥပမာ - Google Drive Link)" className="min-w-0 p-2.5 border rounded-xl text-sm" />
+          <div className="min-w-0 flex gap-2 sm:col-span-2">
             <button type="submit" disabled={isSubmitting} className="bg-amber-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm justify-self-start">
               {isSubmitting ? 'တင်နေပါသည်...' : editingDocId ? 'ပြင်ဆင်ချက် သိမ်းမည်' : 'စာရွက်စာတမ်း တင်မည်'}
             </button>
