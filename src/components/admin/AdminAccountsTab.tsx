@@ -6,7 +6,7 @@ import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail, signOu
 import { toast } from 'sonner';
 import { confirmDialog } from '../../components/ConfirmModal';
 import { AdminUser, School } from '../../types';
-import { mapFirebaseAuthError } from '../../lib/adminAuth';
+import { mapFirebaseAuthError, sendAdminPasswordReset } from '../../lib/adminAuth';
 import { recordAuditLog } from '../../lib/audit';
 import { Trash2, UserCog } from 'lucide-react';
 
@@ -41,6 +41,9 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
   // v24.16 (C-5.3): changing a role used to need delete + re-create. The
   // dropdown below updates the admins doc's role field directly.
   const [changingRoleId, setChangingRoleId] = useState<string | null>(null);
+  // v24.20: in-flight password-reset send per admin row (mirrors
+  // changingRoleId above) — the row's button is disabled while sending.
+  const [sendingResetId, setSendingResetId] = useState<string | null>(null);
 
   const handleChangeAdminRole = async (a: AdminUser, newRole: 'admin' | 'moderator') => {
     if (a.role === newRole || changingRoleId) return;
@@ -99,6 +102,24 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
       await recordAuditLog({ action: 'update', entityType: 'admin', entityId: s.id, entityName: s.name, details: `ကျောင်း အကောင့် စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း email ပို့ခြင်း (${s.accountEmail})` });
       toast.success('စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း email ပို့ပြီးပါပြီ');
     } catch (e) { toast.error('email ပို့၍မရပါ'); }
+  };
+
+  // v24.20: send a password-reset email to another admin's account via
+  // the shared function. Do NOT recordAuditLog here: sendAdminPasswordReset
+  // already audit-logs internally (v24.13 A6), so logging here would log
+  // every reset twice. The signed-in admin's own row hides this button
+  // (self uses the existing "စကားဝှက် ပြောင်းမည်" flow).
+  const handleSendAdminPasswordReset = async (a: AdminUser) => {
+    if (!isAdmin) { toast.error('Admin သာ ခွင့်ပြုချက်ရှိသည်'); return; }
+    if (!a.email) { toast.error('ဤအကောင့်တွင် email မရှိပါ'); return; }
+    if (sendingResetId === a.id) return;
+    if (!(await confirmDialog(`"${a.name || a.email}" ၏ ${a.email} သို့ စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း email ပို့ပါမည်။ သေချာပါသလား?`))) return;
+    setSendingResetId(a.id);
+    try {
+      const res = await sendAdminPasswordReset(a.email);
+      if (!res.success) { toast.error(res.error || 'email ပို့၍မရပါ'); return; }
+      toast.success('စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း email ပို့ပြီးပါပြီ');
+    } catch (e) { toast.error('email ပို့၍မရပါ'); } finally { setSendingResetId(null); }
   };
 
   return (
@@ -160,7 +181,12 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
                   <option value="admin">Admin</option>
                 </select>
                 {a.id !== auth.currentUser?.uid && (
-                  <button onClick={() => handleDeleteAdmin(a)} className="min-h-[40px] min-w-[40px] p-2.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4"/></button>
+                  <>
+                    <button onClick={() => handleSendAdminPasswordReset(a)} disabled={sendingResetId === a.id} title="စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း email ပို့ရန်" className="min-h-[40px] bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50">
+                      စကားဝှက် ပြန်ပို့မည်
+                    </button>
+                    <button onClick={() => handleDeleteAdmin(a)} className="min-h-[40px] min-w-[40px] p-2.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4"/></button>
+                  </>
                 )}
               </div>
             </div>
