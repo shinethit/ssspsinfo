@@ -3,6 +3,7 @@ import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc } from 'firebase
 import { db } from '../../lib/firebase';
 import { DocumentItem } from '../../types';
 import { parseStoredDate, formatMyanmarDate } from '../../lib/myanmarDate';
+import { recordAuditLog } from '../../lib/audit';
 import { toast } from 'sonner';
 import { confirmDialog } from '../../components/ConfirmModal';
 import { Plus, Trash2, FolderOpen, Link as LinkIcon, Edit2, ExternalLink } from 'lucide-react';
@@ -41,13 +42,17 @@ export default function AdminDocumentManager() {
     try {
       if (editingDocId) {
         await updateDoc(doc(db, 'documents', editingDocId), { title, category, fileUrl });
+        // v24.16 (C-6.1): document edits had no audit log.
+        await recordAuditLog({ action: 'update', entityType: 'document', entityId: editingDocId, entityName: title, details: 'စာရွက်စာတမ်း ပြင်ဆင်ခြင်း' });
         toast.success('စာရွက်စာတမ်း ပြင်ဆင်ပြီးပါပြီ');
         setEditingDocId(null);
       } else {
-        await addDoc(collection(db, 'documents'), {
+        const newRef = await addDoc(collection(db, 'documents'), {
           title, category, fileUrl,
           uploadedAt: new Date().toISOString()
         });
+        // v24.16 (C-6.1): document adds had no audit log.
+        await recordAuditLog({ action: 'create', entityType: 'document', entityId: newRef.id, entityName: title, details: 'စာရွက်စာတမ်း အသစ်တင်ခြင်း' });
         toast.success('စာရွက်စာတမ်း အသစ်တင်ပြီးပါပြီ');
       }
       setTitle(''); setFileUrl('');
@@ -75,7 +80,10 @@ export default function AdminDocumentManager() {
   const handleDelete = async (id: string) => {
     if (!(await confirmDialog('ဖျက်ရန် သေချာပါသလား?'))) return;
     try {
+      const target = docs.find(d => d.id === id);
       await deleteDoc(doc(db, 'documents', id));
+      // v24.16 (C-6.1): document deletes had no audit log.
+      await recordAuditLog({ action: 'delete', entityType: 'document', entityId: id, entityName: target?.title, details: 'စာရွက်စာတမ်း ဖျက်ခြင်း' });
       toast.success('ဖျက်ပြီးပါပြီ');
       fetchDocs();
     } catch (err) {
@@ -103,7 +111,7 @@ export default function AdminDocumentManager() {
             </button>
             {editingDocId && (
               <button type="button" onClick={cancelEditDoc} className="bg-slate-100 text-slate-700 px-6 py-2.5 rounded-xl font-bold text-sm">
-                Cancel
+                မလုပ်တော့ပါ
               </button>
             )}
           </div>
@@ -123,14 +131,14 @@ export default function AdminDocumentManager() {
               </div>
               <div className="flex gap-2 self-start md:self-center">
                 {docItem.fileUrl && (
-                  <a href={docItem.fileUrl} target="_blank" rel="noreferrer" title="ဖွင့်ကြည့်ရန်" className="p-2 bg-sky-50 text-sky-700 rounded-lg hover:bg-sky-100 flex items-center gap-1 text-xs font-bold">
+                  <a href={docItem.fileUrl} target="_blank" rel="noreferrer" title="ဖွင့်ကြည့်ရန်" className="min-h-[40px] p-2 bg-sky-50 text-sky-700 rounded-lg hover:bg-sky-100 flex items-center gap-1 text-xs font-bold">
                     <ExternalLink className="w-4 h-4" /> ဖွင့်ကြည့်ရန်
                   </a>
                 )}
-                <button onClick={() => startEditDoc(docItem)} title="ပြင်ဆင်ရန်" className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100">
+                <button onClick={() => startEditDoc(docItem)} title="ပြင်ဆင်ရန်" className="min-h-[40px] min-w-[40px] p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100">
                   <Edit2 className="w-4 h-4" />
                 </button>
-                <button onClick={() => handleDelete(docItem.id)} className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100 self-start md:self-center">
+                <button onClick={() => handleDelete(docItem.id)} className="min-h-[40px] min-w-[40px] p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100 self-start md:self-center">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

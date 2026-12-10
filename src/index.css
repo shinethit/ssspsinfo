@@ -53,18 +53,22 @@ p, span, li, a {
   line-height: 1.8;
 }
 
-/* Ticker Marquee Animation */
+/* Ticker Marquee Animation — v24.16 (Track A, T-M1): the content is
+   rendered TWICE (see NewsTickerBar) and the track slides exactly one copy
+   (-50%), so the loop is seamless with no blank gap. The old 100% -> -100%
+   run left the bar empty most of the 28s cycle. */
 @keyframes ticker-scroll {
   0% {
-    transform: translateX(100%);
+    transform: translateX(0);
   }
   100% {
-    transform: translateX(-100%);
+    transform: translateX(-50%);
   }
 }
 
 .ticker-track {
   max-width: none;
+  width: max-content;
   display: inline-flex;
   white-space: nowrap;
   animation: ticker-scroll 28s linear infinite;
@@ -74,6 +78,17 @@ p, span, li, a {
 .ticker-track:hover,
 .ticker-track:focus-within {
   animation-play-state: paused;
+}
+
+/* v24.16 (Track A, T-S3): users who prefer reduced motion get static text —
+   no scrolling, and the duplicated second copy is hidden. */
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+  .ticker-copy-2 {
+    display: none;
+  }
 }
 
 

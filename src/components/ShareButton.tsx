@@ -52,8 +52,8 @@ export default function ShareButton({
 
   const baseClasses = 'inline-flex items-center gap-1.5 rounded-xl font-bold text-xs transition cursor-pointer border';
   const variantClasses = {
-    primary: 'px-3.5 py-2 bg-sky-700 hover:bg-sky-800 text-white border-sky-700 shadow-sm',
-    secondary: 'px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border-slate-300',
+    primary: 'px-3.5 py-3 bg-sky-700 hover:bg-sky-800 text-white border-sky-700 shadow-sm',
+    secondary: 'px-3 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border-slate-300',
     icon: 'p-2 bg-white hover:bg-slate-50 text-slate-700 border-slate-300',
   };
 
@@ -81,7 +81,7 @@ export default function ShareButton({
               </button>
             </div>
             <div className="bg-white p-4 rounded-xl border-2 border-slate-200 flex items-center justify-center">
-              <img src={qrUrl} alt="QR Code" className="w-56 h-56" onError={() => toast.error('QR Code ဖန်တီး၍ မရပါ (အင်တာနက် စစ်ဆေးပါ)')} />
+              <img src={qrUrl} alt="QR Code" decoding="async" className="w-56 h-56" onError={() => toast.error('QR Code ဖန်တီး၍ မရပါ (အင်တာနက် စစ်ဆေးပါ)')} />
             </div>
             <p className="text-xs text-slate-500 text-center break-all bg-slate-50 p-2 rounded-lg border">{shareUrl}</p>
             <div className="flex gap-2">

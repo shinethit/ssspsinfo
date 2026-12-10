@@ -1,7 +1,7 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useDeferredValue, memo } from 'react';
 import { Link } from 'react-router-dom';
 import { useInAppBack } from '../hooks/useInAppBack';
-import { isCurrentYearPaid, getCurrentAcademicYear } from '../lib/academicYear';
+import { isCurrentYearPaid, toMyanmarDigits } from '../lib/academicYear';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { School, STUDENT_RANGE_TIERS, getStudentRangeTier } from '../types';
 import { useData, getAnnouncementTimestamp } from '../context/DataContext';
@@ -42,6 +42,102 @@ import {
   MapPin,
 } from 'lucide-react';
 
+// v24.19 (F2): module-level pure helpers (moved out of the component body
+// unchanged) so the memoised school row can use them without receiving a
+// fresh closure as a prop on every render, which would defeat the memo.
+const getSchoolFee = (s: School): number => {
+  if (s.feeAmount !== undefined && s.feeAmount !== null && !isNaN(Number(s.feeAmount))) {
+    return Number(s.feeAmount);
+  }
+  return 0;
+};
+
+const formatMMK = (num: number) => {
+  return toMyanmarDigits(num.toLocaleString('en-US'));
+};
+
+// v24.19 (F2/F5): memoised school row. Its only prop is the school object
+// itself (stable identity from the context array via the filteredSchools
+// memo), and it computes fee/paid/format from module-level helpers, so
+// no fresh closure or object literal is passed in to defeat the memo.
+const DashboardSchoolRow = memo(function DashboardSchoolRow({ school }: { school: School }) {
+  return (
+
+              <Link
+                key={school.id}
+                to={`/schools/${school.id}`}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 px-3 rounded-xl transition group"
+              >
+                <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                  {school.logoUrl ? (
+                    <img
+                      src={school.logoUrl}
+                      alt={school.name}
+                      loading="lazy"
+                      decoding="async"
+                      width={44}
+                      height={44}
+                      className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover border border-slate-200 bg-white p-0.5 shrink-0 group-hover:scale-105 transition"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-900 text-white flex items-center justify-center shrink-0 group-hover:bg-sky-800 transition shadow-2xs">
+                      <SchoolIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </div>
+                  )}
+
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-xs sm:text-sm text-sky-950 group-hover:text-sky-700">
+                        {school.name}
+                      </span>
+                      {school.level && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                          {school.level}
+                        </span>
+                      )}
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 font-medium border border-sky-100">
+                        ကျောင်းသား: {school.studentRange ? `${school.studentRange} ဦး` : '—'}
+                      </span>
+                      {school.zone && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-semibold border border-indigo-200 inline-flex items-center gap-1 ml-1">
+                          <MapPin className="w-2.5 h-2.5" />{school.zone}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-sm text-slate-500 flex flex-wrap gap-x-3">
+                      {school.founderName && <span>တည်ထောင်သူ: {school.founderName}</span>}
+                      {school.adminName && <span>စီမံအုပ်ချုပ်သူ: {school.adminName}</span>}
+                      {school.contactName && <span>တာဝန်ခံ (၁): {school.contactName}</span>}
+                      {school.contact2Name && <span>တာဝန်ခံ (၂): {school.contact2Name}</span>}
+                      {(school.schoolPhone || school.schoolPhone2) && (
+                        <span>ဖုန်း: {[school.schoolPhone, school.schoolPhone2].filter(Boolean).join(', ')}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                  <span className="text-xs font-bold text-sky-950">
+                    {formatMMK(getSchoolFee(school))} ကျပ်
+                  </span>
+                  <span
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                      isCurrentYearPaid(school)
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : 'bg-rose-50 text-rose-800 border border-rose-200'
+                    }`}
+                  >
+                    {/* v24.15 (V29, parent fix): the badge must agree with the summary
+                        count — a flag stamped with last year's feeAcademicYear is
+                        stale and does not count as paid this year. */}
+                    {isCurrentYearPaid(school) ? 'နှစ်စဉ်ကြေး သွင်းပြီး ✓' : 'နှစ်စဉ်ကြေး မသွင်းရသေး ✗'}
+                  </span>
+                </div>
+              </Link>
+            
+  );
+});
+
 export default function Dashboard() {
   const goBack = useInAppBack();
 
@@ -50,9 +146,7 @@ export default function Dashboard() {
   // v24.15 (V8/V29, re-audit G1/G2): "collected" means CURRENT-YEAR annual
   // fees everywhere — one shared definition in academicYear.ts, compared
   // against the COMPUTED June-start year so every device agrees (the saved
-  // global year is per-browser localStorage and could disagree). The label
-  // below shows the same computed year, so label, counts and money agree.
-  const currentAcademicYear = getCurrentAcademicYear();
+  // global year is per-browser localStorage and could disagree).
   // v24.15 (V5/V4): while loading, or when the read failed, no count is
   // trustworthy — everything renders '—' instead of a confident 0.
   const countsReady = !loading && !loadError;
@@ -62,10 +156,24 @@ export default function Dashboard() {
     return allSchools.filter(s => isSchoolInZone(s.zone, selectedZone));
   }, [allSchools, selectedZone]);
 
+  // v24.19 (F5): per-zone-option counts memoised on allSchools — the JSX
+  // used to rescan all schools once per zone option on every render.
+  const zoneCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    ZONE_FILTER_OPTIONS.forEach((opt) => {
+      counts[opt.value] = opt.value === 'all' ? allSchools.length : allSchools.filter(s => isSchoolInZone(s.zone, opt.value)).length;
+    });
+    return counts;
+  }, [allSchools]);
+
   // --- UNIFIED STATS STATE ---
   // null = the count could not be read (denied / offline). It must never
   // silently become 0 — 0 would be shown as a real count.
   const [sportsStats, setSportsStats] = useState<{ athletes: number | null; events: number | null }>({ athletes: null, events: null });
+  // v24.16 (D11): a failed sports/events read used to show only '—' with
+  // no retry. statsError is set only AFTER a fetch attempt fails, so the
+  // first load still shows '—' while reading.
+  const [statsError, setStatsError] = useState(false);
   // null = transactions total unavailable (guest, or the admin list failed).
   // It must never silently become 0 — 0 would be shown as a real total.
   const [financeStats, setFinanceStats] = useState<{ totalCollected: number | null }>({ totalCollected: null });
@@ -90,6 +198,8 @@ export default function Dashboard() {
 
       setSportsStats({ athletes: athletesSnap ? athletesSnap.size : null, events: sportsSnap ? sportsSnap.size : null });
       setEventStats(eventsSnap ? eventsSnap.size : null);
+      // v24.16 (D11): remember a failed read so the cards can offer a retry.
+      setStatsError(!athletesSnap || !sportsSnap || !eventsSnap);
 
       if (!isAdminUser) {
         setFinanceStats({ totalCollected: null });
@@ -126,46 +236,54 @@ export default function Dashboard() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
+  // v24.19 (F14): the list filter below runs on the deferred query;
+  // the input stays bound to the raw query.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'active' | 'under_review' | 'inactive'>('all');
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
   const [selectedRange, setSelectedRange] = useState<string>('all');
   const [selectedFeeStatus, setSelectedFeeStatus] = useState<'all' | 'paid' | 'unpaid'>('all');
 
-  // Helper to normalize fee amount for calculation — v24.7: only a fee
-  // that was actually recorded counts. Before, a missing fee silently
-  // became the student-range tier default (or 200,000), so the money
-  // totals were estimates dressed up as real amounts.
-  const getSchoolFee = (s: School): number => {
-    if (s.feeAmount !== undefined && s.feeAmount !== null && !isNaN(Number(s.feeAmount))) {
-      return Number(s.feeAmount);
-    }
-    return 0;
+  // v24.16 (D10): breakdown cards filter the list below — scroll to it on
+  // click so the change is visible on a phone instead of silently happening
+  // off-screen.
+  const schoolListRef = useRef<HTMLElement>(null);
+  const scrollToSchoolList = () => {
+    schoolListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
 
   // Money totals count live schools only — an inactive school will not pay.
   const financeSchools = useMemo(() => schools.filter(s => s.status !== 'inactive'), [schools]);
 
-  // Helper to normalize range key
+  // Helper to normalize range key — v24.16 (D5): a school with no
+  // studentRange is 'unknown', NOT '0-100' — the old fallback pretended
+  // an unrecorded count was a real 0–100 range.
   const getSchoolRangeKey = (s: School): string => {
     if (s.studentRange) {
       const tier = getStudentRangeTier(s.studentRange);
       if (tier) return tier.key;
       return s.studentRange;
     }
-    return '0-100'; // Default fallback tier
+    return 'unknown';
   };
 
   // 1. Overall Key Metrics (current-year paid — see isCurrentYearPaid above)
-  const totalSchools = schools.length;
-  const paidSchools = useMemo(() => schools.filter(isCurrentYearPaid), [schools]);
-  const unpaidSchools = useMemo(() => schools.filter(s => !isCurrentYearPaid(s)), [schools]);
+  // v24.16 (D1): counts use financeSchools (active schools only) — the old
+  // counts included inactive schools, so "ပေးသွင်းရန် ကျန်ရှိ" counted
+  // schools that will never pay while the money totals already excluded them.
+  const totalSchools = financeSchools.length;
+  const paidSchools = useMemo(() => financeSchools.filter(isCurrentYearPaid), [financeSchools]);
+  const unpaidSchools = useMemo(() => financeSchools.filter(s => !isCurrentYearPaid(s)), [financeSchools]);
+  const inactiveCount = schools.length - financeSchools.length;
   const paidCount = paidSchools.length;
   const unpaidCount = unpaidSchools.length;
   const paidPercentage = totalSchools > 0 ? Math.round((paidCount / totalSchools) * 100) : 0;
 
-  // Financial Figures
+  // Financial Figures — paidSchools is already active-only (D1), so no
+  // extra inactive filter is needed here.
   const totalCollectedAmount = useMemo(() => {
-    return paidSchools.filter(s => s.status !== 'inactive').reduce((sum, s) => sum + getSchoolFee(s), 0);
+    return paidSchools.reduce((sum, s) => sum + getSchoolFee(s), 0);
   }, [paidSchools]);
 
   // Finance figure shown in the overview card: the CURRENT-YEAR annual-fee
@@ -185,19 +303,20 @@ export default function Dashboard() {
 
   const remainingAmountToCollect = totalExpectedAmount - totalCollectedAmount;
 
-  // Format currency helpers (MMK)
-  const formatMMK = (num: number) => {
-    return num.toLocaleString('my-MM');
-  };
+  // Format currency helpers (MMK) — v24.16 (D4): NEVER Intl 'my-MM' (the
+  // user's phone may lack that locale and fall back to Latin digits).
+  // Format with en-US grouping, then convert to hardcoded Myanmar digits.
 
   const formatLakhs = (num: number) => {
     const lakhs = (num / 100000).toFixed(1);
-    return `${lakhs} သိန်း`;
+    return `${toMyanmarDigits(lakhs)} သိန်း`;
   };
 
-  // 2. Breakdown By School Level (ကျောင်းအဆင့်အလိုက် - Configurable & Database School Levels)
+  // 2. Breakdown By School Level — v24.16 (D1): built from financeSchools
+  // (active only) so inactive schools no longer inflate level totals while
+  // the collected/expected money already excluded them.
   const levelBreakdown = useMemo(() => {
-    const unified = getUnifiedSchoolLevels(schoolLevels, schools).filter(l => l.total > 0);
+    const unified = getUnifiedSchoolLevels(schoolLevels, financeSchools).filter(l => l.total > 0);
 
     return unified.map((item, idx) => {
       const allInLevel = item.schools;
@@ -220,12 +339,14 @@ export default function Dashboard() {
         pct,
       };
     });
-  }, [schools, schoolLevels]);
+  }, [financeSchools, schoolLevels]);
 
   // 3. Breakdown By Student Count Range (ကျောင်းသားဦးရေ Range အလိုက် - Reference Tiers)
+  // v24.16 (D1/D5): active schools only; schools with no studentRange go
+  // in a separate "မဖော်ပြထားပါ" bucket instead of the fake '0-100' tier.
   const studentRangeBreakdown = useMemo(() => {
-    return STUDENT_RANGE_TIERS.map(tier => {
-      const allInRange = schools.filter(s => getSchoolRangeKey(s) === tier.key);
+    const rows = STUDENT_RANGE_TIERS.map(tier => {
+      const allInRange = financeSchools.filter(s => getSchoolRangeKey(s) === tier.key);
       const paidInRange = allInRange.filter(isCurrentYearPaid);
       const unpaidInRange = allInRange.filter(s => !isCurrentYearPaid(s));
       const collected = paidInRange.filter(s => s.status !== 'inactive').reduce((sum, s) => sum + getSchoolFee(s), 0);
@@ -248,7 +369,29 @@ export default function Dashboard() {
         pct,
       };
     });
-  }, [schools]);
+
+    const unknownSchools = financeSchools.filter(s => getSchoolRangeKey(s) === 'unknown');
+    if (unknownSchools.length > 0) {
+      const unknownPaid = unknownSchools.filter(isCurrentYearPaid);
+      rows.push({
+        key: 'unknown',
+        label: 'မဖော်ပြထားပါ',
+        shortLabel: 'မဖော်ပြထားပါ',
+        description: 'ကျောင်းသားဦးရေ မဖော်ပြထားပါ',
+        defaultFee: 0,
+        color: 'slate',
+        badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+        total: unknownSchools.length,
+        paid: unknownPaid.length,
+        unpaid: unknownSchools.length - unknownPaid.length,
+        collected: unknownPaid.reduce((sum, s) => sum + getSchoolFee(s), 0),
+        expected: unknownSchools.reduce((sum, s) => sum + getSchoolFee(s), 0),
+        pct: Math.round((unknownPaid.length / unknownSchools.length) * 100),
+      });
+    }
+
+    return rows;
+  }, [financeSchools]);
 
   // 4. Breakdown By Fee Amount Tiers (ထည့်ဝင်ထားသော ပမာဏအလိုက်)
   // v24.15 (V8): cards are labelled by AMOUNT only — the old labels named a
@@ -268,6 +411,8 @@ export default function Dashboard() {
       { amount: 200000 },
     ];
 
+    // v24.16 (D1): amount buckets count active schools only, like the
+    // money totals — inactive schools no longer inflate total/paid/unpaid.
     const rows: Array<{
       key: string;
       amount: number | null;
@@ -279,7 +424,7 @@ export default function Dashboard() {
       expected: number;
       pct: number;
     }> = tiers.map(t => {
-      const matchingSchools = schools.filter(s => getSchoolFee(s) === t.amount);
+      const matchingSchools = financeSchools.filter(s => getSchoolFee(s) === t.amount);
       const paid = matchingSchools.filter(isCurrentYearPaid).length;
       const unpaid = matchingSchools.filter(s => !isCurrentYearPaid(s)).length;
       const total = matchingSchools.length;
@@ -304,7 +449,7 @@ export default function Dashboard() {
       };
     });
 
-    const otherSchools = schools.filter(s => !tiers.some(t => getSchoolFee(s) === t.amount));
+    const otherSchools = financeSchools.filter(s => !tiers.some(t => getSchoolFee(s) === t.amount));
     const otherPaid = otherSchools.filter(isCurrentYearPaid).length;
     const otherTotal = otherSchools.length;
     rows.push({
@@ -324,13 +469,14 @@ export default function Dashboard() {
     });
 
     return rows;
-  }, [schools]);
+  }, [financeSchools]);
 
   // 5. Cross Matrix (ကျောင်းအဆင့် x ကျောင်းသားဦးရေ Range)
+  // v24.16 (D1): matrix cells and footer count active schools only.
   const matrixData = useMemo(() => {
     return levelBreakdown.map(lvl => {
       const rowRanges = STUDENT_RANGE_TIERS.map(tier => {
-        const matching = schools.filter(
+        const matching = financeSchools.filter(
           s => isSchoolInLevel(s, lvl.key) && getSchoolRangeKey(s) === tier.key
         );
         const paid = matching.filter(isCurrentYearPaid).length;
@@ -354,7 +500,18 @@ export default function Dashboard() {
         rowCollected: lvl.collected,
       };
     });
-  }, [levelBreakdown, schools]);
+  }, [levelBreakdown, financeSchools]);
+
+  // v24.19 (F5): matrix footer totals derived from the already-memoised
+  // studentRangeBreakdown (same financeSchools scan, same keys) instead
+  // of rescanning financeSchools once per tier inside the JSX footer.
+  const matrixFooterTotals = useMemo(() => {
+    const byKey = new Map(studentRangeBreakdown.map(b => [b.key, b]));
+    return STUDENT_RANGE_TIERS.map(tier => {
+      const row = byKey.get(tier.key);
+      return { tierKey: tier.key, paid: row?.paid ?? 0, total: row?.total ?? 0 };
+    });
+  }, [studentRangeBreakdown]);
 
   // Top 2 Announcements (sorted strictly by Admin Set Date / Event Date)
   const latestTwoAnnouncements = useMemo(() => {
@@ -367,7 +524,7 @@ export default function Dashboard() {
   const filteredSchools = useMemo(() => {
     return schools
       .filter(school => {
-        const q = searchQuery.trim().toLowerCase();
+        const q = deferredSearchQuery.trim().toLowerCase();
         const matchSearch =
           !q ||
           (school.name && school.name.toLowerCase().includes(q)) ||
@@ -422,7 +579,7 @@ export default function Dashboard() {
         const cmp = nameA.localeCompare(nameB, 'my', { sensitivity: 'base' });
         return cmp !== 0 ? cmp : nameA.localeCompare(nameB);
       });
-  }, [schools, searchQuery, selectedStatus, selectedLevel, selectedRange, selectedFeeStatus]);
+  }, [schools, deferredSearchQuery, selectedStatus, selectedLevel, selectedRange, selectedFeeStatus]);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-10">
@@ -431,11 +588,11 @@ export default function Dashboard() {
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
-          title="နောက်သို့ (Back)"
+          className="inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
+          title="နောက်သို့"
         >
           <ArrowLeft className="w-4 h-4 text-sky-800" />
-          <span>နောက်သို့ (Back)</span>
+          <span>နောက်သို့</span>
         </button>
 
         <Link
@@ -504,19 +661,19 @@ export default function Dashboard() {
             <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200"><MapPin className="w-3.5 h-3.5" /></div>
             <div>
               <h4 className="font-bold text-xs sm:text-sm text-slate-900">ဇုန်အလိုက် စစ်ထုတ်ခြင်း (Zone Filter)</h4>
-              <p className="text-xs text-slate-500">ဤစာမျက်နှာရှိ ကျောင်းစာရင်းနှင့် စာရင်းအင်းများတွင် သက်ရောက်ပါမည်</p>
+              <p className="text-xs text-slate-500">ဇုန်အလိုက် စစ်ထုတ်ခြင်းသည် ကျောင်းစာရင်း နှင့် နှစ်စဉ်ကြေး စာရင်းအင်းများတွင်သာ သက်ရောက်သည်</p>
             </div>
           </div>
           {selectedZone !== 'all' && (
-            <button type="button" onClick={() => setSelectedZone('all')} className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer px-2 py-1 bg-sky-50 rounded-lg border border-sky-200">✕ ဖယ်ရှားမည်</button>
+            <button type="button" onClick={() => setSelectedZone('all')} className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer px-2 py-2 bg-sky-50 rounded-lg border border-sky-200">✕ ဖယ်ရှားမည်</button>
           )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {ZONE_FILTER_OPTIONS.map(opt => {
-            const count = opt.value === 'all' ? allSchools.length : allSchools.filter(s => isSchoolInZone(s.zone, opt.value)).length;
+            const count = zoneCounts[opt.value] ?? 0;
             return (
               <button key={opt.value} type="button" onClick={() => setSelectedZone(opt.value)}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ` +
+                className={`px-2.5 sm:px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ` +
                   (selectedZone === opt.value ? 'bg-indigo-700 text-white border-indigo-700 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100')}>
                 <span>{opt.label}</span>
                 <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center ` +
@@ -533,7 +690,7 @@ export default function Dashboard() {
           <div className="p-3 bg-sky-50 text-sky-600 rounded-xl shrink-0"><UserCheck className="w-5 h-5" /></div>
           <div className="min-w-0">
             <p className="text-sm text-slate-500 font-semibold">အားကစားသမား စုစုပေါင်း</p>
-            <p className="text-xl font-black text-sky-950">{sportsStats.athletes !== null ? (<>{sportsStats.athletes} <span className="text-xs font-normal text-slate-500">ဦး</span></>) : '—'}</p>
+            <p className="text-xl font-black text-sky-950">{sportsStats.athletes !== null ? (<>{sportsStats.athletes} <span className="text-xs font-normal text-slate-500">ဦး</span></>) : statsError ? (<button type="button" onClick={fetchStats} className="text-xs font-bold text-rose-600 hover:underline text-left cursor-pointer">ဖတ်မရပါ — နှိပ်ပြီး ပြန်စမ်းပါ</button>) : '—'}</p>
           </div>
         </div>
 
@@ -541,7 +698,7 @@ export default function Dashboard() {
           <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl shrink-0"><Trophy className="w-5 h-5" /></div>
           <div className="min-w-0">
             <p className="text-sm text-slate-500 font-semibold">အားကစားပွဲစဉ်</p>
-            <p className="text-xl font-black text-emerald-950">{sportsStats.events !== null ? (<>{sportsStats.events} <span className="text-xs font-normal text-slate-500">ခု</span></>) : '—'}</p>
+            <p className="text-xl font-black text-emerald-950">{sportsStats.events !== null ? (<>{sportsStats.events} <span className="text-xs font-normal text-slate-500">ခု</span></>) : statsError ? (<button type="button" onClick={fetchStats} className="text-xs font-bold text-rose-600 hover:underline text-left cursor-pointer">ဖတ်မရပါ — နှိပ်ပြီး ပြန်စမ်းပါ</button>) : '—'}</p>
           </div>
         </div>
 
@@ -563,13 +720,15 @@ export default function Dashboard() {
           <div className="p-3 bg-purple-50 text-purple-600 rounded-xl shrink-0"><Ticket className="w-5 h-5" /></div>
           <div className="min-w-0">
             <p className="text-sm text-slate-500 font-semibold">စာရင်းသွင်းနိုင်သော ပွဲစဉ်များ</p>
-            <p className="text-xl font-black text-purple-950">{eventStats !== null ? (<>{eventStats} <span className="text-xs font-normal text-slate-500">ခု</span></>) : '—'}</p>
+            <p className="text-xl font-black text-purple-950">{eventStats !== null ? (<>{eventStats} <span className="text-xs font-normal text-slate-500">ခု</span></>) : statsError ? (<button type="button" onClick={fetchStats} className="text-xs font-bold text-rose-600 hover:underline text-left cursor-pointer">ဖတ်မရပါ — နှိပ်ပြီး ပြန်စမ်းပါ</button>) : '—'}</p>
           </div>
         </div>
       </section>
 
       {/* 2. TOP SUMMARY METRICS (နှစ်စဉ်ကြေး အနှစ်ချုပ် ကိန်းဂဏန်းများ) */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* v24.16 (D2): the old third card ("ကောက်ခံရရှိငွေ စုစုပေါင်း") showed
+          the exact same figure as the overview card above — removed. */}
+      <section className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {/* Paid Schools Count */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-slate-500">
@@ -614,27 +773,10 @@ export default function Dashboard() {
           <p className="text-sm text-rose-600 font-semibold">
             {countsReady ? `${totalSchools > 0 ? Math.round((unpaidCount / totalSchools) * 100) : 0}% ဆိုင်းငံ့ဆဲ` : '—'}
           </p>
-        </div>
-
-        {/* Total Collected Amount */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">ကောက်ခံရရှိငွေ စုစုပေါင်း</span>
-            <span className="p-1.5 rounded-lg bg-sky-50 text-sky-600">
-              <Coins className="w-4 h-4" />
-            </span>
-          </div>
-          <div>
-            <div className="text-xl sm:text-2xl font-black text-sky-950 truncate">
-              {countsReady ? formatMMK(totalCollectedAmount) : '—'}
-            </div>
-            <div className="text-sm text-sky-700 font-bold">
-              ကျပ် ({countsReady ? formatLakhs(totalCollectedAmount) : '—'})
-            </div>
-          </div>
-          <p className="text-xs text-slate-400 pt-1">
-            လက်ရှိ ဘဏ္ဍာနှစ် ({currentAcademicYear}) အတွင်း ရရှိငွေ
-          </p>
+          {/* v24.16 (D1): say plainly that inactive schools are excluded. */}
+          {countsReady && inactiveCount > 0 && (
+            <p className="text-xs text-slate-400">ရပ်နားကျောင်း {inactiveCount} ကျောင်း ဖယ်ထားသည်</p>
+          )}
         </div>
 
         {/* Expected Total Budget */}
@@ -697,7 +839,7 @@ export default function Dashboard() {
           <div className="flex flex-wrap items-center p-1 bg-slate-100 rounded-xl gap-1 self-start sm:self-auto max-w-full">
             <button
               onClick={() => setFeeBreakdownTab('level')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 feeBreakdownTab === 'level'
                   ? 'bg-white text-sky-950 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -709,7 +851,7 @@ export default function Dashboard() {
 
             <button
               onClick={() => setFeeBreakdownTab('student_range')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 feeBreakdownTab === 'student_range'
                   ? 'bg-white text-sky-950 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -721,7 +863,7 @@ export default function Dashboard() {
 
             <button
               onClick={() => setFeeBreakdownTab('amount')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 feeBreakdownTab === 'amount'
                   ? 'bg-white text-sky-950 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -733,7 +875,7 @@ export default function Dashboard() {
 
             <button
               onClick={() => setFeeBreakdownTab('matrix')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 feeBreakdownTab === 'matrix'
                   ? 'bg-white text-sky-950 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -751,7 +893,7 @@ export default function Dashboard() {
             {levelBreakdown.map((item) => (
               <div
                 key={item.key}
-                onClick={() => setSelectedLevel(item.key)}
+                onClick={() => { setSelectedLevel(item.key); scrollToSchoolList(); }}
                 className={`p-4 rounded-2xl border transition space-y-3 cursor-pointer ${
                   selectedLevel === item.key
                     ? 'border-sky-500 bg-sky-50/40 ring-2 ring-sky-300'
@@ -814,7 +956,7 @@ export default function Dashboard() {
               {studentRangeBreakdown.map((tier) => (
                 <div
                   key={tier.key}
-                  onClick={() => setSelectedRange(tier.key)}
+                  onClick={() => { setSelectedRange(tier.key); scrollToSchoolList(); }}
                   className={`p-3.5 rounded-2xl border transition space-y-2.5 cursor-pointer ${
                     selectedRange === tier.key
                       ? 'border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-300'
@@ -834,12 +976,17 @@ export default function Dashboard() {
                   </div>
 
                   <div className="bg-slate-50 p-2 rounded-xl border border-slate-100 space-y-1">
+                    {/* v24.16 (D7): tier.defaultFee is a REFERENCE standard rate,
+                        not the rate actually collected — label it as such.
+                        The "မဖော်ပြထားပါ" bucket has no standard rate (0). */}
+                    {tier.defaultFee > 0 && (
                     <div className="text-xs text-slate-500 flex items-center justify-between">
-                      <span>သတ်မှတ်နှုန်း:</span>
+                      <span>စံနှုန်း (ရည်ညွှန်း):</span>
                       <strong className="text-sky-900 font-bold">
                         {formatMMK(tier.defaultFee)} ကျပ်
                       </strong>
                     </div>
+                    )}
                     <div className="text-xs text-slate-500 flex items-center justify-between">
                       <span>ပေးသွင်းပြီး:</span>
                       <strong className="text-emerald-700 font-bold">
@@ -963,7 +1110,7 @@ export default function Dashboard() {
                       <th key={tier.key} className="p-3 text-center">
                         <div>{tier.shortLabel} ဦး</div>
                         <span className="text-xs font-normal text-slate-400">
-                          ({formatMMK(tier.defaultFee)})
+                          (စံနှုန်း {formatMMK(tier.defaultFee)})
                         </span>
                       </th>
                     ))}
@@ -1005,15 +1152,11 @@ export default function Dashboard() {
                 <tfoot>
                   <tr className="bg-slate-100/70 border-t border-slate-200 font-black text-slate-900">
                     <td className="p-3">စုစုပေါင်းအားလုံး</td>
-                    {STUDENT_RANGE_TIERS.map(tier => {
-                      const tierTotal = schools.filter(s => getSchoolRangeKey(s) === tier.key);
-                      const tierPaid = tierTotal.filter(isCurrentYearPaid).length;
-                      return (
-                        <td key={tier.key} className="p-3 text-center text-sky-950">
-                          {tierPaid} / {tierTotal.length}
-                        </td>
-                      );
-                    })}
+                    {matrixFooterTotals.map(cell => (
+                      <td key={cell.tierKey} className="p-3 text-center text-sky-950">
+                        {cell.paid} / {cell.total}
+                      </td>
+                    ))}
                     <td className="p-3 text-right text-sky-950 font-black bg-sky-100/60">
                       {paidCount} / {totalSchools} ကျောင်း ({formatMMK(totalCollectedAmount)} ကျပ်)
                     </td>
@@ -1024,6 +1167,11 @@ export default function Dashboard() {
             <p className="text-sm text-slate-500 italic text-right">
               * အကွက်တစ်ခုစီရှိ ဂဏန်းမှာ (နှစ်စဉ်ကြေး ပေးသွင်းပြီး ကျောင်းအရေအတွက် / အဆင့်တူ အသင်းဝင် စုစုပေါင်း) ဖြစ်ပါသည်။
             </p>
+            {(studentRangeBreakdown.find(b => b.key === 'unknown')?.total ?? 0) > 0 && (
+              <p className="text-sm text-slate-500 italic text-right">
+                * ကျောင်းသားဦးရေ မဖော်ပြထားသော ကျောင်း {studentRangeBreakdown.find(b => b.key === 'unknown')?.total} ကျောင်း ပါဝင်ပြီး၊ အထက်ပါ အဆင့်ကော်လံများတွင် မပါဝင်ပါ — စုစုပေါင်းတွင်သာ ပါဝင်ပါသည်။
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -1034,6 +1182,8 @@ export default function Dashboard() {
       )}
 
       {/* 4. LATEST ANNOUNCEMENTS */}
+      {/* v24.16 (D6): loading / error / empty states — the old code rendered
+          only a title + link and a big blank while loading or when empty. */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-sky-950 flex items-center gap-2">
@@ -1044,6 +1194,20 @@ export default function Dashboard() {
             အားလုံး &rarr;
           </Link>
         </div>
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[1, 2].map(i => (
+              <div key={i} className="bg-white p-3.5 rounded-2xl border border-slate-200 animate-pulse space-y-2">
+                <div className="h-4 bg-slate-200 rounded w-1/3" />
+                <div className="h-4 bg-slate-100 rounded w-4/5" />
+              </div>
+            ))}
+          </div>
+        ) : loadError ? (
+          <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2.5">ကြေညာချက်များ ဖတ်မရပါ — အင်တာနက် စစ်ပြီး ပြန်စမ်းပါ</p>
+        ) : latestTwoAnnouncements.length === 0 ? (
+          <p className="text-xs text-slate-400 bg-white border border-slate-200 rounded-xl px-3 py-2.5">ကြေညာချက် မရှိသေးပါ</p>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {latestTwoAnnouncements.map((a) => (
             <Link
@@ -1074,10 +1238,11 @@ export default function Dashboard() {
             </Link>
           ))}
         </div>
+        )}
       </section>
 
       {/* 5. INTERACTIVE SCHOOL DIRECTORY & FILTER TABLE */}
-      <section className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+      <section ref={schoolListRef} className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4 scroll-mt-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h3 className="font-bold text-sm sm:text-base text-sky-950 flex items-center gap-2">
@@ -1122,9 +1287,10 @@ export default function Dashboard() {
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium"
           >
             <option value="all">ကျောင်းသား Range အားလုံး</option>
+            <option value="unknown">မဖော်ပြထားပါ</option>
             {STUDENT_RANGE_TIERS.map((tier) => (
               <option key={tier.key} value={tier.key}>
-                {tier.label} ({formatMMK(tier.defaultFee)} ကျပ်)
+                {tier.label} (စံနှုန်း {formatMMK(tier.defaultFee)} ကျပ်)
               </option>
             ))}
           </select>
@@ -1159,75 +1325,7 @@ export default function Dashboard() {
               <p className="text-xs font-medium">ရှာဖွေမှုနှင့် ကိုက်ညီသော ကျောင်း မတွေ့ရှိပါ</p>
             </div>
           ) : (
-            filteredSchools.map(school => (
-              <Link
-                key={school.id}
-                to={`/schools/${school.id}`}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 px-3 rounded-xl transition group"
-              >
-                <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                  {school.logoUrl ? (
-                    <img
-                      src={school.logoUrl}
-                      alt={school.name}
-                      className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover border border-slate-200 bg-white p-0.5 shrink-0 group-hover:scale-105 transition"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-900 text-white flex items-center justify-center shrink-0 group-hover:bg-sky-800 transition shadow-2xs">
-                      <SchoolIcon className="w-5 h-5 sm:w-6 sm:h-6" />
-                    </div>
-                  )}
-
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-xs sm:text-sm text-sky-950 group-hover:text-sky-700">
-                        {school.name}
-                      </span>
-                      {school.level && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
-                          {school.level}
-                        </span>
-                      )}
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 font-medium border border-sky-100">
-                        ကျောင်းသား: {school.studentRange || '1-100'} ဦး
-                      </span>
-                      {school.zone && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-semibold border border-indigo-200 inline-flex items-center gap-1 ml-1">
-                          <MapPin className="w-2.5 h-2.5" />{school.zone}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-sm text-slate-500 flex flex-wrap gap-x-3">
-                      {school.founderName && <span>တည်ထောင်သူ: {school.founderName}</span>}
-                      {school.adminName && <span>စီမံအုပ်ချုပ်သူ: {school.adminName}</span>}
-                      {school.contactName && <span>တာဝန်ခံ (၁): {school.contactName}</span>}
-                      {school.contact2Name && <span>တာဝန်ခံ (၂): {school.contact2Name}</span>}
-                      {(school.schoolPhone || school.schoolPhone2) && (
-                        <span>ဖုန်း: {[school.schoolPhone, school.schoolPhone2].filter(Boolean).join(', ')}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-                  <span className="text-xs font-bold text-sky-950">
-                    {formatMMK(getSchoolFee(school))} ကျပ်
-                  </span>
-                  <span
-                    className={`text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
-                      isCurrentYearPaid(school)
-                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                        : 'bg-rose-50 text-rose-800 border border-rose-200'
-                    }`}
-                  >
-                    {/* v24.15 (V29, parent fix): the badge must agree with the summary
-                        count — a flag stamped with last year's feeAcademicYear is
-                        stale and does not count as paid this year. */}
-                    {isCurrentYearPaid(school) ? 'နှစ်စဉ်ကြေး သွင်းပြီး ✓' : 'နှစ်စဉ်ကြေး မသွင်းရသေး ✗'}
-                  </span>
-                </div>
-              </Link>
-            ))
+            filteredSchools.map(school => (<DashboardSchoolRow key={school.id} school={school} />))
           )}
         </div>
       </section>

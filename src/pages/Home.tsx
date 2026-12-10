@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useMemo, useEffect, useDeferredValue } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '../lib/firebase';
 import { useData, getAnnouncementTimestamp } from '../context/DataContext';
@@ -12,22 +12,20 @@ import {
   Calendar,
   Newspaper,
   Building2,
-  School as SchoolIcon,
   Activity,
   AlertCircle,
-  ShieldCheck,
   Search,
-  Sparkles,
-  Award,
-  Layers,
-  PhoneCall,
-  CheckCircle2,
   GraduationCap,
   FileText,
   MapPin,
+  Trophy,
+  Medal,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { getUnifiedSchoolLevels } from '../lib/schoolLevels';
+import { toBurmeseNumber } from '../lib/phoneUtils';
+import { fetchVisitCounts } from '../lib/pageViews';
 import ShareButton from '../components/ShareButton';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
@@ -41,8 +39,24 @@ export default function Home() {
   // note that an account comes from the Admin. authLoading is kept — a
   // signed-in user must never briefly see the guest link.
   const [user, authLoading] = useAuthState(auth);
+  const navigate = useNavigate();
   const [quickSearch, setQuickSearch] = useState('');
   const [selectedZone, setSelectedZone] = useState<string>('all');
+
+  // v24.17: public visitor counts for the Hero (Directory-style) — total
+  // + today from the same `page_views` collection the Admin Data tab
+  // reads. null = still loading or read failed (rules not published yet,
+  // offline) — the Hero shows '—', never a fake 0.
+  const [visitCounts, setVisitCounts] = useState<{ total: number | null; today: number | null }>({ total: null, today: null });
+  useEffect(() => {
+    let cancelled = false;
+    fetchVisitCounts().then((c) => {
+      if (!cancelled) setVisitCounts(c);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const latestAnnouncements = useMemo(() => {
     return [...announcements]
@@ -52,8 +66,6 @@ export default function Home() {
 
   // Dashboard Stats Calculations
   const totalSchools = schools.length;
-  const activeSchools = useMemo(() => schools.filter(s => (s.status || 'active') === 'active').length, [schools]);
-  const underReviewSchools = useMemo(() => schools.filter(s => s.status === 'under_review').length, [schools]);
 
   // Dynamic School Levels Stats matching reference / database
   const filteredSchoolsByZone = useMemo(() => {
@@ -75,14 +87,21 @@ export default function Home() {
   }, [filteredSchoolsByZone, schoolLevels]);
 
   // Quick searched schools preview
+  // v24.19 (F14): the preview filter runs on the deferred query; the
+  // input, the dropdown visibility and the Enter navigation still use
+  // the raw query so typing + Enter never wait on the filter.
+  const deferredQuickSearch = useDeferredValue(quickSearch);
   const filteredQuickSchools = useMemo(() => {
-    if (!quickSearch.trim()) return [];
-    const q = quickSearch.trim().toLowerCase();
+    if (!deferredQuickSearch.trim()) return [];
+    const q = deferredQuickSearch.trim().toLowerCase();
     return schools
       .filter(s => isSchoolInZone(s.zone, selectedZone))
       .filter(s =>
         (s.name && s.name.toLowerCase().includes(q)) ||
         (s.zone && s.zone.toLowerCase().includes(q)) ||
+        (s.township && s.township.toLowerCase().includes(q)) ||
+        (s.city && s.city.toLowerCase().includes(q)) ||
+        (s.address && s.address.toLowerCase().includes(q)) ||
         (s.founderName && s.founderName.toLowerCase().includes(q)) ||
         (s.adminName && s.adminName.toLowerCase().includes(q)) ||
         (s.contactName && s.contactName.toLowerCase().includes(q)) ||
@@ -105,14 +124,19 @@ export default function Home() {
         (s.level && s.level.toLowerCase().includes(q))
       )
       .slice(0, 6);
-  }, [schools, quickSearch, selectedZone]);
+  }, [schools, deferredQuickSearch, selectedZone]);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-8">
-      {/* 1. HERO & BANNER SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-sky-950 via-sky-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-sky-800">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none -mr-10 -mt-10" />
-        <div className="absolute bottom-0 left-0 w-52 h-52 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none -ml-10 -mb-10" />
+      {/* 1. HERO & BANNER SECTION — v24.16 (Track A, H-S5): the section is
+          NOT overflow-hidden any more (the decorative blobs are clipped by
+          their own inner wrapper instead), so the absolute search dropdown
+          can overlay the buttons below without being cut off. */}
+      <section className="relative bg-gradient-to-br from-sky-950 via-sky-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-sky-800">
+        <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none" aria-hidden="true">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl -mr-10 -mt-10" />
+          <div className="absolute bottom-0 left-0 w-52 h-52 bg-indigo-500/10 rounded-full blur-2xl -ml-10 -mb-10" />
+        </div>
 
         <div className="relative z-10 text-center space-y-3 max-w-2xl mx-auto">
           <div className="flex flex-col items-center gap-2">
@@ -121,41 +145,69 @@ export default function Home() {
             </h1>
             {/* v24.15 V11: one-line hero subtitle — what this app is and what
                 a visitor can do (login မလိုဘဲ ကြည့်နိုင်သည်). */}
-            <p className="text-sky-200 text-xs sm:text-sm leading-relaxed">
+            <p className="text-sky-200 text-sm leading-relaxed">
               ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း၏ သတင်းအချက်အလက် မျှဝေရာ နေရာ — ကျောင်းစာရင်း၊ ကြေညာချက်၊ ပွဲနှင့် အားကစားရလဒ်များကို login ဝင်စရာမလိုဘဲ ကြည့်ရှုနိုင်ပါသည်။
             </p>
-            <ShareButton
-              title="ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း"
-              text="သတင်းနှင့် ပြန်ကြားရေးဌာန — အသင်းဝင်ကျောင်းများ၏ သတင်းအချက်အလက်များ"
-              variant="primary"
-              label="App ကို မျှဝေရန်"
-            />
+            {/* v24.16 (Track A, H-N1): total member-school count in the hero. */}
+            <p className="text-sky-100 text-xs sm:text-sm font-semibold">
+              အသင်းဝင်ကျောင်း {loading || loadError ? '—' : toBurmeseNumber(totalSchools)} ကျောင်း
+            </p>
+            {/* v24.17: public visitor count in the hero (Directory-style),
+                directly under the school count — total + today from the
+                same `page_views` collection the Admin Data tab reads.
+                '—' while loading or on read failure, never 0. */}
+            <p className="text-sky-100 text-xs sm:text-sm font-semibold">
+              လာရောက်ကြည့်ရှုသူ {visitCounts.total === null ? '—' : toBurmeseNumber(visitCounts.total)} ဦး · ဒီနေ့ {visitCounts.today === null ? '—' : toBurmeseNumber(visitCounts.today)} ဦး
+            </p>
+            {/* v24.16 (Track A, H-S6): the PWA install button is rendered
+                here — before, it was imported but never shown anywhere. */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <ShareButton
+                title="ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း"
+                text="သတင်းနှင့် ပြန်ကြားရေးဌာန — အသင်းဝင်ကျောင်းများ၏ သတင်းအချက်အလက်များ"
+                variant="primary"
+                label="App ကို မျှဝေရန်"
+              />
+              <PWAInstallButton />
+            </div>
           </div>
 
           {/* Quick Search on Hero Banner */}
-          <div className="max-w-md mx-auto">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-                placeholder="ကျောင်းအမည်၊ တာဝန်ခံ၊ ဇုန် သို့မဟုတ် အဆင့်ဖြင့် ရှာဖွေပါ..."
-                className="w-full pl-10 pr-3 py-2 bg-white text-slate-900 rounded-xl text-xs sm:text-sm shadow-md focus:outline-hidden focus:ring-2 focus:ring-amber-400"
-              />
-              {quickSearch && (
-                <button
-                  type="button"
-                  onClick={() => setQuickSearch('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-            {/* Live Search Instant Results Dropdown */}
+          <div className="max-w-md mx-auto relative">
+            {/* v24.16 (Track A, H-S4): a real <form> — Enter now goes to
+                /contacts?search=... instead of doing nothing. */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                navigate(`/contacts?search=${encodeURIComponent(quickSearch.trim())}${selectedZone !== 'all' ? `&zone=${encodeURIComponent(selectedZone)}` : ''}`);
+              }}
+            >
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={quickSearch}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                  placeholder="ကျောင်းအမည်၊ တာဝန်ခံ၊ မြို့နယ်၊ ဇုန် သို့မဟုတ် အဆင့်ဖြင့် ရှာဖွေပါ..."
+                  aria-label="ရှာဖွေရန်"
+                  className="w-full pl-10 pr-3 py-2 bg-white text-slate-900 rounded-xl text-xs sm:text-sm shadow-md focus:outline-hidden focus:ring-2 focus:ring-amber-400"
+                />
+                {quickSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickSearch('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            </form>
+            {/* Live Search Instant Results Dropdown — v24.16 (Track A,
+                H-S5): absolute + z-20 over the hero, so typing no longer
+                pushes the buttons and announcements below it down. */}
             {quickSearch.trim() && (
-              <div className="mt-1 bg-white rounded-xl p-2 shadow-2xl border border-slate-200 text-left text-slate-900 animate-in fade-in zoom-in-95 max-h-64 overflow-y-auto">
+              <div className="absolute left-0 right-0 top-full z-20 mt-1 bg-white rounded-xl p-2 shadow-2xl border border-slate-200 text-left text-slate-900 animate-in fade-in zoom-in-95 max-h-64 overflow-y-auto">
                 <div className="text-xs font-bold text-slate-500 px-2 pb-1.5 border-b border-slate-100 flex items-center justify-between">
                   <span>ရှာဖွေတွေ့ရှိ ({filteredQuickSchools.length})</span>
                   <Link to={`/contacts?search=${encodeURIComponent(quickSearch)}${selectedZone !== 'all' ? `&zone=${encodeURIComponent(selectedZone)}` : ''}`} className="text-sky-700 hover:underline">
@@ -195,35 +247,66 @@ export default function Home() {
             )}
           </div>
 
-          {/* Quick Action Navigation Buttons */}
+          {/* Quick Action Navigation Buttons — v24.16 (Track A, H-S1):
+              py-3 (min 44px tap targets). E-G1 adds Sports / Medals /
+              Documents / Gallery here — the phone sidebar is normally
+              closed, so these pages had no link from Home. */}
           <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold">
             <Link
               to="/dashboard"
-              className="px-3 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg transition flex items-center gap-1 shadow-md font-bold"
+              className="px-3 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg transition flex items-center gap-1 shadow-md font-bold"
             >
               <Activity className="w-3.5 h-3.5" />
               <span>စာရင်းအင်း</span>
             </Link>
             <Link
               to="/contacts"
-              className="px-3 py-2 bg-sky-500 hover:bg-sky-400 text-sky-950 rounded-lg transition flex items-center gap-1 shadow-xs font-bold"
+              className="px-3 py-3 bg-sky-500 hover:bg-sky-400 text-sky-950 rounded-lg transition flex items-center gap-1 shadow-xs font-bold"
             >
               <Users className="w-3.5 h-3.5" />
               <span>ကျောင်းစာရင်း</span>
             </Link>
             <Link
               to="/announcements"
-              className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
+              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>ကြေညာချက်များ</span>
             </Link>
             <Link
               to="/associations"
-              className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
+              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>အသင်းများ</span>
+            </Link>
+            <Link
+              to="/sports"
+              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span>အားကစား</span>
+            </Link>
+            <Link
+              to="/medals"
+              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
+            >
+              <Medal className="w-3.5 h-3.5" />
+              <span>ဆုတံဆိပ်</span>
+            </Link>
+            <Link
+              to="/documents"
+              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>စာရွက်စာတမ်း</span>
+            </Link>
+            <Link
+              to="/gallery"
+              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>ဓာတ်ပုံများ</span>
             </Link>
           </div>
         </div>
@@ -266,6 +349,14 @@ export default function Home() {
           </Link>
         </div>
 
+        {/* v24.16 follow-up (A H-N2): only 2 of the latest 4 are shown —
+            say so, with the real total, instead of silently truncating. */}
+        {announcements.length > 2 && (
+          <p className="text-xs text-slate-400 font-semibold">
+            {toBurmeseNumber(announcements.length)} ခုအနက် {toBurmeseNumber(Math.min(2, latestAnnouncements.length))} ခုပြထားသည်
+          </p>
+        )}
+
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="h-16 bg-white rounded-lg border border-slate-100 animate-pulse" />
@@ -297,7 +388,7 @@ export default function Home() {
                   className="bg-white p-2.5 rounded-lg border border-slate-100 shadow-none hover:border-sky-200 transition group flex flex-col justify-between space-y-1"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className={`text-[11px] px-1 py-0.5 rounded-full font-semibold border ${badge.className}`}>
+                    <span className={`text-xs px-1 py-0.5 rounded-full font-semibold border ${badge.className}`}>
                       {badge.label}
                     </span>
                     <span className="text-xs text-slate-500 font-medium flex items-center gap-0.5 shrink-0">
@@ -306,7 +397,7 @@ export default function Home() {
                     </span>
                   </div>
 
-                  <h3 className="font-bold text-sm text-sky-950 group-hover:text-sky-700 transition leading-tight line-clamp-1">
+                  <h3 className="font-bold text-sm text-sky-950 group-hover:text-sky-700 transition leading-tight line-clamp-2" title={a.title}>
                     {a.title}
                   </h3>
                 </Link>
@@ -393,7 +484,7 @@ export default function Home() {
           ) : levelStats.map((item) => (
             <Link
               key={item.id}
-              to={`/contacts?level=${encodeURIComponent(item.name)}&zone=${encodeURIComponent(selectedZone)}`}
+              to={`/contacts?level=${encodeURIComponent(item.id)}&zone=${encodeURIComponent(selectedZone)}`}
               className={`p-2.5 rounded-lg ${item.color.bg} border ${item.color.border} space-y-1 hover:brightness-95 transition group block`}
             >
               <div className="flex items-center justify-between text-sm font-bold">
@@ -458,7 +549,7 @@ export default function Home() {
             )}
           </div>
           {!authLoading && !user && (
-            <p className="text-[11px] text-emerald-200/80 leading-snug pt-0.5">
+            <p className="text-xs text-emerald-100 leading-snug pt-0.5">
               အကောင့်ကို အသင်း Admin က ဖွင့်ပေးသည် —{' '}
               <Link to="/help" className="font-bold underline hover:text-white">
                 အသုံးပြုနည်း (Help)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, School, FileText, Building2, X, Command, CornerDownLeft } from 'lucide-react';
 import { useData } from '../context/DataContext';
@@ -37,6 +37,26 @@ export default function GlobalSearch() {
     return () => { document.body.style.overflow = 'unset'; };
   }, [isOpen]);
 
+  // v24.19 (F9): the three-collection scan runs only while the overlay
+  // is open AND only on the deferred query, memoised on the collections
+  // + deferred query. The early return below already skips all filter
+  // work while closed; the memo additionally returns [] when closed so
+  // no scan runs on unrelated re-renders of the mounted (closed) button.
+  // Keeping the component mounted is required: the keyboard shortcut
+  // listener above must stay live, and the close effect below deliberately
+  // clears the query on close, so no search state must persist.
+  const deferredQuery = useDeferredValue(query);
+  const { schoolResults, announcementResults, associationResults, q } = useMemo(() => {
+    const dq = deferredQuery.toLowerCase();
+    if (!isOpen || !dq) return { schoolResults: [] as typeof schools, announcementResults: [] as typeof announcements, associationResults: [] as typeof associations, q: dq };
+    return {
+      schoolResults: schools.filter(s => s.name?.toLowerCase().includes(dq) || s.founderName?.toLowerCase().includes(dq)).slice(0, 5),
+      announcementResults: announcements.filter(a => a.title?.toLowerCase().includes(dq)).slice(0, 5),
+      associationResults: associations.filter(a => a.name?.toLowerCase().includes(dq)).slice(0, 3),
+      q: dq,
+    };
+  }, [isOpen, deferredQuery, schools, announcements, associations]);
+
   if (!isOpen) {
     // This is the button that sits in the Header
     return (
@@ -45,6 +65,7 @@ export default function GlobalSearch() {
         aria-label="\u101b\u103e\u102c\u101b\u103d\u1031\u101b\u1014\u103a" className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-500 transition-colors text-sm mr-2"
       >
         <Search className="w-4 h-4" />
+        <span className="sm:hidden text-xs font-bold">ရှာရန်</span>
         <span className="hidden sm:block w-16 text-left">ရှာဖွေရန်...</span>
         <kbd className="pointer-events-none hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-white px-1.5 font-mono text-xs font-medium text-slate-400">
           <span className="text-xs">⌘</span>K
@@ -52,12 +73,6 @@ export default function GlobalSearch() {
       </button>
     );
   }
-
-  // Filtering Logic
-  const q = query.toLowerCase();
-  const schoolResults = q ? schools.filter(s => s.name?.toLowerCase().includes(q) || s.founderName?.toLowerCase().includes(q)).slice(0, 5) : [];
-  const announcementResults = q ? announcements.filter(a => a.title?.toLowerCase().includes(q)).slice(0, 5) : [];
-  const associationResults = q ? associations.filter(a => a.name?.toLowerCase().includes(q)).slice(0, 3) : [];
 
   const hasResults = schoolResults.length > 0 || announcementResults.length > 0 || associationResults.length > 0;
 

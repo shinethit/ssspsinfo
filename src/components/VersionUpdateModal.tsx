@@ -3,6 +3,7 @@ import { Sparkles, X, ArrowRight, History, Activity, CheckCircle2, RefreshCw, Ro
 import { useNavigate } from 'react-router-dom';
 import { VERSIONS } from '../data/versions';
 import { CURRENT_VERSION } from '../constants';
+import { confirmDialog } from './ConfirmModal';
 
 const STORAGE_KEY = 'pss_last_viewed_version';
 // v24.15 re-audit (G5): a dismissed LIVE-version prompt reappears on the
@@ -24,6 +25,12 @@ export const VersionUpdateModal: React.FC = () => {
   const navigate = useNavigate();
   
   const latestVersion = VERSIONS[0];
+  // v24.16 (F1): the live version's own changelog is NOT in this bundle —
+  // VERSIONS[0] is the LOADED bundle's newest entry, so showing it as the
+  // new version's changes would be wrong. Display label for the live one.
+  const liveVersionLabel = newVersion
+    ? (newVersion.startsWith('v') ? newVersion : `v${newVersion}`)
+    : null;
 
   useEffect(() => {
     try {
@@ -113,6 +120,15 @@ export const VersionUpdateModal: React.FC = () => {
     }
   };
 
+  // v24.16 (F2): Force Reload wipes the service worker + ALL caches, so it
+  // asks for confirmation first — and is only offered at all when a live
+  // new version exists (see the footer render below).
+  const handleForceReloadClick = async () => {
+    const ok = await confirmDialog('cache အားလုံး ဖျက်ပြီး ပြန်ဖွင့်မည် — သေချာပါသလား?');
+    if (!ok) return;
+    await handleForceReload();
+  };
+
   const handleDismiss = () => {
     try {
       localStorage.setItem(STORAGE_KEY, CURRENT_VERSION);
@@ -120,6 +136,10 @@ export const VersionUpdateModal: React.FC = () => {
       // the prompt does not reappear for the same version on the next load.
       if (newVersion) localStorage.setItem(DISMISSED_LIVE_KEY, newVersion);
     } catch {}
+    // v24.16 follow-up (F2): clear the live version too — without this,
+    // opening the changelog manually later in the same session re-showed
+    // the Force Reload / Update Now buttons for the dismissed version.
+    setNewVersion(null);
     setIsOpen(false);
   };
 
@@ -130,7 +150,7 @@ export const VersionUpdateModal: React.FC = () => {
       <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200">
         
         <div className="bg-slate-900 p-6 text-white relative">
-          <button onClick={handleDismiss} className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 transition cursor-pointer">
+          <button onClick={handleDismiss} className="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 hover:bg-white/20 transition cursor-pointer">
             <X className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 mb-2">
@@ -157,42 +177,69 @@ export const VersionUpdateModal: React.FC = () => {
         </div>
 
         <div className="p-6 space-y-3 max-h-[60vh] overflow-y-auto bg-slate-50">
-          {latestVersion.changes.map((change, idx) => (
+          {newVersion ? (
+            // v24.16 (F1): a live new version was found, but this bundle does
+            // NOT contain its changelog — say so honestly instead of showing
+            // the loaded bundle's own list as if it were the new one.
+            <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3">
+              <p className="text-slate-700 text-sm leading-relaxed font-medium">
+                {liveVersionLabel} ရဲ့ အသစ်အကြောင်းအရာကို Version History စာမျက်နှာမှာ update လုပ်ပြီးမှ ကြည့်နိုင်မည်။
+              </p>
+              <button
+                onClick={() => { handleDismiss(); navigate('/versions'); }}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition cursor-pointer"
+              >
+                <History className="w-4 h-4" />
+                ဗားရှင်းမှတ်တမ်း ကြည့်မည်
+              </button>
+            </div>
+          ) : (
+            latestVersion.changes.map((change, idx) => (
             <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-sm">
               <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${change.type === 'fix' ? 'bg-rose-100 text-rose-700' : change.type === 'feat' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}`}>
                 <CheckCircle2 className="w-4 h-4" />
               </div>
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-0.5 block">{change.type}</span>
-                <p className="text-slate-700 text-xs leading-relaxed font-medium">{change.text}</p>
+                <p className="text-slate-700 text-sm leading-relaxed font-medium">{change.text}</p>
               </div>
             </div>
-          ))}
+            ))
+          )}
         </div>
 
         <div className="p-4 border-t border-slate-100 flex flex-wrap justify-end gap-2 bg-white">
+          {/* v24.16 (F2): Force Reload only when a live new version exists —
+              the plain changelog view must not offer a cache-wiping button. */}
+          {newVersion && (
           <button
-            onClick={handleForceReload}
+            onClick={handleForceReloadClick}
             disabled={isForceReloading}
-            className="px-3 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            className="px-3 py-2.5 min-h-[40px] rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             title="Cache အားလုံး ဖျက်ပြီး Browser ကို အတင်းပြန်ဖွင့်မည်"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             {isForceReloading ? 'ပြန်လည်သတ်မှတ်နေသည်...' : 'Force Reload'}
           </button>
+          )}
+          {/* v24.16 follow-up (F2): Update Now only when a live new version
+              exists — the plain changelog view must not offer it, since
+              there is nothing newer to update to. */}
+          {newVersion && (
           <button
             onClick={handleUpdateNow}
             disabled={isUpdating}
-            className="px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            className="px-3 py-2.5 min-h-[40px] rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             title="Service Worker Update ကို ခေါ်ပြီး ပြန်ဖွင့်မည်"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
             {isUpdating ? 'Update လုပ်နေသည်...' : 'Update Now'}
           </button>
-          <button onClick={() => { handleDismiss(); navigate('/versions'); }} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+          )}
+          <button onClick={() => { handleDismiss(); navigate('/versions'); }} className="px-4 py-2.5 min-h-[40px] rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
             မှတ်တမ်းအားလုံး
           </button>
-          <button onClick={handleDismiss} className="px-6 py-2 rounded-xl text-xs font-bold text-white bg-sky-900 hover:bg-sky-800 transition cursor-pointer">
+          <button onClick={handleDismiss} className="px-6 py-2.5 min-h-[40px] rounded-xl text-xs font-bold text-white bg-sky-900 hover:bg-sky-800 transition cursor-pointer">
             သိရှိပါပြီ
           </button>
         </div>

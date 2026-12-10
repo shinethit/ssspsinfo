@@ -11,12 +11,17 @@ export default function AnnouncementDetail() {
   const { id } = useParams<{ id: string }>();
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [loading, setLoading] = useState(true);
+  // v24.16 (AD1): a failed read is NOT "not found" — keep them separate.
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     const fetchAnnouncement = async () => {
-      if (!id) return;
+      // v24.16 (AD2): without setLoading(false) a missing id spun forever.
+      if (!id) { setLoading(false); return; }
       try {
         setLoading(true);
+        setLoadError(false);
         const docRef = doc(db, 'announcements', id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
@@ -26,12 +31,14 @@ export default function AnnouncementDetail() {
         }
       } catch (err) {
         console.error('Error fetching announcement detail:', err);
+        setLoadError(true);
+        setAnnouncement(null);
       } finally {
         setLoading(false);
       }
     };
     fetchAnnouncement();
-  }, [id]);
+  }, [id, retryKey]);
 
   if (loading) {
     return (
@@ -49,8 +56,25 @@ export default function AnnouncementDetail() {
     return (
       <div className="max-w-3xl mx-auto bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-4">
         <FileText className="w-12 h-12 text-slate-300 mx-auto" />
-        <h3 className="text-xl font-bold text-slate-700">ကြေညာချက် ရှာမတွေ့ပါ</h3>
-        <p className="text-slate-500 text-sm">ရှာဖွေနေသော ကြေညာချက် မရှိတော့ပါ သို့မဟုတ် ဖျက်လိုက်ပြီး ဖြစ်နိုင်ပါသည်။</p>
+        {/* v24.16 (AD1): a read failure shows a retry, not "ရှာမတွေ့ပါ". */}
+        {loadError ? (
+          <>
+            <h3 className="text-xl font-bold text-rose-700">ဒေတာ ဖတ်မရပါ</h3>
+            <p className="text-slate-500 text-sm">အင်တာနက် စစ်ပြီး ပြန်စမ်းပါ</p>
+            <button
+              type="button"
+              onClick={() => { setLoadError(false); setLoading(true); setRetryKey(k => k + 1); }}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition cursor-pointer"
+            >
+              ပြန်စမ်းမည်
+            </button>
+          </>
+        ) : (
+          <>
+            <h3 className="text-xl font-bold text-slate-700">ကြေညာချက် ရှာမတွေ့ပါ</h3>
+            <p className="text-slate-500 text-sm">ရှာဖွေနေသော ကြေညာချက် မရှိတော့ပါ သို့မဟုတ် ဖျက်လိုက်ပြီး ဖြစ်နိုင်ပါသည်။</p>
+          </>
+        )}
         <Link
           to="/announcements"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-900"
@@ -80,13 +104,13 @@ export default function AnnouncementDetail() {
           <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold border ${badge.className}`}>
             {badge.label}
           </span>
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <Calendar className="w-4 h-4" />
             <span>{dateFormatted}</span>
           </div>
         </div>
 
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-sky-950 leading-[1.75]">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-sky-950 leading-snug">
           {announcement.title}
         </h1>
 
@@ -101,17 +125,32 @@ export default function AnnouncementDetail() {
               <Paperclip className="w-4 h-4 text-sky-600" /> ပူးတွဲဖိုင်များ (Attachments)
             </h4>
             <div className="space-y-2">
-              {announcement.attachments.map((url, idx) => (
+              {/* v24.16 (AD4): show the real file name (last URL segment,
+                  decoded) instead of "ပူးတွဲဖိုင် #၁"; one full-width row
+                  per file. */}
+              {announcement.attachments.map((url, idx) => {
+                const fileName = (() => {
+                  try {
+                    const decoded = decodeURIComponent(url.split('?')[0]);
+                    const last = decoded.split('/').filter(Boolean).pop();
+                    return last || `ပူးတွဲဖိုင် #${idx + 1}`;
+                  } catch {
+                    return `ပူးတွဲဖိုင် #${idx + 1}`;
+                  }
+                })();
+                return (
                 <a
                   key={idx}
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-sky-700 hover:bg-sky-50 transition"
+                  title={fileName}
+                  className="flex w-full items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-sky-700 hover:bg-sky-50 transition"
                 >
-                  <Paperclip className="w-3.5 h-3.5" /> ပူးတွဲဖိုင် #{idx + 1} ကြည့်ရှုရန်
+                  <Paperclip className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{fileName}</span>
                 </a>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { deleteDoc, doc, setDoc } from 'firebase/firestore';
+import React, { useState, useMemo, useDeferredValue } from 'react';
+import { deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
 import { db, auth, firebaseConfig } from '../../lib/firebase';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut as secondarySignOut, deleteUser } from 'firebase/auth';
@@ -32,6 +32,33 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
   const [extraAdminUserPhones, setExtraAdminUserPhones] = useState<string[]>([]);
   const [newAdminNote, setNewAdminNote] = useState('');
   const [addingAdmin, setAddingAdmin] = useState(false);
+  // v24.16 (C-5.2): school accounts had no search — 100+ schools meant a
+  // long scroll to find one.
+  const [schoolAccountSearch, setSchoolAccountSearch] = useState('');
+  // v24.19 (F14): filter on the deferred query, memoised (was a
+  // render-body filter on the raw query); the input stays raw.
+  const deferredSchoolAccountSearch = useDeferredValue(schoolAccountSearch);
+  // v24.16 (C-5.3): changing a role used to need delete + re-create. The
+  // dropdown below updates the admins doc's role field directly.
+  const [changingRoleId, setChangingRoleId] = useState<string | null>(null);
+
+  const handleChangeAdminRole = async (a: AdminUser, newRole: 'admin' | 'moderator') => {
+    if (a.role === newRole || changingRoleId) return;
+    if (a.id === auth.currentUser?.uid) { toast.error('မိမိကိုယ်တိုင်၏ Role ကို ပြောင်း၍မရပါ'); return; }
+    setChangingRoleId(a.id);
+    try {
+      await updateDoc(doc(db, 'admins', a.id), { role: newRole });
+      await recordAuditLog({ action: 'update', entityType: 'admin', entityId: a.id, entityName: a.email || a.name, details: `Admin Role ပြောင်းခြင်း — ${a.role === 'admin' ? 'Admin' : 'Moderator'} → ${newRole === 'admin' ? 'Admin' : 'Moderator'}` });
+      toast.success('Role ပြောင်းလဲပြီးပါပြီ — အဲဒီအကောင့်မှာ နောက် Login ဝင်မှသာ Role အသစ် သက်ရောက်ပါမည်');
+      onRefreshAdmins();
+    } catch (e) { toast.error('Role ပြောင်း၍မရပါ'); } finally { setChangingRoleId(null); }
+  };
+
+  const filteredSchools = useMemo(() => schools.filter((s: any) => {
+    const q = deferredSchoolAccountSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (s.name && String(s.name).toLowerCase().includes(q)) || (s.accountEmail && String(s.accountEmail).toLowerCase().includes(q));
+  }), [schools, deferredSchoolAccountSearch]);
 
   const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault(); if (!isAdmin) { toast.error('Admin သာ ခွင့်ပြုချက်ရှိသည်'); return; }
@@ -89,6 +116,19 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
               <option value="moderator">Moderator (ကန့်သတ်ခွင့်ပြုချက်)</option>
               <option value="admin">Admin (အခွင့်အရေး အပြည့်အစုံ)</option>
             </select>
+            {/* v24.16 (C-5.1): the form had NO phone/note field even though
+                the state and the save already handled them — the phone
+                could never be entered. Restored here, wired to the
+                existing state/save. */}
+            <input type="tel" inputMode="tel" value={newAdminPhone} onChange={e => setNewAdminPhone(e.target.value)} placeholder="ဖုန်း (ဥပမာ - 09...)" className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            {extraAdminUserPhones.map((ph, idx) => (
+              <div key={idx} className="flex gap-2">
+                <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraAdminUserPhones]; n[idx] = e.target.value; setExtraAdminUserPhones(n); }} placeholder="ထပ်ဆောင်း ဖုန်းနံပါတ်" className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+                <button type="button" onClick={() => setExtraAdminUserPhones(extraAdminUserPhones.filter((_, i) => i !== idx))} className="min-h-[40px] px-3 text-xs text-rose-600 border border-rose-200 rounded-xl hover:bg-rose-50 cursor-pointer">ဖယ်</button>
+              </div>
+            ))}
+            <button type="button" onClick={() => setExtraAdminUserPhones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-indigo-700 font-bold cursor-pointer hover:underline self-start">+ ဖုန်း ထပ်ထည့်ရန်</button>
+            <input type="text" value={newAdminNote} onChange={e => setNewAdminNote(e.target.value)} placeholder="မှတ်ချက် (ဥပမာ - တာဝန်ယူသော အလုပ်)" className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
             <button type="submit" disabled={addingAdmin} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold text-sm transition cursor-pointer">
               {addingAdmin ? 'ဖန်တီးနေပါသည်...' : 'Admin အကောင့် ဖန်တီးမည်'}
             </button>
@@ -98,14 +138,31 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
         <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
           <div className="p-4 font-bold text-sm text-slate-900">လက်ရှိ Admin များ ({admins.length})</div>
           {admins.map(a => (
-            <div key={a.id} className="p-4 flex justify-between items-center">
-              <div>
+            <div key={a.id} className="p-4 flex justify-between items-center gap-3">
+              <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900">{a.name || a.email}</p>
                 <p className="text-xs text-slate-500">{a.email} • <span className="uppercase font-bold text-indigo-600">{a.role}</span></p>
+                {a.phone && <p className="text-xs text-slate-500 mt-0.5">📞 {a.phone}</p>}
+                {a.note && <p className="text-xs text-slate-500 mt-0.5">📝 {a.note}</p>}
               </div>
-              {a.id !== auth.currentUser?.uid && (
-                <button onClick={() => handleDeleteAdmin(a)} className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4"/></button>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {/* v24.16 (C-5.3): role dropdown — no more delete +
+                    re-create to promote/demote. Self-change is disabled
+                    (it would lock the admin out of this tab at once). */}
+                <select
+                  value={a.role}
+                  disabled={a.id === auth.currentUser?.uid || changingRoleId === a.id}
+                  onChange={e => handleChangeAdminRole(a, e.target.value as 'admin' | 'moderator')}
+                  title={a.id === auth.currentUser?.uid ? 'မိမိကိုယ်တိုင်၏ Role ကို ပြောင်း၍မရပါ' : 'Role ပြောင်းရန်'}
+                  className="min-h-[40px] p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none disabled:opacity-50 cursor-pointer"
+                >
+                  <option value="moderator">Moderator</option>
+                  <option value="admin">Admin</option>
+                </select>
+                {a.id !== auth.currentUser?.uid && (
+                  <button onClick={() => handleDeleteAdmin(a)} className="min-h-[40px] min-w-[40px] p-2.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4"/></button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -116,9 +173,21 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
           <h3 className="font-extrabold text-lg text-slate-900">ကျောင်း (User) အကောင့်များ ({schools.length})</h3>
           <p className="text-xs text-slate-500 mt-0.5">ကျောင်းကိုယ်စားပြု Login ဝင်ရောက်နိုင်မည့် အကောင့်များ</p>
           <p className="text-xs text-slate-500 mt-1">အကောင့်ချိတ်ဆက်မှု ဖြုတ်လိုက်လျှင် အကောင့်အသစ် ထပ်ဖွင့်နိုင်ပါသည် — အကောင့်အဟောင်းကိုယ်တိုင်ကိုတော့ Firebase Console &gt; Authentication တွင် ဖျက်ရပါမည်။</p>
+          <input
+            type="text"
+            value={schoolAccountSearch}
+            onChange={e => setSchoolAccountSearch(e.target.value)}
+            placeholder="ကျောင်းအမည် / အကောင့် Email ဖြင့် ရှာရန်..."
+            className="w-full mt-3 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+          />
+          {schoolAccountSearch.trim() && (
+            <p className="text-xs font-bold text-sky-700 mt-2">ရှာဖွေတွေ့ရှိမှု: {filteredSchools.length} ကျောင်း</p>
+          )}
         </div>
         <div className="divide-y divide-slate-100 overflow-y-auto flex-1">
-          {schools.map(s => (
+          {filteredSchools.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-400">ရှာဖွေမှုနှင့် ကိုက်ညီသော ကျောင်း မရှိပါ</div>
+          ) : filteredSchools.map((s: any) => (
             <div key={s.id} className="p-4 flex justify-between items-center gap-3 hover:bg-slate-50">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900 truncate">{s.name}</p>
@@ -138,16 +207,16 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
                     the old s.authUid && s.accountEmail gate hid the button
                     for email-only (legacy) schools. */}
                 {s.accountEmail && (
-                  <button onClick={() => handleSendSchoolPasswordReset(s)} title="စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း email ပို့ရန်" className="bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">
+                  <button onClick={() => handleSendSchoolPasswordReset(s)} title="စကားဝှက် ပြန်လည်သတ်မှတ်ခြင်း email ပို့ရန်" className="min-h-[40px] bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer">
                     စကားဝှက် ပြန်ပို့မည်
                   </button>
                 )}
                 {s.authUid ? (
-                  <button onClick={() => onUnlinkSchoolAccount(s)} className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">
+                  <button onClick={() => onUnlinkSchoolAccount(s)} className="min-h-[40px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer">
                     ချိတ်ဆက်မှု ဖြုတ်မည်
                   </button>
                 ) : (
-                  <button onClick={() => onCreateSchoolAccount(s)} className="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">
+                  <button onClick={() => onCreateSchoolAccount(s)} className="min-h-[40px] bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer">
                     + အကောင့်ဖွင့်မည်
                   </button>
                 )}

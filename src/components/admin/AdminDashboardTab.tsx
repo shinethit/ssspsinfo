@@ -35,10 +35,10 @@ export default function AdminDashboardTab({ schools, announcements, tickers, ass
           <p className="text-sky-200 text-sm mt-1">ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း ဒေတာစင်တာ</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={onAddSchool} className="bg-white text-sky-950 hover:bg-sky-50 px-4 py-2.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+          <button onClick={onAddSchool} className="min-h-[40px] bg-white text-sky-950 hover:bg-sky-50 px-4 py-2.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 shadow-xs cursor-pointer">
             <Plus className="w-4 h-4" /> ကျောင်းအသစ်ထည့်ရန်
           </button>
-          <button onClick={() => onGoToTab('announcements')} className="bg-sky-700/60 hover:bg-sky-700 text-white border border-sky-500/40 px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+          <button onClick={() => onGoToTab('announcements')} className="min-h-[40px] bg-sky-700/60 hover:bg-sky-700 text-white border border-sky-500/40 px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
             <Megaphone className="w-4 h-4" /> ကြေညာချက်တင်ရန်
           </button>
         </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useDeferredValue } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -59,10 +59,26 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
   // v24.13 (A9): the Cloudinary settings live on the Backup tab.
   const handleOpenCloudinarySettings = () => {
     setActiveTab?.('backup');
-    toast.info('Cloudinary ဆက်တင်များသည် Backup & Cloud tab တွင် ရှိပါသည်');
+    toast.info('Cloudinary ဆက်တင်များသည် အရန်သိမ်း / Cloud tab တွင် ရှိပါသည်');
   };
 
   const sortedAnnouncements = useMemo(() => sortAnnouncementsByEventDate(announcements as any), [announcements]);
+
+  // v24.16 (C-7.1): the posted list had no search/filter — finding an old
+  // announcement to edit meant scrolling the whole list.
+  const [announcementSearch, setAnnouncementSearch] = useState('');
+  // v24.19 (F14): the memo below runs on the deferred query; the input
+  // stays bound to the raw query.
+  const deferredAnnouncementSearch = useDeferredValue(announcementSearch);
+  const [announcementCategoryFilter, setAnnouncementCategoryFilter] = useState<string>('all');
+  const filteredAnnouncements = useMemo(() => {
+    const q = deferredAnnouncementSearch.trim().toLowerCase();
+    return sortedAnnouncements.filter((a: any) => {
+      const matchSearch = !q || (a.title && String(a.title).toLowerCase().includes(q)) || (a.body && String(a.body).toLowerCase().includes(q));
+      const matchCategory = announcementCategoryFilter === 'all' || a.category === announcementCategoryFilter;
+      return matchSearch && matchCategory;
+    });
+  }, [sortedAnnouncements, deferredAnnouncementSearch, announcementCategoryFilter]);
 
   const startEditAnnouncement = (a: any) => {
     setEditingAnnouncementId(a.id);
@@ -130,7 +146,7 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">ပူးတွဲဖိုင် / ပုံ (Image or Link)</label>
             <ImageUploadDropzone value={announcementForm.watch('attachmentUrl') || ''} onChange={(url) => announcementForm.setValue('attachmentUrl', url)} onOpenSettings={handleOpenCloudinarySettings} />
-            <input {...announcementForm.register('attachmentUrl')} placeholder="သို့မဟုတ် ပုံ/ဖိုင် Link တိုက်ရိုက်ထည့်ရန်..." className="w-full mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none" />
+            <input {...announcementForm.register('attachmentUrl')} placeholder="သို့မဟုတ် ပုံ/ဖိုင် Link တိုက်ရိုက်ထည့်ရန်..." className="min-h-[40px] w-full mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none" />
           </div>
           <div className="flex gap-2 pt-2">
             {editingAnnouncementId && (
@@ -144,13 +160,28 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
       </div>
 
       <div className="lg:col-span-7 space-y-3">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900">တင်ထားပြီးသော ကြေညာချက်များ ({sortedAnnouncements.length})</h3>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-slate-900">တင်ထားပြီးသော ကြေညာချက်များ ({filteredAnnouncements.length})</h3>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={announcementSearch}
+              onChange={e => setAnnouncementSearch(e.target.value)}
+              placeholder="ခေါင်းစဉ် / အကြောင်းအရာဖြင့် ရှာရန်..."
+              className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+            />
+            <select value={announcementCategoryFilter} onChange={e => setAnnouncementCategoryFilter(e.target.value)} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold outline-none">
+              <option value="all">ကဏ္ဍ အားလုံး</option>
+              {ANNOUNCEMENT_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </div>
         </div>
-        {sortedAnnouncements.length === 0 ? (
-          <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400">ကြေညာချက် မရှိသေးပါ</div>
+        {filteredAnnouncements.length === 0 ? (
+          <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400">{sortedAnnouncements.length === 0 ? 'ကြေညာချက် မရှိသေးပါ' : 'ရှာဖွေမှုနှင့် ကိုက်ညီသော ကြေညာချက် မရှိပါ'}</div>
         ) : (
-          sortedAnnouncements.map((a: any) => (
+          filteredAnnouncements.map((a: any) => (
             <div key={a.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-sky-200 transition space-y-2">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -162,8 +193,9 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
                   <h4 className="font-bold text-slate-900 text-base">{a.title}</h4>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button onClick={() => startEditAnnouncement(a)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer"><Edit2 className="w-4 h-4" /></button>
-                  <button onClick={() => deleteAnnouncement(a.id)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                  {/* v24.16 (C-1.3): edit/delete were p-2 (~32px). */}
+                  <button onClick={() => startEditAnnouncement(a)} className="min-h-[40px] min-w-[40px] p-2.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer"><Edit2 className="w-4 h-4" /></button>
+                  <button onClick={() => deleteAnnouncement(a.id)} className="min-h-[40px] min-w-[40px] p-2.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </div>
               <p className="text-sm text-slate-600 line-clamp-3 whitespace-pre-line">{a.body}</p>

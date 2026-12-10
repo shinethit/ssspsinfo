@@ -39,7 +39,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
       <button
         onClick={install}
         type="button"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 transition shadow-xs cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 transition shadow-xs cursor-pointer"
         title="ဤဝဘ်ဆိုက်ကို ဖုန်း သို့မဟုတ် ကွန်ပျူတာထဲသို့ အက်ပ်အဖြစ် သွင်းယူရန်"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
@@ -69,7 +69,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
           <button
             onClick={() => setShowIOSGuide(true)}
             type="button"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 transition cursor-pointer"
             title="iPhone / iPad တွင် Home Screen သို့ ထည့်သွင်းရန်"
           >
             <Smartphone className="w-3.5 h-3.5 text-sky-700 shrink-0" />

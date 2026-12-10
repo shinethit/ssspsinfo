@@ -1,19 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useDeferredValue, useMemo } from 'react';
 import { collection, getDocs, addDoc, updateDoc, query, orderBy, deleteField, doc, writeBatch } from 'firebase/firestore';
 import { db, auth } from '../../lib/firebase';
 import { School, TransactionRecord } from '../../types';
 import { toast } from 'sonner';
 import { confirmDialog } from '../../components/ConfirmModal';
-import { getGlobalAcademicYear, normalizeAcademicYear, isValidAcademicYear, isCurrentYearPaid, getCurrentAcademicYear } from '../../lib/academicYear';
+import { getGlobalAcademicYear, normalizeAcademicYear, isValidAcademicYear, isCurrentYearPaid, getCurrentAcademicYear, hasUnknownFeeYear } from '../../lib/academicYear';
 import { parseStoredDate, formatMyanmarDate } from '../../lib/myanmarDate';
-import { recordAnnualFeePayment, findAnnualFeeTransaction, ANNUAL_FEE_TYPE } from '../../lib/finance';
+import { recordAnnualFeePayment, findAnnualFeeTransaction, generateUniqueVoucherNo, ANNUAL_FEE_TYPE } from '../../lib/finance';
 import { recordAuditLog } from '../../lib/audit';
+import { toLatinDigits, toMyanmarDigits } from '../../lib/myanmarDigits';
 import { Coins, Plus, Search, Printer, Trash2, ArrowRightLeft, History, MapPin, Download, Settings, Save } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../../constants';
-import * as XLSX from 'xlsx';
 import AnnualFeeReceipt from './AnnualFeeReceipt';
-import { generateVoucherNo } from '../../utils/voucher';
 
 export default function AdminFinanceManager({ schools, onSchoolsChange }: { schools: School[]; onSchoolsChange?: () => void }) {
   const [search, setSearch] = useState('');
@@ -23,6 +22,9 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
   const selectedSchool = schools.find(s => s.id === selectedSchoolId) || null;
 
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  // v24.16 follow-up (N8): a failed transaction fetch is an honest error
+  // state (toast + retry banner, like Admin.tsx), not console.error only.
+  const [txLoadError, setTxLoadError] = useState(false);
   const [receiptSchool, setReceiptSchool] = useState<School | null>(null);
   // v24.13 (F7): the stored voucher for the receipt opened from Finance.
   const [receiptVoucherNo, setReceiptVoucherNo] = useState<string | null>(null);
@@ -30,6 +32,12 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
   // (the receipt shows THESE, never the flag, never today as a fallback).
   const [receiptTxnAmount, setReceiptTxnAmount] = useState<number | null>(null);
   const [receiptTxnPaidDate, setReceiptTxnPaidDate] = useState<string | null>(null);
+  // v24.16 (D-M6): the transaction id for the receipt — its derived
+  // voucher number comes from the TRANSACTION id, not the school id, so
+  // the number matches the portal receipt for the same payment.
+  const [receiptTxnId, setReceiptTxnId] = useState<string | null>(null);
+  // v24.16 follow-up (N5): the transaction's academic year for the receipt.
+  const [receiptTxnYear, setReceiptTxnYear] = useState<string | null>(null);
   // v24.15 (V18): merging duplicate same-year transactions, one group at a time.
   const [isMergingDuplicates, setIsMergingDuplicates] = useState(false);
   // v24.15 (P4): schools already backfilled with feeVoucherNo /
@@ -55,8 +63,11 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
       const q = query(collection(db, 'transactions'), orderBy('createdAt', 'desc'));
       const snap = await getDocs(q);
       setTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as TransactionRecord)));
+      setTxLoadError(false);
     } catch (err) {
       console.error(err);
+      setTxLoadError(true);
+      toast.error('ငွေသွင်းမှတ်တမ်းများ ဆွဲယူ၍မရပါ — ပြန်စမ်းပါ');
     }
   };
 
@@ -148,6 +159,13 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
         txCount = toReyear.length;
       }
       toast.success(`ကျောင်း (${count}) ခု၏ ပညာသင်နှစ်ကို ပြောင်းလဲပြီးပါပြီ${txCount > 0 ? `၊ မှတ်တမ်း (${txCount}) ခုကိုလည်း ပြောင်းလဲပြီးပါပြီ` : ''}${skippedNoYear > 0 ? `၊ ပညာသင်နှစ် မရှိသော ကျောင်း (${skippedNoYear}) ခုကို မပြောင်းလဲပါ` : ''}`);
+      // v24.16 (C-4.2): the batch year change used to leave no audit
+      // trail at all — a wrong year could never be traced back.
+      // v24.16 follow-up (P3): the log now records each rolled school's OLD
+      // year (distinct years joined here — the per-school map above holds
+      // them), so a wrong roll can be traced back to the year it came from.
+      const oldYears = [...new Set(oldYearBySchool.values())];
+      await recordAuditLog({ action: 'update', entityType: 'school', entityName: newYear, details: `ပညာသင်နှစ် အစုလိုက် ပြောင်းခြင်း — ကျောင်း ${count} ခု၊ မှတ်တမ်း ${txCount} ခုသို့ ${newYear} (ယခင်နှစ်: ${oldYears.join(', ') || 'မသိ'})${skippedNoYear > 0 ? `၊ ပညာသင်နှစ် မရှိသော ကျောင်း ${skippedNoYear} ခု မပြောင်းလဲပါ` : ''}` });
       fetchTransactions();
     } catch (error) {
       console.error(error);
@@ -166,8 +184,10 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
       // v24.13 (F6): 0 / negative / non-numeric amounts are rejected here
       // (and again inside recordAnnualFeePayment) — the form used to
       // accept them and record a 0-ကျပ် payment.
-      const numericAmount = Number(amount);
-      if (!Number.isFinite(numericAmount) || numericAmount <= 0) { toast.error('ပမာဏ ၀ ထက် ကြီးရပါမည်'); return; }
+      // v24.16 (D-M2): parse like the fee modal — Myanmar digits and
+      // commas first (Number('၂၅၀၀၀၀') and Number('250,000') are both NaN).
+      const numericAmount = Number(toLatinDigits(amount).replace(/,/g, '').trim());
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0) { toast.error('ပမာဏ မှန်အောင် ထည့်ပါ'); return; }
       // v24.15 (V14): the year is normalized on submit (Latin digits /
       // spaces become the canonical Myanmar-digit year) before anything
       // is written or compared.
@@ -195,26 +215,25 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
           entityId: selectedSchool.id,
           entityName: selectedSchool.name,
           details: result.reused
-            ? `နှစ်စဉ်ကြေး (${normalizedYear}) — ရှိပြီးသား မှတ်တမ်း ပြန်သုံးခြင်း (${result.voucherNo || 'voucher မရှိ'})၊ ပမာဏ ${result.amount.toLocaleString('my-MM')} ကျပ်၊ ရက်စွဲ ${result.paidDate} — ငွေအသစ် မသွင်းပါ`
-            : `နှစ်စဉ်ကြေး ${result.amount.toLocaleString('my-MM')} ကျပ် (${normalizedYear}, ${result.voucherNo})`,
+            ? `နှစ်စဉ်ကြေး (${normalizedYear}) — ရှိပြီးသား မှတ်တမ်း ပြန်သုံးခြင်း (${result.voucherNo || 'voucher မရှိ'})၊ ပမာဏ ${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ်၊ ရက်စွဲ ${result.paidDate} — ငွေအသစ် မသွင်းပါ`
+            : `နှစ်စဉ်ကြေး ${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ် (${normalizedYear}, ${result.voucherNo})`,
         });
         if (result.reused) {
-          toast.success(`ဤကျောင်းအတွက် ${normalizedYear} ခုနှစ်တွင် နှစ်စဉ်ကြေး မှတ်တမ်း ရှိပြီးသားဖြစ်သည် — အမှတ်အသားကို ရှိပြီးသား မှတ်တမ်း (${result.amount.toLocaleString('my-MM')} ကျပ်) နှင့် ကိုက်ညီအောင် ပြင်ဆင်ပြီးပါပြီ (ငွေအသစ် မသွင်းပါ)`);
+          toast.success(`ဤကျောင်းအတွက် ${normalizedYear} ခုနှစ်တွင် နှစ်စဉ်ကြေး မှတ်တမ်း ရှိပြီးသားဖြစ်သည် — အမှတ်အသားကို ရှိပြီးသား မှတ်တမ်း (${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ်) နှင့် ကိုက်ညီအောင် ပြင်ဆင်ပြီးပါပြီ (ငွေအသစ် မသွင်းပါ)`);
         } else {
           toast.success('ငွေသွင်းမှု မှတ်တမ်းတင်ပြီးပါပြီ');
         }
       } else {
-        // Other fee types have no school flag — plain transaction. The
-        // voucher is generated from a freshly fetched list so two admins
-        // recording the same day cannot collide on the number.
-        const freshSnap = await getDocs(collection(db, 'transactions'));
-        const freshList = freshSnap.docs.map(d => ({ id: d.id, ...d.data() } as TransactionRecord));
-        const newVoucherNo = generateVoucherNo(paidDate, freshList);
+        // Other fee types have no school flag — plain transaction.
+        // v24.16 (D-S9 + D-N5a): the voucher is minted from a fresh
+        // same-day list only (re-checked before writing), not the whole
+        // transactions collection.
+        const newVoucherNo = await generateUniqueVoucherNo(paidDate);
         await addDoc(collection(db, 'transactions'), {
           schoolId: selectedSchool.id,
           schoolName: selectedSchool.name,
           feeType,
-          amount: Number(amount),
+          amount: numericAmount,
           paidDate: paidDate,
           note,
           academicYear: normalizedYear,
@@ -222,7 +241,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
           createdAt: new Date().toISOString(),
           voucherNo: newVoucherNo
         });
-        await recordAuditLog({ action: 'create', entityType: 'transaction', entityId: selectedSchool.id, entityName: selectedSchool.name, details: `${feeType} ${Number(amount).toLocaleString('my-MM')} ကျပ် (${normalizedYear}, ${newVoucherNo})` });
+        await recordAuditLog({ action: 'create', entityType: 'transaction', entityId: selectedSchool.id, entityName: selectedSchool.name, details: `${feeType} ${toMyanmarDigits(numericAmount.toLocaleString('en-US'))} ကျပ် (${normalizedYear}, ${newVoucherNo})` });
         toast.success('ငွေသွင်းမှု မှတ်တမ်းတင်ပြီးပါပြီ');
       }
 
@@ -286,7 +305,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
         });
       }
       await batch.commit();
-      if (target) await recordAuditLog({ action: 'delete', entityType: 'transaction', entityId: target.schoolId, entityName: target.schoolName, details: `${target.feeType} ${Number(target.amount || 0).toLocaleString('my-MM')} ကျပ် (${target.paidDate}) ဖျက်ခြင်း${clearsFlag ? ' — ကျောင်း၏ သွင်းပြီးအမှတ် ပယ်ဖျက်ခြင်း' : ''}` });
+      if (target) await recordAuditLog({ action: 'delete', entityType: 'transaction', entityId: target.schoolId, entityName: target.schoolName, details: `${target.feeType} ${toMyanmarDigits(Number(target.amount || 0).toLocaleString('en-US'))} ကျပ် (${target.paidDate}) ဖျက်ခြင်း${clearsFlag ? ' — ကျောင်း၏ သွင်းပြီးအမှတ် ပယ်ဖျက်ခြင်း' : ''}` });
       toast.success('မှတ်တမ်း ဖျက်ပြီးပါပြီ');
       fetchTransactions();
       // v24.14: the school flag was cleared in Firestore above, but the
@@ -298,26 +317,36 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
     }
   };
 
-  const handleExportAllTransactions = () => {
-    if (transactions.length === 0) {
-      toast.info('ထုတ်ယူရန် မှတ်တမ်း မရှိသေးပါ');
-      return;
+  // v24.19 (F11): xlsx loads only when this export is clicked, so the
+  // Finance tab no longer pulls the spreadsheet library in on mount.
+  // The export content below is unchanged. A load failure is caught
+  // below and shown as a failure toast, so the click never rejects
+  // silently and the page stays usable.
+  const handleExportAllTransactions = async () => {
+    try {
+      if (transactions.length === 0) {
+        toast.info('ထုတ်ယူရန် မှတ်တမ်း မရှိသေးပါ');
+        return;
+      }
+      const XLSX = await import('xlsx');
+      const wsData = transactions.map((t, index) => ({
+        'စဉ် (No)': index + 1,
+        'ကျောင်းအမည် (School Name)': t.schoolName,
+        'ကြေးအမျိုးအစား (Fee Type)': t.feeType,
+        'ပညာသင်နှစ် (Academic Year)': t.academicYear || '',
+        'ပမာဏ (Amount)': t.amount,
+        'ရက်စွဲ (Date)': t.paidDate,
+        'မှတ်ချက် (Note)': t.note || '',
+        'မှတ်တမ်းတင်သူ (Recorded By)': t.recordedBy || 'Admin'
+      }));
+      const ws = XLSX.utils.json_to_sheet(wsData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Finance_Records');
+      XLSX.writeFile(wb, `Finance_Records_${new Date().toISOString().split('T')[0]}.xlsx`);
+      toast.success('မှတ်တမ်းများကို Excel ဖြင့် ထုတ်ယူပြီးပါပြီ');
+    } catch {
+      toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။');
     }
-    const wsData = transactions.map((t, index) => ({
-      'စဉ် (No)': index + 1,
-      'ကျောင်းအမည် (School Name)': t.schoolName,
-      'ကြေးအမျိုးအစား (Fee Type)': t.feeType,
-      'ပညာသင်နှစ် (Academic Year)': t.academicYear || '',
-      'ပမာဏ (Amount)': t.amount,
-      'ရက်စွဲ (Date)': t.paidDate,
-      'မှတ်ချက် (Note)': t.note || '',
-      'မှတ်တမ်းတင်သူ (Recorded By)': t.recordedBy || 'Admin'
-    }));
-    const ws = XLSX.utils.json_to_sheet(wsData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Finance_Records');
-    XLSX.writeFile(wb, `Finance_Records_${new Date().toISOString().split('T')[0]}.xlsx`);
-    toast.success('မှတ်တမ်းများကို Excel ဖြင့် ထုတ်ယူပြီးပါပြီ');
   };
 
   // v24.15 (V18): merge one duplicate group — keep the earliest
@@ -330,12 +359,17 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
     const keep = sorted[0];
     const extras = sorted.slice(1);
     if (!keep || extras.length === 0) return;
-    if (!(await confirmDialog(`"${school?.name || schoolId}" — ${academicYear} ခုနှစ်တွင် နှစ်စဉ်ကြေး မှတ်တမ်း (${group.length}) ခု ထပ်နေပါသည်။ အစောဆုံး မှတ်တမ်း (${keep.voucherNo || keep.paidDate}၊ ${Number(keep.amount || 0).toLocaleString('my-MM')} ကျပ်) ကိုသာ ထားပြီး ကျန် (${extras.length}) ခုကို ဖျက်ပါမည်။ သေချာပါသလား?`))) return;
+    if (!(await confirmDialog(`"${school?.name || schoolId}" — ${academicYear} ခုနှစ်တွင် နှစ်စဉ်ကြေး မှတ်တမ်း (${group.length}) ခု ထပ်နေပါသည်။ အစောဆုံး မှတ်တမ်း (${keep.voucherNo || keep.paidDate}၊ ${toMyanmarDigits(Number(keep.amount || 0).toLocaleString('en-US'))} ကျပ်) ကိုသာ ထားပြီး ကျန် (${extras.length}) ခုကို ဖျက်ပါမည်။ သေချာပါသလား?`))) return;
     setIsMergingDuplicates(true);
     try {
-      const batch = writeBatch(db);
-      extras.forEach(t => batch.delete(doc(db, 'transactions', t.id)));
-      await batch.commit();
+      // v24.16 follow-up (N6): re-point the flag FIRST, then delete the
+      // extras. The old order deleted the extras first, so if the re-point
+      // updateDoc then failed, the flag pointed at a deleted transaction
+      // and the toast hid the half-merge. If the re-point throws now,
+      // nothing is deleted (the catch toast below is the generic merge
+      // error, it does not spell that out); if the delete then fails, the
+      // flag already points at the KEPT transaction, which still exists —
+      // either way the flag never dangles.
       // v24.15 re-audit (F2): if the school flag pointed at one of the
       // deleted extras (or at no transaction at all), re-point it at the
       // kept transaction and mirror the kept amount/date/year — otherwise
@@ -349,7 +383,9 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
         if ((flagYear === groupYear || (!flagYear && groupYear === getCurrentAcademicYear())) && school.feeTransactionId !== keep.id) {
           await updateDoc(doc(db, 'schools', school.id), {
             feeTransactionId: keep.id,
-            feeVoucherNo: keep.voucherNo || '',
+            // v24.16 follow-up (N6): deleteField() for a missing voucher —
+            // writing '' left a stale empty voucher on the flag.
+            feeVoucherNo: keep.voucherNo ? keep.voucherNo : deleteField(),
             feeAmount: keep.amount,
             feePaidDate: keep.paidDate,
             feeAcademicYear: keep.academicYear || academicYear,
@@ -358,6 +394,9 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
           onSchoolsChange?.();
         }
       }
+      const batch = writeBatch(db);
+      extras.forEach(t => batch.delete(doc(db, 'transactions', t.id)));
+      await batch.commit();
       await recordAuditLog({ action: 'delete', entityType: 'transaction', entityId: schoolId, entityName: school?.name || schoolId, details: `ထပ်နေသော နှစ်စဉ်ကြေး မှတ်တမ်း ပေါင်းခြင်း (${academicYear}) — (${extras.length}) ခု ဖျက်ပြီး၊ ${keep.voucherNo || keep.paidDate} ကို ထားခြင်း` });
       toast.success(`ထပ်နေသော မှတ်တမ်း (${extras.length}) ခုကို ဖျက်ပြီး တစ်ခုတည်း ထားလိုက်ပါပြီ`);
       fetchTransactions();
@@ -412,7 +451,11 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
             t.paidDate === paidDate
           );
           if (alreadyThere) { skippedCount++; continue; }
-          const voucherNo = generateVoucherNo(paidDate, knownTx);
+          // v24.16 follow-up (N4): mint through the counter, not the local
+          // list — the raw generateVoucherNo max+1 could re-issue a number
+          // the counter already reserved for a payment minted after this
+          // migration's knownTx snapshot was taken.
+          const voucherNo = await generateUniqueVoucherNo(paidDate);
           const ref = await addDoc(collection(db, 'transactions'), {
             schoolId: school.id,
             schoolName: school.name,
@@ -456,7 +499,12 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
       // the schools list so the flag cards update at once.
       onSchoolsChange?.();
     } catch (err) {
-      toast.error('ရွှေ့ပြောင်းရာတွင် အမှားဖြစ်ပွားပါသည်');
+      // v24.16 follow-up: report the partial progress — a mid-migration
+      // failure used to show a bare error with no count of the payments
+      // already migrated (a retry is safe: duplicate checks skip them).
+      toast.error(migratedCount > 0
+        ? `ရွှေ့ပြောင်းရာတွင် အမှားဖြစ်ပွားပါသည် — မှတ်တမ်း (${migratedCount}) ခု ရွှေ့ပြောင်းပြီးပါပြီ`
+        : 'ရွှေ့ပြောင်းရာတွင် အမှားဖြစ်ပွားပါသည်');
     } finally {
       setIsMigrating(false);
     }
@@ -467,6 +515,8 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
   // transaction, gets feeVoucherNo + feeTransactionId written onto the
   // school doc once, so legacy paid schools get their voucher/link too
   // (and the portal can read them from the school doc alone).
+  // v24.16 (D-N5b): the backfill also fills a missing feeAcademicYear
+  // from the matched transaction's year.
   useEffect(() => {
     if (!selectedSchool?.isAnnualFeePaid || selectedSchool.feeTransactionId) return;
     if (backfilledRef.current.has(selectedSchool.id)) return;
@@ -485,11 +535,17 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
     const txYear = normalizeAcademicYear(tx.academicYear || '');
     if (flagYear ? txYear !== flagYear : txYear !== getCurrentAcademicYear()) return;
     backfilledRef.current.add(selectedSchool.id);
-    updateDoc(doc(db, 'schools', selectedSchool.id), {
+    const backfillUpdates: Record<string, string> = {
       feeVoucherNo: tx.voucherNo || '',
       feeTransactionId: tx.id,
       updatedAt: new Date().toISOString(),
-    }).then(() => onSchoolsChange?.()).catch((err) => {
+    };
+    // v24.16 (D-N5b): also fill the missing year from the matched
+    // transaction, so a legacy flag with no year stops counting as paid
+    // forever. Only when the flag has no year and the transaction has
+    // one — the guard above already ensured the years agree.
+    if (!flagYear && txYear) backfillUpdates.feeAcademicYear = txYear;
+    updateDoc(doc(db, 'schools', selectedSchool.id), backfillUpdates).then(() => onSchoolsChange?.()).catch((err) => {
       console.error('Fee voucher backfill failed:', err);
       backfilledRef.current.delete(selectedSchool.id);
     });
@@ -518,11 +574,14 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
       });
   })();
 
-  const filteredSchools = schools.filter(s => {
-    const matchSearch = s.name.toLowerCase().includes(search.toLowerCase());
+  // v24.19 (F14): deferred + memoized like the other search lists — the
+  // input stays responsive while the list filter trails keystrokes.
+  const deferredSearch = useDeferredValue(search);
+  const filteredSchools = useMemo(() => schools.filter(s => {
+    const matchSearch = s.name.toLowerCase().includes(deferredSearch.toLowerCase());
     const matchZone = isSchoolInZone(s.zone, zoneFilter);
     return matchSearch && matchZone;
-  });
+  }), [schools, deferredSearch, zoneFilter]);
   const schoolTransactions = selectedSchool ? transactions.filter(t => t.schoolId === selectedSchool.id) : [];
   // v24.7: the same annual-fee payment must not show twice (once as the
   // flag card, once as a transaction row) or be counted twice in the total.
@@ -570,14 +629,23 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
             placeholder="ဥပမာ - ၂၀၂၄-၂၀၂၅" 
             className="p-2 border border-slate-300 rounded-lg text-sm w-36 font-bold text-indigo-900" 
           />
-          <button onClick={handleSaveGlobalYear} className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <button onClick={handleSaveGlobalYear} className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2.5 min-h-[40px] rounded-lg text-xs font-bold transition flex items-center gap-1.5">
             <Save className="w-3.5 h-3.5" /> သိမ်းမည်
           </button>
-          <button onClick={handleBatchUpdateYear} disabled={isUpdatingBatch} className="bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50">
+          <button onClick={handleBatchUpdateYear} disabled={isUpdatingBatch} className="bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 py-2.5 min-h-[40px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50">
             <ArrowRightLeft className="w-3.5 h-3.5" /> {isUpdatingBatch ? 'ပြောင်းလဲနေပါသည်...' : 'သွင်းပြီးကျောင်းများကို ဤနှစ်သို့ပြောင်းမည်'}
           </button>
         </div>
       </div>
+
+      {txLoadError && (
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-sm font-bold text-rose-800">ငွေသွင်းမှတ်တမ်းများ ဆွဲယူ၍မရပါ — အင်တာနက် ချိတ်ဆက်မှု စစ်ပြီး ပြန်စမ်းပါ</p>
+          <button onClick={() => { setTxLoadError(false); fetchTransactions(); }} className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer shrink-0">
+            ပြန်စမ်းမည်
+          </button>
+        </div>
+      )}
 
       {schools.some(s => (s as any).payments && (s as any).payments.length > 0) && (
         <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -585,7 +653,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
             <ArrowRightLeft className="w-5 h-5" />
             <span>ငွေသွင်းမှတ်တမ်းဟောင်းများ (Array) ကို တွေ့ရှိပါသည်။ စနစ်အသစ်သို့ ရွှေ့ပြောင်းပါ။</span>
           </div>
-          <button onClick={handleMigrateData} disabled={isMigrating} className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm transition">
+          <button onClick={handleMigrateData} disabled={isMigrating} className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 min-h-[40px] rounded-lg text-xs font-bold shadow-sm transition">
             {isMigrating ? 'ရွှေ့ပြောင်းနေပါသည်...' : 'ယခု ရွှေ့ပြောင်းမည် (Migrate)'}
           </button>
         </div>
@@ -598,12 +666,12 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
             <div key={`${g.schoolId}|${g.academicYear}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-rose-100 rounded-lg px-3 py-2">
               <p className="text-xs text-rose-800">
                 <span className="font-bold">{g.school?.name || g.schoolId}</span> — {g.academicYear} ခုနှစ်၊ မှတ်တမ်း ({g.list.length}) ခု
-                ({g.list.map(t => `${Number(t.amount || 0).toLocaleString('my-MM')} ကျပ်`).join(' + ')})
+                ({g.list.map(t => `${toMyanmarDigits(Number(t.amount || 0).toLocaleString('en-US'))} ကျပ်`).join(' + ')})
               </p>
               <button
                 onClick={() => handleMergeDuplicates(g.schoolId, g.academicYear, g.list)}
                 disabled={isMergingDuplicates}
-                className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0"
+                className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-2.5 min-h-[40px] rounded-lg text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0"
               >
                 {isMergingDuplicates ? 'ပေါင်းနေပါသည်...' : 'အစောဆုံးတစ်ခုသာ ထားပြီး ပေါင်းမည်'}
               </button>
@@ -621,18 +689,21 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
             
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input type="text" placeholder="ကျောင်းအမည် ရှာရန်..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-9 pr-4 py-2 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:border-emerald-500 outline-none" />
+              <input type="text" placeholder="ကျောင်းအမည် ရှာရန်..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:border-emerald-500 outline-none" />
             </div>
             
-            <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 border rounded-xl">
+            {/* v24.16 (C-4.3): taller picker (4–5 schools visible was too
+                few) and rows are real <button> elements, so the list is
+                keyboard-usable. */}
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 border rounded-xl">
               {filteredSchools.length === 0 ? (
                 <div className="p-3 text-center text-xs text-slate-400 italic">ကျောင်း မတွေ့ပါ</div>
               ) : filteredSchools.map(s => (
-                <div key={s.id} onClick={() => setSelectedSchoolId(s.id)} className={`p-3 cursor-pointer transition ${selectedSchoolId === s.id ? 'bg-emerald-50 border-l-4 border-emerald-500' : 'hover:bg-slate-50'}`}>
+                <button type="button" key={s.id} onClick={() => setSelectedSchoolId(s.id)} className={`w-full text-left p-3 transition ${selectedSchoolId === s.id ? 'bg-emerald-50 border-l-4 border-emerald-500' : 'hover:bg-slate-50'}`}>
                   <p className="font-bold text-sm text-slate-900">{s.name}</p>
                   {s.zone && (<span className="inline-flex items-center gap-1 mt-1 text-xs font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200"><MapPin className="w-2.5 h-2.5" />{s.zone}</span>)}
-                  {isCurrentYearPaid(s) && <span className="inline-flex items-center gap-1 mt-1 ml-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">✓ နှစ်စဉ်ကြေးသွင်းပြီး</span>}
-                </div>
+                  {isCurrentYearPaid(s) && <span className="inline-flex items-center gap-1 mt-1 ml-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">✓ နှစ်စဉ်ကြေးသွင်းပြီး</span>}{hasUnknownFeeYear(s) && <span className="inline-flex items-center gap-1 mt-1 ml-2 text-xs font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">ပညာသင်နှစ် မသိ</span>}
+                </button>
               ))}
             </div>
 
@@ -657,7 +728,10 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">ပမာဏ (ကျပ်)</label>
-                  <input type="number" required min="0.01" value={amount} onChange={e => setAmount(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
+                  {/* v24.16 (D-M2): type="text" + inputMode="decimal" so
+                      Myanmar digits (၂၅၀၀၀၀) and commas can be typed — a
+                      type="number" field blocks them in the browser. */}
+                  <input type="text" inputMode="decimal" required value={amount} onChange={e => setAmount(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
                 </div>
                 
                 <div>
@@ -685,13 +759,13 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                 <History className="w-4 h-4 text-sky-600 shrink-0" /> 
                 <span className="truncate">{selectedSchool ? `${selectedSchool.name} ၏ မှတ်တမ်းများ` : 'ကျောင်းတစ်ခုကို ရွေးချယ်ပါ'}</span>
               </h3>
-              <button onClick={handleExportAllTransactions} className="bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer" title="မှတ်တမ်းအားလုံးကို Excel ဖြင့် ထုတ်ယူရန်">
-                <Download className="w-3.5 h-3.5" /> Export All
+              <button onClick={handleExportAllTransactions} className="bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-2.5 min-h-[40px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer" title="မှတ်တမ်းအားလုံးကို Excel ဖြင့် ထုတ်ယူရန်">
+                <Download className="w-3.5 h-3.5" /> အားလုံး ထုတ်ယူမည်
               </button>
             </div>
             {selectedSchool && (
               <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-1 rounded">
-                စုစုပေါင်း: {schoolTotal.toLocaleString('my-MM')} ကျပ်
+                စုစုပေါင်း: {toMyanmarDigits(schoolTotal.toLocaleString('en-US'))} ကျပ်
               </span>
             )}
           </div>
@@ -711,14 +785,14 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                 {selectedSchool.isAnnualFeePaid && !annualFeeTx && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between items-center group shadow-sm animate-in fade-in">
                     <div>
-                      <p className="font-bold text-sm text-emerald-900">နှစ်စဉ်ကြေး (Annual Fee) - {selectedSchool.feeAcademicYear}</p>
+                      <p className="font-bold text-sm text-emerald-900">နှစ်စဉ်ကြေး (Annual Fee){selectedSchool.feeAcademicYear ? ` - ${selectedSchool.feeAcademicYear}` : ''}</p>
                       <div className="flex items-center gap-2 text-xs text-emerald-700 mt-1">
                         {/* v24.15 re-audit (G4): hardcoded Myanmar date — the
                             old Intl 'my-MM' render fell back to English on
                             the user's phone and showed 'Invalid Date'. */}
                         <span>{formatMyanmarDate(parseStoredDate(selectedSchool.feePaidDate))}</span>
                         <span>•</span>
-                        <span className="font-mono font-bold">{(selectedSchool.feeAmount || 0).toLocaleString('my-MM')} ကျပ်</span>
+                        <span className="font-mono font-bold">{toMyanmarDigits((selectedSchool.feeAmount || 0).toLocaleString('en-US'))} ကျပ်</span>
                         {flagCardVoucherNo && (
                           <>
                             <span>•</span>
@@ -732,7 +806,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                           date into the receipt (same-year tx when there is
                           one, else the flag's own values) — the receipt
                           shows THESE, never the flag by itself, never today. */}
-                      <button onClick={() => { setReceiptVoucherNo(flagCardVoucherNo ?? null); setReceiptTxnAmount(flagCardTx?.amount ?? selectedSchool.feeAmount ?? null); setReceiptTxnPaidDate(flagCardTx?.paidDate ?? selectedSchool.feePaidDate ?? null); setReceiptSchool(selectedSchool); }} className="p-1.5 text-emerald-600 hover:bg-emerald-100 rounded-lg transition" title="ဖြတ်ပိုင်းထုတ်ရန်">
+                      <button onClick={() => { setReceiptVoucherNo(flagCardVoucherNo ?? null); setReceiptTxnId(flagCardTx?.id ?? null); setReceiptTxnAmount(flagCardTx?.amount ?? selectedSchool.feeAmount ?? null); setReceiptTxnPaidDate(flagCardTx?.paidDate ?? selectedSchool.feePaidDate ?? null); setReceiptTxnYear(flagCardTx?.academicYear ?? selectedSchool.feeAcademicYear ?? null); setReceiptSchool(selectedSchool); }} className="p-2.5 min-h-[40px] min-w-[40px] text-emerald-600 hover:bg-emerald-100 rounded-lg transition" title="ဖြတ်ပိုင်းထုတ်ရန်">
                         <Printer className="w-4 h-4" />
                       </button>
                     </div>
@@ -746,18 +820,20 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                       <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
                         <span>{formatMyanmarDate(parseStoredDate(t.paidDate))}</span>
                         <span>•</span>
-                        <span className="font-mono text-emerald-700 font-bold">{t.amount.toLocaleString('my-MM')} ကျပ်</span>
+                        <span className="font-mono text-emerald-700 font-bold">{toMyanmarDigits(t.amount.toLocaleString('en-US'))} ကျပ်</span>
                       </div>
                       {t.note && <p className="text-sm text-slate-400 mt-1">({t.note})</p>}
                     </div>
                     <div className="flex gap-1">
-                      <Link to={`/receipt/${t.id}`} className="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg transition" title="ဖြတ်ပိုင်းထုတ်ရန်">
+                      {/* v24.16 (C-1.3): print/delete targets were p-1.5
+                          (~28px) — raised to p-2.5 (~40px). */}
+                      <Link to={`/receipt/${t.id}`} className="p-2.5 min-h-[40px] min-w-[40px] text-sky-600 hover:bg-sky-50 rounded-lg transition" title="ဖြတ်ပိုင်းထုတ်ရန်">
                         <Printer className="w-4 h-4" />
                       </Link>
                       {/* v24.13 (F5c): the delete button is always visible —
                           it used to be opacity-0 until hover, so on touch
                           devices there was no hover and no way to delete. */}
-                      <button onClick={() => handleDeleteTransaction(t.id)} className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition" title="ဖျက်ရန်">
+                      <button onClick={() => handleDeleteTransaction(t.id)} className="p-2.5 min-h-[40px] min-w-[40px] text-rose-500 hover:bg-rose-50 rounded-lg transition" title="ဖျက်ရန်">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -770,7 +846,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
       </div>
 
       {receiptSchool && (
-        <AnnualFeeReceipt school={receiptSchool} voucherNo={receiptVoucherNo ?? undefined} paidDate={receiptSchool.feePaidDate} txnAmount={receiptTxnAmount} txnPaidDate={receiptTxnPaidDate} onClose={() => { setReceiptSchool(null); setReceiptVoucherNo(null); setReceiptTxnAmount(null); setReceiptTxnPaidDate(null); }} />
+        <AnnualFeeReceipt school={receiptSchool} voucherNo={receiptVoucherNo ?? undefined} txnId={receiptTxnId ?? undefined} paidDate={receiptSchool.feePaidDate} txnAmount={receiptTxnAmount} txnPaidDate={receiptTxnPaidDate} txnAcademicYear={receiptTxnYear ?? undefined} onClose={() => { setReceiptSchool(null); setReceiptVoucherNo(null); setReceiptTxnId(null); setReceiptTxnAmount(null); setReceiptTxnPaidDate(null); setReceiptTxnYear(null); }} />
       )}
     </div>
   );

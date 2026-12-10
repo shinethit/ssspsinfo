@@ -1,6 +1,5 @@
-import * as XLSX from 'xlsx';
-
-export const downloadAthleteTemplate = () => {
+export const downloadAthleteTemplate = async () => {
+  const XLSX = await import('xlsx');
   const template = [
     {
       'အမည်': 'ဦးမောင်မောင်',
@@ -23,8 +22,9 @@ export const downloadAthleteTemplate = () => {
 export const parseAthleteExcel = (file: File): Promise<any[]> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
+        const XLSX = await import('xlsx');
         const bstr = e.target?.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
         const ws = wb.Sheets[wb.SheetNames[0]];

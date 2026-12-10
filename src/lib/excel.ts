@@ -1,9 +1,13 @@
-import * as XLSX from 'xlsx';
 import { School } from '../types';
 import { getGlobalAcademicYear, normalizeAcademicYear, isValidAcademicYear, isCurrentYearPaid } from './academicYear';
 import { toLatinDigits } from './myanmarDigits';
 
-export const downloadSchoolTemplate = () => {
+export const downloadSchoolTemplate = async () => {
+  // v24.19 (F11): xlsx loads only when the template is actually
+  // requested, so importing this module no longer pulls the whole
+  // spreadsheet library into the Contacts/Admin chunks. The sheet
+  // content below is unchanged.
+  const XLSX = await import('xlsx');
   const templateData = [
     {
       'ကျောင်းအမည် *': 'ဥပမာ - ပညာရောင်ခြည် ကိုယ်ပိုင်အထက်တန်းကျောင်း',
@@ -93,7 +97,14 @@ export const normalizeSchoolRow = (row: Record<string, any>) => {
     const m = cleaned.match(/-?\d+(\.\d+)?/);
     if (!m) return undefined;
     const num = Number(m[0]);
-    return Number.isFinite(num) ? num : undefined;
+    // v24.16 follow-up (N2): a NEGATIVE fee / student count is invalid, not
+    // a value to store — '-5000' used to be written onto the school doc and
+    // drag expected totals down (and add a negative bucket). Reject the
+    // value (feeAmount -> null, studentCount -> undefined): a paid row with
+    // no usable amount then imports unpaid with a warning in Admin.tsx
+    // instead of storing a negative fee.
+    if (!Number.isFinite(num) || num < 0) return undefined;
+    return num;
   };
 
   const rawRange = cleanStr(row['studentRange'] ?? row['ကျောင်းသားဦးရေ Range'] ?? row['Range'] ?? row['ကျောင်းသား Range']);
@@ -237,7 +248,10 @@ export const normalizeSchoolRow = (row: Record<string, any>) => {
     };
   };
 
-export const exportSchoolsToExcel = (schools: School[], filename: string = 'Schools_Database.xlsx') => {
+export const exportSchoolsToExcel = async (schools: School[], filename: string = 'Schools_Database.xlsx') => {
+  // v24.19 (F11): same on-demand load as downloadSchoolTemplate above —
+  // the export content below is unchanged.
+  const XLSX = await import('xlsx');
   const data = schools.map((s, idx) => ({
     'စဉ်': idx + 1,
     'ကျောင်းအမည်': s.name,

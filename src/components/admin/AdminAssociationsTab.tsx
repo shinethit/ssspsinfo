@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { confirmDialog } from '../../components/ConfirmModal';
 import { Association } from '../../types';
+import { recordAuditLog } from '../../lib/audit';
 import { Building2, Edit2, Trash2 } from 'lucide-react';
 
 const associationSchema = z.object({
@@ -75,14 +76,15 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
   };
   const onAssociationSubmit = async (data: any) => {
     try {
-      if (editingAssociationId) { await updateDoc(doc(db, 'associations', editingAssociationId), { ...data, updatedAt: new Date().toISOString() }); toast.success('အသင်းအဖွဲ့ ပြင်ဆင်ပြီးပါပြီ'); }
-      else { await addDoc(collection(db, 'associations'), { ...data, createdAt: new Date().toISOString() }); toast.success('အသင်းအဖွဲ့အသစ် ထည့်သွင်းပြီးပါပြီ'); }
+      // v24.16 (C-6.1): association add/edit/delete had no audit log.
+      if (editingAssociationId) { await updateDoc(doc(db, 'associations', editingAssociationId), { ...data, updatedAt: new Date().toISOString() }); await recordAuditLog({ action: 'update', entityType: 'association', entityId: editingAssociationId, entityName: data.name, details: 'အသင်းအဖွဲ့ ပြင်ဆင်ခြင်း' }); toast.success('အသင်းအဖွဲ့ ပြင်ဆင်ပြီးပါပြီ'); }
+      else { const newRef = await addDoc(collection(db, 'associations'), { ...data, createdAt: new Date().toISOString() }); await recordAuditLog({ action: 'create', entityType: 'association', entityId: newRef.id, entityName: data.name, details: 'အသင်းအဖွဲ့အသစ် ထည့်သွင်းခြင်း' }); toast.success('အသင်းအဖွဲ့အသစ် ထည့်သွင်းပြီးပါပြီ'); }
       cancelEditAssociation(); onRefresh();
     } catch (e) { toast.error('အမှားဖြစ်ပွားပါသည်'); }
   };
   const deleteAssociation = async (id: string) => {
     if (!(await confirmDialog('ဤအသင်းအဖွဲ့ကို ဖျက်ရန် သေချာပါသလား?'))) return;
-    try { await deleteDoc(doc(db, 'associations', id)); toast.success('ဖျက်ပြီးပါပြီ'); onRefresh(); } catch (e) { toast.error('ဖျက်၍မရပါ'); }
+    try { const target = associations.find(a => a.id === id); await deleteDoc(doc(db, 'associations', id)); await recordAuditLog({ action: 'delete', entityType: 'association', entityId: id, entityName: target?.name, details: 'အသင်းအဖွဲ့ ဖျက်ခြင်း' }); toast.success('ဖျက်ပြီးပါပြီ'); onRefresh(); } catch (e) { toast.error('ဖျက်၍မရပါ'); }
   };
 
   return (
@@ -94,7 +96,7 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
             {editingAssociationId ? 'အသင်းအဖွဲ့ ပြင်ဆင်ရန်' : 'အသင်းအဖွဲ့အသစ် ထည့်သွင်းရန်'}
           </h3>
           {editingAssociationId && (
-            <button type="button" onClick={cancelEditAssociation} className="text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 px-3 py-1.5 rounded-lg cursor-pointer">ပြင်ဆင်မှု ပယ်ဖျက်ရန်</button>
+            <button type="button" onClick={cancelEditAssociation} className="min-h-[40px] text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 px-3 py-1.5 rounded-lg cursor-pointer">ပြင်ဆင်မှု ပယ်ဖျက်ရန်</button>
           )}
         </div>
 
@@ -137,7 +139,7 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
               <h4 className="text-sm font-extrabold text-slate-800">အမှုဆောင် အဖွဲ့ဝင်များ ({memberFields.length})</h4>
               <p className="text-xs text-slate-500 mt-0.5">အဖွဲ့ဝင်အနည်းဆုံး ၁ ဦး၏ အမည်နှင့် ရာထူး ဖြည့်ရပါမည် — မဖြည့်လျှင် သိမ်း၍မရပါ။</p>
             </div>
-            <button type="button" onClick={() => appendMember({ name: '', role: 'အဖွဲ့ဝင်', school: '', phone: '', viber: '', telegram: '', photoUrl: '' })} className="text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1.5 rounded-xl hover:bg-sky-100 transition cursor-pointer">
+            <button type="button" onClick={() => appendMember({ name: '', role: 'အဖွဲ့ဝင်', school: '', phone: '', viber: '', telegram: '', photoUrl: '' })} className="min-h-[40px] text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1.5 rounded-xl hover:bg-sky-100 transition cursor-pointer">
               + အဖွဲ့ဝင် ထပ်ထည့်ရန်
             </button>
           </div>
@@ -145,19 +147,19 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
             {memberFields.map((field, index) => (
               <div key={field.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 grid sm:grid-cols-5 gap-2.5 items-center">
                 <div>
-                  <input {...associationForm.register(`members.${index}.name` as const)} placeholder="အမည် *" className="w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                  <input {...associationForm.register(`members.${index}.name` as const)} placeholder="အမည် *" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
                   {formErrors.members?.[index]?.name && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.members[index]?.name?.message)}</p>}
                 </div>
                 <div>
-                  <input {...associationForm.register(`members.${index}.role` as const)} placeholder="ရာထူး *" className="w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                  <input {...associationForm.register(`members.${index}.role` as const)} placeholder="ရာထူး *" className="min-h-[40px] w-full p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
                   {formErrors.members?.[index]?.role && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.members[index]?.role?.message)}</p>}
                 </div>
-                <input {...associationForm.register(`members.${index}.school` as const)} placeholder="ကိုယ်စားပြုကျောင်း" className="p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
-                <input type="tel" inputMode="tel" {...associationForm.register(`members.${index}.phone` as const)} placeholder="ဖုန်းနံပါတ်" className="p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                <input {...associationForm.register(`members.${index}.school` as const)} placeholder="ကိုယ်စားပြုကျောင်း" className="min-h-[40px] p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                <input type="tel" inputMode="tel" {...associationForm.register(`members.${index}.phone` as const)} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
                 <div className="flex items-center gap-1.5">
-                  <input {...associationForm.register(`members.${index}.photoUrl` as const)} placeholder="ပုံ Link" className="flex-1 p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+                  <input {...associationForm.register(`members.${index}.photoUrl` as const)} placeholder="ပုံ Link" className="min-h-[40px] flex-1 p-2 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
                   {memberFields.length > 1 && (
-                    <button type="button" onClick={() => removeMember(index)} className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                    <button type="button" onClick={() => removeMember(index)} className="min-h-[40px] min-w-[40px] p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                   )}
                 </div>
               </div>
@@ -180,8 +182,8 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
                 {a.description && <p className="text-xs text-slate-600 mt-2">{a.description}</p>}
               </div>
               <div className="flex gap-1.5">
-                <button onClick={() => startEditAssociation(a)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg cursor-pointer"><Edit2 className="w-4 h-4" /></button>
-                <button onClick={() => deleteAssociation(a.id)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                <button onClick={() => startEditAssociation(a)} className="min-h-[40px] min-w-[40px] p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg cursor-pointer"><Edit2 className="w-4 h-4" /></button>
+                <button onClick={() => deleteAssociation(a.id)} className="min-h-[40px] min-w-[40px] p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
           </div>

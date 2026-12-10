@@ -4,7 +4,6 @@ import { collection, getDocs, doc, updateDoc, deleteField, query, orderBy } from
 import { db, auth } from '../lib/firebase';
 import { toast } from 'sonner';
 import { confirmDialog } from '../components/ConfirmModal';
-import * as XLSX from 'xlsx';
 import { Association, NewsTicker, AdminUser, School } from '../types';
 import { useData, sortAnnouncementsByEventDate } from '../context/DataContext';
 import { getUnifiedSchoolLevels } from '../lib/schoolLevels';
@@ -12,11 +11,13 @@ import {
   FileText, School as SchoolIcon, Building2,
   Megaphone, Calendar, Layers, History, Mail,
   HardDriveDownload, XCircle, Trophy,
-  FolderOpen, Coins, UserCog, LayoutDashboard, Images, Eye, EyeOff
+  FolderOpen, Coins, UserCog, LayoutDashboard, Images, Eye, EyeOff, BarChart3
 } from 'lucide-react';
 import { createSchoolAccount } from '../lib/schoolAuth';
 import { getAdminSession, clearAdminSession, changeAdminPassword, sendAdminPasswordReset, mapFirebaseAuthError } from '../lib/adminAuth';
-import { getGlobalAcademicYear, normalizeAcademicYear, isCurrentYearPaid, getCurrentAcademicYear } from '../lib/academicYear';
+import { getGlobalAcademicYear, normalizeAcademicYear, isCurrentYearPaid } from '../lib/academicYear';
+import { toLatinDigits, toMyanmarDigits } from '../lib/myanmarDigits';
+import { parseStoredDate } from '../lib/myanmarDate';
 import { recordAnnualFeePayment } from '../lib/finance';
 import { recordAuditLog } from '../lib/audit';
 import { canAccessTab } from '../lib/roles';
@@ -38,6 +39,7 @@ import AdminTickersTab from '../components/admin/AdminTickersTab';
 import AdminAccountsTab from '../components/admin/AdminAccountsTab';
 import AdminAuditLogsTab from '../components/admin/AdminAuditLogsTab';
 import AdminBackupTab from '../components/admin/AdminBackupTab';
+import AdminDataTab from '../components/admin/AdminDataTab';
 
 export default function Admin() {
   // v24.7: the session is re-read whenever admin auth changes (login,
@@ -58,16 +60,15 @@ export default function Admin() {
 
   // v24.7: honour ?tab=finance (and friends) so links like the Receipt
   // "back to Finance" button land on the right tab instead of Dashboard.
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'announcements' | 'associations' | 'schools' | 'tickers' | 'audit_logs' | 'accounts' | 'levels' | 'backup' | 'events' | 'sports' | 'documents' | 'gallery' | 'finance' | 'requests'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'announcements' | 'associations' | 'schools' | 'tickers' | 'audit_logs' | 'accounts' | 'levels' | 'backup' | 'data' | 'events' | 'sports' | 'documents' | 'gallery' | 'finance' | 'requests'>(() => {
     const t = new URLSearchParams(window.location.search).get('tab');
-    const validTabs = ['dashboard', 'announcements', 'associations', 'schools', 'tickers', 'audit_logs', 'accounts', 'levels', 'backup', 'events', 'sports', 'documents', 'gallery', 'finance', 'requests'];
+    const validTabs = ['dashboard', 'announcements', 'associations', 'schools', 'tickers', 'audit_logs', 'accounts', 'levels', 'backup', 'data', 'events', 'sports', 'documents', 'gallery', 'finance', 'requests'];
     return (validTabs.includes(t || '') ? t : 'dashboard') as any;
   });
 
   // Only two roles: 'admin' (full access) and 'moderator'.
   // Legacy roles are already normalized to these two in adminAuth.normalizeRole().
   const role = adminSession?.role || 'moderator';
-  const isModOrAdmin = role === 'moderator' || role === 'admin';
   // v24.15 (P12): the role is only trustworthy once the cached session was
   // computed FOR the currently signed-in user. On a fresh load the cache
   // still says 'moderator' until the async admins-doc read lands — acting
@@ -88,6 +89,7 @@ export default function Admin() {
     audit_logs: canAccessTab(role, 'audit_logs'),
     accounts: canAccessTab(role, 'accounts'),
     backup: canAccessTab(role, 'backup'),
+    data: canAccessTab(role, 'data'),
     events: canAccessTab(role, 'events'),
     sports: canAccessTab(role, 'sports'),
     documents: canAccessTab(role, 'documents'),
@@ -112,6 +114,14 @@ export default function Admin() {
   const [associations, setAssociations] = useState<Association[]>([]);
   const [tickers, setTickers] = useState<NewsTicker[]>([]);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
+  // v24.16 (C-1.5): a failed fetch used to fail silently (console.error
+  // only) and the tabs showed empty — "Admin အကောင့် 0 ခု" with data
+  // actually present. A failed fetch now toasts and shows a retry banner.
+  const [dataLoadError, setDataLoadError] = useState(false);
+  // v24.16 (C-2.3): bumped when a status change is cancelled, so the
+  // controlled status select re-renders with the unchanged school status
+  // instead of staying on the value the admin just picked.
+  const [, setStatusRevertTick] = useState(0);
 
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [isSchoolFormOpen, setIsSchoolFormOpen] = useState(false);
@@ -149,11 +159,23 @@ export default function Admin() {
 
   const unifiedLevels = useMemo(() => getUnifiedSchoolLevels(schoolLevels, schools), [schoolLevels, schools]);
 
-  const fetchAnnouncements = async () => { try { const s = await getDocs(collection(db, 'announcements')); setAnnouncements(sortAnnouncementsByEventDate(s.docs.map(d => ({ id: d.id, ...d.data() })) as any)); } catch (e) { console.error(e); } };
-  const fetchAssociations = async () => { try { const s = await getDocs(collection(db, 'associations')); setAssociations(s.docs.map(d => ({ id: d.id, ...d.data() })) as Association[]); } catch (e) { console.error(e); } };
-  const fetchSchools = async () => { try { const s = await getDocs(collection(db, 'schools')); setSchools(s.docs.map(d => ({ id: d.id, ...d.data() }))); } catch (e) { console.error(e); } };
-  const fetchTickers = async () => { try { const q = query(collection(db, 'tickers'), orderBy('createdAt', 'desc')); const s = await getDocs(q); setTickers(s.docs.map(d => ({ id: d.id, ...d.data() })) as NewsTicker[]); } catch (e) { console.error(e); } };
-  const fetchAdmins = async () => { try { const s = await getDocs(collection(db, 'admins')); setAdmins(s.docs.map(d => ({ id: d.id, ...d.data() })) as AdminUser[]); } catch (e) { console.error(e); } };
+  // v24.16 (C-1.5): a failed fetch is no longer silent — toast + retry
+  // banner (see dataLoadError) instead of an empty list that looks like
+  // "no data". The retry handler below re-runs all five fetches.
+  const handleDataLoadError = (e: unknown) => {
+    console.error(e);
+    setDataLoadError(true);
+    toast.error('ဒေတာ ဆွဲယူ၍မရပါ — ပြန်စမ်းပါ');
+  };
+  const fetchAnnouncements = async () => { try { const s = await getDocs(collection(db, 'announcements')); setAnnouncements(sortAnnouncementsByEventDate(s.docs.map(d => ({ id: d.id, ...d.data() })) as any)); } catch (e) { handleDataLoadError(e); } };
+  const fetchAssociations = async () => { try { const s = await getDocs(collection(db, 'associations')); setAssociations(s.docs.map(d => ({ id: d.id, ...d.data() })) as Association[]); } catch (e) { handleDataLoadError(e); } };
+  const fetchSchools = async () => { try { const s = await getDocs(collection(db, 'schools')); setSchools(s.docs.map(d => ({ id: d.id, ...d.data() }))); } catch (e) { handleDataLoadError(e); } };
+  const fetchTickers = async () => { try { const q = query(collection(db, 'tickers'), orderBy('createdAt', 'desc')); const s = await getDocs(q); setTickers(s.docs.map(d => ({ id: d.id, ...d.data() })) as NewsTicker[]); } catch (e) { handleDataLoadError(e); } };
+  const fetchAdmins = async () => { try { const s = await getDocs(collection(db, 'admins')); setAdmins(s.docs.map(d => ({ id: d.id, ...d.data() })) as AdminUser[]); } catch (e) { handleDataLoadError(e); } };
+  const handleRetryDataLoad = () => {
+    setDataLoadError(false);
+    fetchSchools(); fetchAnnouncements(); fetchAssociations(); fetchTickers(); fetchAdmins();
+  };
 
   useEffect(() => {
     fetchAssociations(); fetchTickers(); fetchAdmins();
@@ -217,11 +239,36 @@ export default function Admin() {
     navigate(location.pathname + location.search, { replace: true, state: {} });
   }, [location.state, schools, canAccess.schools, navigate]);
 
+  // v24.16 follow-up (N3): parse via toLatinDigits, strip only grouping
+  // commas/spaces, keep a single decimal point and the sign — the old
+  // replace(/[^0-9]/g, '') stripped Myanmar digits (၅၀ → '' → 0), commas
+  // AND decimals (250,000.5 → 2500005). Negative / non-numeric -> null
+  // (a negative fee or count is invalid, never a stored value).
+  const parseAdminNumber = (v: unknown): number | null => {
+    if (v === undefined || v === null || v === '') return null;
+    if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
+    const cleaned = toLatinDigits(String(v)).replace(/[,\s]/g, '').trim();
+    if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return null;
+    const n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+
   const onSchoolSubmit = async (data: any) => {
     try {
-      const rawCount = (data.studentCount !== undefined && data.studentCount !== '' && data.studentCount !== null) ? Number(String(data.studentCount).replace(/[^0-9]/g, '')) : null;
+      const rawCount = parseAdminNumber(data.studentCount);
+      // v24.16 follow-up: a student count must be a non-negative integer —
+      // mirrors the SchoolPortal validation (SchoolPortal.tsx:242-246).
+      // A non-empty value that is decimal (၅၀.၅), negative or non-numeric
+      // is rejected with an error toast, never silently rounded or stored
+      // as null. Empty stays null (count cleared). parseAdminNumber is
+      // shared with feeAmount and decimals remain valid there.
+      const countGiven = data.studentCount !== undefined && data.studentCount !== null && String(data.studentCount).trim() !== '';
+      if (countGiven && (rawCount === null || !Number.isInteger(rawCount))) {
+        toast.error('ကျောင်းသားဦးရေ အနေနဲ့ ၀ သို့မဟုတ် အထက် ကိန်းပြည့်သာ ထည့်ပါ');
+        return;
+      }
       const cleanStudentCount = (rawCount !== null && !isNaN(rawCount)) ? rawCount : null;
-      const rawFee = (data.feeAmount !== undefined && data.feeAmount !== '' && data.feeAmount !== null) ? Number(String(data.feeAmount).replace(/[^0-9]/g, '')) : null;
+      const rawFee = parseAdminNumber(data.feeAmount);
       // v24.7: no invented fee — when no amount is given the fee stays
       // empty instead of silently becoming the tier default / 200,000.
       const cleanFeeAmount = (rawFee !== null && !isNaN(rawFee)) ? rawFee : null;
@@ -270,48 +317,50 @@ export default function Admin() {
   };
 
   const handleToggleSchoolFee = async (school: School) => {
-    // v24.15 re-audit (G1): the toggle means "paid THIS year" — same
-    // year-aware branch and current-year default as SchoolDetail's toggle.
-    if (isCurrentYearPaid(school) && !(await confirmDialog(`"${school.name}" ၏ နှစ်စဉ်ကြေးပေးသွင်းပြီးမှုကို ပယ်ဖျက်မည်လား?`))) return;
+    // v24.16 (D-S10): this handler now only handles toggle-OFF. Toggle-ON
+    // no longer records a payment instantly with the stored (possibly
+    // last year's) amount — the schools list opens the fee modal for any
+    // school not paid this year, so the amount/date/year can be checked
+    // first (see AdminSchoolManager's toggle button). If this is ever
+    // called for an unpaid school, refuse instead of recording.
+    if (!isCurrentYearPaid(school)) {
+      toast.error('နှစ်စဉ်ကြေး ပေးသွင်းရန် ကျောင်းစာရင်းရှိ "မသွင်းရသေး" ခလုတ်ကို နှိပ်ပြီး fee modal မှ ပမာဏ စစ်ဆေးပါ');
+      return;
+    }
+    if (!(await confirmDialog(`"${school.name}" ၏ နှစ်စဉ်ကြေးပေးသွင်းပြီးမှုကို ပယ်ဖျက်မည်လား?`))) return;
     try {
-      if (!isCurrentYearPaid(school)) {
-        // v24.7: marking paid now records the payment properly — one
-        // transaction + the flag, via the shared write path.
-        const amount = Number(school.feeAmount) || 0;
-        if (!amount || amount <= 0) { toast.error('ဤကျောင်း၏ နှစ်စဉ်ကြေး ပမာဏ မရှိသေးပါ — ကျောင်းအချက်အလက်တွင် ပမာဏ ထည့်ပြီးမှ အမှတ်အသားလုပ်ပါ'); return; }
-        // v24.15 re-audit (G1): the toggle marks THIS year's payment — the
-        // old default reused the stale stored year (see SchoolDetail).
-        const academicYear = getCurrentAcademicYear();
-        // v24.15 (V15/V30): recordAnnualFeePayment reports reuse — when this
-        // school+year already has a transaction, the flag mirrors the
-        // EXISTING transaction (no new money moves) and the UI must warn
-        // instead of toasting "မှတ်တမ်းတင်ပြီးပါပြီ" as if money moved;
-        // the audit log says 'update' on reuse, 'create' on new.
-        const result = await recordAnnualFeePayment({ school, amount, paidDate: new Date().toISOString().split('T')[0], academicYear });
-        if (result.reused) {
-          await recordAuditLog({ action: 'update', entityType: 'transaction', entityId: school.id, entityName: school.name, details: `နှစ်စဉ်ကြေး ပေးပြီးအဖြစ် အမှတ်အသားလုပ်ခြင်း — ရှိပြီးသား မှတ်တမ်း ပြန်သုံးခြင်း (${result.voucherNo || 'voucher မရှိ'}) — ငွေအသစ် မသွင်းပါ` });
-          toast.warning(`"${school.name}" အတွက် ဤပညာသင်နှစ်၏ ငွေသွင်းမှတ်တမ်း ရှိပြီးသားပါ — ငွေအသစ် မသွင်းပါ (မှတ်တမ်း ပြန်သုံးခြင်း)`);
-        } else {
-          await recordAuditLog({ action: 'create', entityType: 'transaction', entityId: school.id, entityName: school.name, details: `နှစ်စဉ်ကြေး ${amount.toLocaleString('my-MM')} ကျပ် ပေးပြီးအဖြစ် အမှတ်အသားလုပ်ခြင်း (${result.voucherNo})` });
-          toast.success('နှစ်စဉ်ကြေးအခြေအနေ ပြောင်းလဲပြီးပါပြီ');
-        }
-      } else {
-        // Un-marking only clears the flag. The transaction record stays in
-        // Finance (money history is never silently deleted) — delete it
-        // there if the payment was recorded by mistake.
-        // v24.15 (V32): also clear the stale fee amount / paid date / year
-        // from the school doc, so no stale date feeds a receipt fallback.
-        await updateDoc(doc(db, 'schools', school.id), { isAnnualFeePaid: false, feeAmount: deleteField(), feePaidDate: deleteField(), feeAcademicYear: deleteField(), updatedAt: new Date().toISOString() });
-        await recordAuditLog({ action: 'update', entityType: 'school', entityId: school.id, entityName: school.name, details: 'နှစ်စဉ်ကြေး ပေးပြီးအမှတ် ပယ်ဖျက်ခြင်း (ငွေသွင်းမှတ်တမ်းကိုတော့ Finance တွင် ဆက်ထားပါသည်)' });
-        toast.success('နှစ်စဉ်ကြေးအခြေအနေ ပြောင်းလဲပြီးပါပြီ');
-      }
+      // Un-marking only clears the flag. The transaction record stays in
+      // Finance (money history is never silently deleted) — delete it
+      // there if the payment was recorded by mistake.
+      // v24.15 (V32): also clear the stale fee amount / paid date / year
+      // from the school doc, so no stale date feeds a receipt fallback.
+      // v24.16 (D-M1): also clear the stored voucher + transaction id —
+      // the old toggle-OFF left them, so the portal kept showing the old
+      // voucher and the receipt link under "ပေးသွင်းရန် ကျန်ရှိပါသည်".
+      await updateDoc(doc(db, 'schools', school.id), { isAnnualFeePaid: false, feeAmount: deleteField(), feePaidDate: deleteField(), feeAcademicYear: deleteField(), feeVoucherNo: deleteField(), feeTransactionId: deleteField(), updatedAt: new Date().toISOString() });
+      await recordAuditLog({ action: 'update', entityType: 'school', entityId: school.id, entityName: school.name, details: 'နှစ်စဉ်ကြေး ပေးပြီးအမှတ် ပယ်ဖျက်ခြင်း (ငွေသွင်းမှတ်တမ်းကိုတော့ Finance တွင် ဆက်ထားပါသည်)' });
+      toast.success('နှစ်စဉ်ကြေးအခြေအနေ ပြောင်းလဲပြီးပါပြီ');
       fetchSchools();
     } catch (e) { toast.error('ပြောင်းလဲ၍မရပါ'); }
   };
 
+  // v24.16 (C-2.3): a status change used to apply instantly with no
+  // confirm and no audit log — a stray tap could hide a school from the
+  // public list (inactive) with no trace of who did it. Inactive now
+  // asks first; every change is audit-logged with old → new status.
   const handleUpdateSchoolStatus = async (school: School, status: 'active' | 'under_review' | 'inactive') => {
+    const oldStatus = (school.status || 'active') as 'active' | 'under_review' | 'inactive';
+    if (oldStatus === status) return;
+    if (status === 'inactive' && !(await confirmDialog(`"${school.name}" ကို "ရပ်နား" အခြေအနေသို့ ပြောင်းမည်လား? ရပ်နားထားသော ကျောင်းသည် အများပြည်သူ စာရင်းတွင် မပေါ်တော့ပါ။`))) {
+      // The select is controlled by school.status, but the cancelled pick
+      // stays visible until something re-renders — force one.
+      setStatusRevertTick((t) => t + 1);
+      return;
+    }
+    const statusLabel: Record<string, string> = { active: 'လည်ပတ်ဆဲ', under_review: 'စိစစ်ဆဲ', inactive: 'ရပ်နား' };
     try {
       await updateDoc(doc(db, 'schools', school.id), { status, updatedAt: new Date().toISOString() });
+      await recordAuditLog({ action: 'update', entityType: 'school', entityId: school.id, entityName: school.name, details: `ကျောင်းအခြေအနေ ပြောင်းခြင်း — ${statusLabel[oldStatus] || oldStatus} → ${statusLabel[status]}` });
       toast.success('ကျောင်းအခြေအနေ ပြောင်းလဲပြီးပါပြီ');
       fetchSchools();
     } catch (e) { toast.error('ပြောင်းလဲ၍မရပါ'); }
@@ -354,6 +403,11 @@ export default function Admin() {
     try {
       setIsUploadingExcel(true);
       setExcelUploadState({ status: 'reading', fileName: file.name, stageText: 'Excel ဖိုင်ဖတ်နေပါသည်...', progressPercent: 25 });
+      // v24.19 (F11): xlsx loads only when a file is actually uploaded.
+      // Inside this handler's existing try/catch, so a load failure takes
+      // the same error path as a read failure (generic error toast, upload
+      // state reset in `finally`). The parsing below is unchanged.
+      const XLSX = await import('xlsx');
       const data = await file.arrayBuffer();
       const workbook = XLSX.read(data);
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -382,7 +436,10 @@ export default function Admin() {
           // unpaid (and with no paid date); a real transaction is recorded
           // below when the row is paid AND has an amount > 0.
           const { isAnnualFeePaid: rowPaid, ...schoolData } = normalized;
-          const feeAmount = typeof normalized.feeAmount === 'number' ? normalized.feeAmount : null;
+          // v24.16 follow-up (N2): defence in depth — normalizeSchoolRow
+          // already rejects negatives, but a negative fee must never reach
+          // the school doc (it dragged expected totals down).
+          const feeAmount = typeof normalized.feeAmount === 'number' ? Math.max(0, normalized.feeAmount) : null;
           const newId = await addSchool({ ...schoolData, isAnnualFeePaid: false, feePaidDate: '' });
           existingKeys.add(key);
           count++;
@@ -390,7 +447,11 @@ export default function Admin() {
           if (rowPaid) {
             if (feeAmount && feeAmount > 0) {
               try {
-                const importDate = new Date().toISOString().split('T')[0];
+                // v24.16 follow-up (N2): use the row's own parsed paid date
+                // when it has one (validated, never rolled over); today is
+                // only the fallback for a missing/malformed row date.
+                const rowDate = (normalized.feePaidDate || '').trim().split('T')[0];
+                const importDate = parseStoredDate(rowDate) ? rowDate : new Date().toISOString().split('T')[0];
                 // v24.15 (V21): use the row's own feeAcademicYear when it
                 // has one (normalized) — the global year is only the
                 // fallback when the row has none. (normalizeSchoolRow
@@ -398,7 +459,7 @@ export default function Admin() {
                 // is a no-op for a valid year and guards the fallback.)
                 const year = normalized.feeAcademicYear ? normalizeAcademicYear(normalized.feeAcademicYear) : getGlobalAcademicYear();
                 const { voucherNo } = await recordAnnualFeePayment({ school: { id: newId, name: normalized.name } as School, amount: feeAmount, paidDate: importDate, academicYear: year });
-                await recordAuditLog({ action: 'create', entityType: 'transaction', entityId: newId, entityName: normalized.name, details: `Excel တင်သွင်းမှု — နှစ်စဉ်ကြေး ${feeAmount.toLocaleString('my-MM')} ကျပ် (${year}, ${voucherNo})` });
+                await recordAuditLog({ action: 'create', entityType: 'transaction', entityId: newId, entityName: normalized.name, details: `Excel တင်သွင်းမှု — နှစ်စဉ်ကြေး ${toMyanmarDigits(feeAmount.toLocaleString('en-US'))} ကျပ် (${year}, ${voucherNo})` });
               } catch (err) {
                 failedRows.push(i + 2); // +1 header row, +1 for 1-based numbering
               }
@@ -429,7 +490,7 @@ export default function Admin() {
   };
 
   const navItems: AdminNavItem[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, show: true },
+    { id: 'dashboard', label: 'ဒက်ရှ်ဘုတ်', icon: LayoutDashboard, show: true },
     { id: 'schools', label: 'ကျောင်းများ', icon: SchoolIcon, show: canAccess.schools },
     { id: 'announcements', label: 'ကြေညာချက်များ', icon: FileText, show: canAccess.announcements },
     { id: 'associations', label: 'အသင်းအဖွဲ့များ', icon: Building2, show: canAccess.associations },
@@ -443,7 +504,8 @@ export default function Admin() {
     { id: 'requests', label: 'တောင်းဆိုမှုများ', icon: Mail, show: true },
     { id: 'accounts', label: 'အကောင့် စီမံခန့်ခွဲမှု', icon: UserCog, show: canAccess.accounts },
     { id: 'audit_logs', label: 'မှတ်တမ်း (Audit Logs)', icon: History, show: canAccess.audit_logs },
-    { id: 'backup', label: 'Backup & Cloud', icon: HardDriveDownload, show: canAccess.backup },
+    { id: 'backup', label: 'အရန်သိမ်း / Cloud', icon: HardDriveDownload, show: canAccess.backup },
+    { id: 'data', label: 'ဒေတာ', icon: BarChart3, show: canAccess.data },
   ];
 
   return (
@@ -467,6 +529,17 @@ export default function Admin() {
         <main className="p-4 sm:p-6 lg:p-8 flex-1">
           <div className="max-w-6xl mx-auto space-y-6">
 
+            {/* v24.16 (C-1.5): a failed fetch shows this instead of an
+                empty list that looks like "no data". */}
+            {dataLoadError && (
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-sm font-bold text-rose-800">ဒေတာ ဆွဲယူ၍မရပါ — အင်တာနက် ချိတ်ဆက်မှု စစ်ပြီး ပြန်စမ်းပါ</p>
+                <button onClick={handleRetryDataLoad} className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer shrink-0">
+                  ပြန်စမ်းမည်
+                </button>
+              </div>
+            )}
+
             {/* TAB 1: DASHBOARD */}
             {activeTab === 'dashboard' && (
               <AdminDashboardTab
@@ -485,7 +558,9 @@ export default function Admin() {
               <div className="space-y-4">
               <AdminSchoolManager
                 role={role}
-                canDelete={isModOrAdmin}
+                // v24.16 (C-9.2): ONLY ADMIN may delete schools — a
+                // moderator deleting a school is an irreversible cascade.
+                canDelete={role === 'admin'}
                 schools={schools}
                 schoolLevels={schoolLevels}
                 onEdit={startEditSchool}
@@ -494,7 +569,7 @@ export default function Admin() {
                 onUpdateStatus={handleUpdateSchoolStatus}
                 onCreateAccount={(s) => setSchoolAccountModal(s)}
                 onOpenExcel={() => { setEditingSchoolId(null); setIsSchoolFormOpen(true); }}
-                onExportExcel={() => exportSchoolsToExcel(schools)}
+                onExportExcel={() => { exportSchoolsToExcel(schools).catch(() => toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။')); }}
                 onCleanDuplicates={handleCleanDuplicateSchools}
                 onExcelUpload={handleExcelUpload}
                 isUploadingExcel={isUploadingExcel}
@@ -526,7 +601,7 @@ export default function Admin() {
             {/* v24.15 re-audit (P12): while the role is still resolving, a
                 true admin on a deep link saw an empty content area — show a
                 loading state instead of nothing. */}
-            {['accounts', 'audit_logs', 'backup'].includes(activeTab) && !sessionResolved && (
+            {['accounts', 'audit_logs', 'backup', 'data'].includes(activeTab) && !sessionResolved && (
               <div className="p-10 text-center text-slate-500 text-sm font-semibold">စစ်ဆေးနေပါသည်…</div>
             )}
 
@@ -560,6 +635,14 @@ export default function Admin() {
                 schoolLevels={schoolLevels}
                 onRestoreDone={() => { fetchSchools(); fetchAnnouncements(); fetchAssociations(); }}
               />
+            )}
+
+            {/* TAB 10: DATA (v24.17) — admin-only, same pattern as
+                audit_logs: content is not rendered at all until the role
+                is known to be admin. Visitor stats + unified accounts
+                (props only, no new reads) + Offline Cache panel. */}
+            {activeTab === 'data' && sessionResolved && role === 'admin' && (
+              <AdminDataTab admins={admins} schools={schools} />
             )}
 
             {/* OTHER MODULAR TABS */}
@@ -609,7 +692,7 @@ export default function Admin() {
             <form onSubmit={handleSaveNewPassword} className="space-y-3">
               <input type="password" required value={newAdminPasswordInput} onChange={e => setNewAdminPasswordInput(e.target.value)} placeholder="စကားဝှက်အသစ် (အနည်းဆုံး ၆ လုံး)" className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none" />
               <div className="flex gap-2">
-                <button type="button" onClick={() => setIsChangingPassModal(false)} className="flex-1 bg-slate-100 py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>
+                <button type="button" onClick={() => setIsChangingPassModal(false)} className="flex-1 bg-slate-100 py-2.5 rounded-xl text-sm font-bold cursor-pointer">မလုပ်တော့ပါ</button>
                 <button type="submit" disabled={savingNewPassword} className="flex-1 bg-sky-900 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">သိမ်းဆည်းမည်</button>
               </div>
             </form>

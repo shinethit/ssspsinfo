@@ -140,7 +140,9 @@ export async function verifyAdminCredentials(
   passwordInput: string
 ): Promise<{ success: boolean; email?: string; role?: AdminRole; uid?: string; error?: string; errorCode?: string }> {
   const cleanEmail = emailInput.trim();
-  const cleanPass = passwordInput.trim();
+  // v24.16 (F16): do NOT trim the password — a password with a
+  // leading/trailing space is valid and trimming breaks its login.
+  const cleanPass = passwordInput;
 
   if (!cleanEmail) {
     return { success: false, error: 'Admin Email ဖြည့်သွင်းပေးပါ' };

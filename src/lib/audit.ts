@@ -20,6 +20,11 @@ export const recordAuditLog = async ({
   try {
     const email = adminEmail || auth.currentUser?.email || 'admin';
     await addDoc(collection(db, 'audit_logs'), {
+      // v24.16 (audit-logs rule): the writer's uid — the rules allow a
+      // moderator or the acting user themself to create a log entry, and
+      // they check this field equals the signed-in uid, so nobody can
+      // forge a log entry in someone else's name.
+      actorUid: auth.currentUser?.uid || '',
       adminEmail: email,
       action,
       entityType,

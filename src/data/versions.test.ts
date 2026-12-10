@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { VERSIONS } from './versions';
+import { CURRENT_VERSION } from '../constants';
 
 describe('VERSIONS (version history)', () => {
   it('is non-empty', () => {
@@ -23,5 +24,10 @@ describe('VERSIONS (version history)', () => {
   it('version strings are unique', () => {
     const versions = VERSIONS.map((v) => v.version);
     expect(new Set(versions).size).toBe(versions.length);
+  });
+
+  it('newest entry matches CURRENT_VERSION and is marked latest', () => {
+    expect(VERSIONS[0].version).toBe(CURRENT_VERSION);
+    expect(VERSIONS[0].isLatest).toBe(true);
   });
 });

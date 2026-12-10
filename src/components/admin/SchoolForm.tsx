@@ -7,7 +7,8 @@ import { MapPin, Edit2, Plus, Users, Phone, FileText } from 'lucide-react';
 import ImageUploadDropzone from '../ImageUploadDropzone';
 import { STUDENT_RANGE_TIERS } from '../../types';
 import { STANDARD_ZONES } from '../../constants';
-import { getGlobalAcademicYear } from '../../lib/academicYear';
+import { getGlobalAcademicYear, normalizeAcademicYear, isValidAcademicYear } from '../../lib/academicYear';
+import { toLatinDigits } from '../../lib/myanmarDigits';
 
 const schoolSchema = z.object({
   logoUrl: z.string().optional(), name: z.string().min(1, 'ကျောင်းအမည် လိုအပ်သည်'),
@@ -107,10 +108,18 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
   const handleOpenCloudinarySettings = () => {
     onCancel();
     setActiveTab('backup');
-    toast.info('Cloudinary ဆက်တင်များသည် Backup & Cloud tab တွင် ရှိပါသည်');
+    toast.info('Cloudinary ဆက်တင်များသည် အရန်သိမ်း / Cloud tab တွင် ရှိပါသည်');
   };
 
   const handleLocalSubmit = async (data: any) => {
+    // v24.16 (C-3.1): the academic year used to accept any free text
+    // ("abc" saved without error) while the fee modal and Finance form
+    // validate — validate here too, and store the normalized year.
+    const normalizedYear = normalizeAcademicYear(data.feeAcademicYear || '');
+    if (normalizedYear && !isValidAcademicYear(normalizedYear)) {
+      toast.error('ပညာသင်နှစ် မမှန်ကန်ပါ — ဥပမာ ၂၀၂၆-၂၀၂၇');
+      return;
+    }
     // v24.13 (F2a): the form must never send isAnnualFeePaid — a paid flag
     // with no transaction is a bare flag. On edit the existing flag is
     // preserved by omitting the key entirely; on create it defaults false.
@@ -119,7 +128,9 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
     // which still spreads initialData.)
     const { isAnnualFeePaid: _droppedFeeFlag, ...rest } = data;
     const payload = {
-      ...rest, ...(isEditing ? {} : { isAnnualFeePaid: false }),
+      ...rest,
+      ...(normalizedYear ? { feeAcademicYear: normalizedYear } : {}),
+      ...(isEditing ? {} : { isAnnualFeePaid: false }),
       schoolPhones: extraSchoolPhones.map(p => p.trim()).filter(Boolean),
       founderPhones: extraFounderPhones.map(p => p.trim()).filter(Boolean),
       adminPhones: extraAdminPhones.map(p => p.trim()).filter(Boolean),
@@ -138,9 +149,9 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
           <h3 className="font-bold text-lg text-slate-900">{isEditing ? 'ကျောင်းအချက်အလက် ပြင်ဆင်ရန်' : 'ကျောင်းအသစ် ထည့်သွင်းရန်'}</h3>
         </div>
         <div className="flex bg-slate-200/70 p-1 rounded-xl self-start sm:self-auto overflow-x-auto max-w-full">
-          <button type="button" onClick={() => setActiveTabState('basic')} className={`px-4 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${activeTab === 'basic' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>အခြေခံအချက်အလက်</button>
-          <button type="button" onClick={() => setActiveTabState('phones')} className={`px-4 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${activeTab === 'phones' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>ဖုန်းနံပါတ်များ</button>
-          <button type="button" onClick={() => setActiveTabState('persons')} className={`px-4 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${activeTab === 'persons' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>တာဝန်ခံများ & မှတ်စု</button>
+          <button type="button" onClick={() => setActiveTabState('basic')} className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${activeTab === 'basic' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>အခြေခံအချက်အလက်</button>
+          <button type="button" onClick={() => setActiveTabState('phones')} className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${activeTab === 'phones' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>ဖုန်းနံပါတ်များ</button>
+          <button type="button" onClick={() => setActiveTabState('persons')} className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${activeTab === 'persons' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>တာဝန်ခံများ & မှတ်စု</button>
         </div>
       </div>
 
@@ -182,11 +193,11 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-semibold text-slate-600 mb-1">ပညာသင်နှစ် (Academic Year)</label>
-                  <input type="text" {...schoolForm.register('feeAcademicYear')} placeholder="ဥပမာ - ၂၀၂၄-၂၀၂၅" className="w-full p-2 border rounded-lg text-sm bg-white" />
+                  <input type="text" {...schoolForm.register('feeAcademicYear')} placeholder="ဥပမာ - ၂၀၂၄-၂၀၂၅" className="min-h-[40px] w-full p-2 border rounded-lg text-sm bg-white" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-600 mb-1">သွင်းသည့် ရက်စွဲ (Payment Date)</label>
-                  <input type="date" {...schoolForm.register('feePaidDate')} className="w-full p-2 border rounded-lg text-sm bg-white" />
+                  <input type="date" {...schoolForm.register('feePaidDate')} className="min-h-[40px] w-full p-2 border rounded-lg text-sm bg-white" />
                 </div>
               </div>
             </div>
@@ -237,12 +248,17 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">တိကျသော ဦးရေ</label>
-                <input 
-                  type="number" 
-                  {...schoolForm.register('studentCount')} 
+                {/* v24.16 follow-up (P1): type="text" + inputMode so Myanmar
+                    digits (၅၀၀) and commas can be typed — type="number"
+                    blocks them in the browser. The tier lookup converts
+                    Myanmar digits first (Number('၅၀၀') is NaN). */}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  {...schoolForm.register('studentCount')}
                   onChange={(e) => {
                     schoolForm.register('studentCount').onChange(e);
-                    const count = Number(e.target.value);
+                    const count = Number(toLatinDigits(e.target.value).replace(/,/g, '').trim());
                     if (!isNaN(count)) {
                       const tier = STUDENT_RANGE_TIERS.find(t => count >= t.min && count <= t.max);
                       if (tier) {
@@ -257,9 +273,13 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">နှစ်စဉ်ကြေး (ကျပ်)</label>
-                <input 
-                  type="number" 
-                  {...schoolForm.register('feeAmount')} 
+                {/* v24.16 follow-up (P1): type="text" + inputMode="decimal"
+                    so Myanmar digits can be typed; Admin onSchoolSubmit
+                    parses via toLatinDigits (see Admin.tsx). */}
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  {...schoolForm.register('feeAmount')}
                   className="w-full p-2.5 border rounded-lg text-sm bg-white font-bold text-sky-900" 
                 />
               </div>
@@ -273,14 +293,14 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
             <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Phone className="w-4 h-4 text-sky-600"/> ကျောင်း ဖုန်း</h4>
-                <button type="button" onClick={() => setExtraSchoolPhones(prev => [...prev, ''])} className="text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
+                <button type="button" onClick={() => setExtraSchoolPhones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
               </div>
               <input type="tel" inputMode="tel" {...schoolForm.register('schoolPhone')} placeholder="ဖုန်း (၁)" className="w-full p-2.5 border rounded-lg text-sm" />
               <input type="tel" inputMode="tel" {...schoolForm.register('schoolPhone2')} placeholder="ဖုန်း (၂)" className="w-full p-2.5 border rounded-lg text-sm" />
               {extraSchoolPhones.map((ph, idx) => (
                 <div key={idx} className="flex gap-2">
-                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraSchoolPhones]; n[idx] = e.target.value; setExtraSchoolPhones(n); }} placeholder="ဖုန်းနံပါတ်" className="flex-1 p-2 border rounded-lg text-sm" />
-                  <button type="button" onClick={() => setExtraSchoolPhones(extraSchoolPhones.filter((_, i) => i !== idx))} className="px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
+                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraSchoolPhones]; n[idx] = e.target.value; setExtraSchoolPhones(n); }} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] flex-1 p-2 border rounded-lg text-sm" />
+                  <button type="button" onClick={() => setExtraSchoolPhones(extraSchoolPhones.filter((_, i) => i !== idx))} className="min-h-[40px] px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
                 </div>
               ))}
             </div>
@@ -288,15 +308,15 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
             <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> တည်ထောင်သူ ဖုန်း</h4>
-                <button type="button" onClick={() => setExtraFounderPhones(prev => [...prev, ''])} className="text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
+                <button type="button" onClick={() => setExtraFounderPhones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
               </div>
               <input {...schoolForm.register('founderName')} placeholder="အမည်" className="w-full p-2.5 border rounded-lg text-sm bg-slate-50" />
               <input type="tel" inputMode="tel" {...schoolForm.register('founderPhone')} placeholder="ဖုန်း (၁)" className="w-full p-2.5 border rounded-lg text-sm" />
               <input type="tel" inputMode="tel" {...schoolForm.register('founderPhone2')} placeholder="ဖုန်း (၂)" className="w-full p-2.5 border rounded-lg text-sm" />
               {extraFounderPhones.map((ph, idx) => (
                 <div key={idx} className="flex gap-2">
-                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraFounderPhones]; n[idx] = e.target.value; setExtraFounderPhones(n); }} placeholder="ဖုန်းနံပါတ်" className="flex-1 p-2 border rounded-lg text-sm" />
-                  <button type="button" onClick={() => setExtraFounderPhones(extraFounderPhones.filter((_, i) => i !== idx))} className="px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
+                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraFounderPhones]; n[idx] = e.target.value; setExtraFounderPhones(n); }} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] flex-1 p-2 border rounded-lg text-sm" />
+                  <button type="button" onClick={() => setExtraFounderPhones(extraFounderPhones.filter((_, i) => i !== idx))} className="min-h-[40px] px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
                 </div>
               ))}
             </div>
@@ -304,15 +324,15 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
             <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> စီမံအုပ်ချုပ်သူ ဖုန်း</h4>
-                <button type="button" onClick={() => setExtraAdminPhones(prev => [...prev, ''])} className="text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
+                <button type="button" onClick={() => setExtraAdminPhones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
               </div>
               <input {...schoolForm.register('adminName')} placeholder="အမည်" className="w-full p-2.5 border rounded-lg text-sm bg-slate-50" />
               <input type="tel" inputMode="tel" {...schoolForm.register('adminPhone')} placeholder="ဖုန်း (၁)" className="w-full p-2.5 border rounded-lg text-sm" />
               <input type="tel" inputMode="tel" {...schoolForm.register('adminPhone2')} placeholder="ဖုန်း (၂)" className="w-full p-2.5 border rounded-lg text-sm" />
               {extraAdminPhones.map((ph, idx) => (
                 <div key={idx} className="flex gap-2">
-                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraAdminPhones]; n[idx] = e.target.value; setExtraAdminPhones(n); }} placeholder="ဖုန်းနံပါတ်" className="flex-1 p-2 border rounded-lg text-sm" />
-                  <button type="button" onClick={() => setExtraAdminPhones(extraAdminPhones.filter((_, i) => i !== idx))} className="px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
+                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraAdminPhones]; n[idx] = e.target.value; setExtraAdminPhones(n); }} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] flex-1 p-2 border rounded-lg text-sm" />
+                  <button type="button" onClick={() => setExtraAdminPhones(extraAdminPhones.filter((_, i) => i !== idx))} className="min-h-[40px] px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
                 </div>
               ))}
             </div>
@@ -325,15 +345,15 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
             <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> တာဝန်ခံ (၁)</h4>
-                <button type="button" onClick={() => setExtraCoord1Phones(prev => [...prev, ''])} className="text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
+                <button type="button" onClick={() => setExtraCoord1Phones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
               </div>
               <input {...schoolForm.register('contactName')} placeholder="အမည်" className="w-full p-2.5 border rounded-lg text-sm" />
               <input {...schoolForm.register('contactRole')} placeholder="ရာထူး" className="w-full p-2.5 border rounded-lg text-sm" />
               <input type="tel" inputMode="tel" {...schoolForm.register('contactPhone')} placeholder="ဖုန်း (၁)" className="w-full p-2.5 border rounded-lg text-sm" />
               {extraCoord1Phones.map((ph, idx) => (
                 <div key={idx} className="flex gap-2">
-                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraCoord1Phones]; n[idx] = e.target.value; setExtraCoord1Phones(n); }} placeholder="ဖုန်းနံပါတ်" className="flex-1 p-2 border rounded-lg text-sm" />
-                  <button type="button" onClick={() => setExtraCoord1Phones(extraCoord1Phones.filter((_, i) => i !== idx))} className="px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
+                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraCoord1Phones]; n[idx] = e.target.value; setExtraCoord1Phones(n); }} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] flex-1 p-2 border rounded-lg text-sm" />
+                  <button type="button" onClick={() => setExtraCoord1Phones(extraCoord1Phones.filter((_, i) => i !== idx))} className="min-h-[40px] px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
                 </div>
               ))}
             </div>
@@ -341,15 +361,15 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
             <div className="border border-slate-200 p-4 rounded-xl space-y-3 bg-white">
               <div className="flex items-center justify-between border-b pb-2">
                 <h4 className="font-bold text-sm text-slate-800 flex items-center gap-1.5"><Users className="w-4 h-4 text-sky-600"/> တာဝန်ခံ (၂)</h4>
-                <button type="button" onClick={() => setExtraCoord2Phones(prev => [...prev, ''])} className="text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
+                <button type="button" onClick={() => setExtraCoord2Phones(prev => [...prev, ''])} className="min-h-[40px] text-xs text-sky-700 font-bold cursor-pointer hover:underline">+ ထပ်ထည့်</button>
               </div>
               <input {...schoolForm.register('contact2Name')} placeholder="အမည်" className="w-full p-2.5 border rounded-lg text-sm" />
               <input {...schoolForm.register('contact2Role')} placeholder="ရာထူး" className="w-full p-2.5 border rounded-lg text-sm" />
               <input type="tel" inputMode="tel" {...schoolForm.register('contact2Phone')} placeholder="ဖုန်း (၁)" className="w-full p-2.5 border rounded-lg text-sm" />
               {extraCoord2Phones.map((ph, idx) => (
                 <div key={idx} className="flex gap-2">
-                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraCoord2Phones]; n[idx] = e.target.value; setExtraCoord2Phones(n); }} placeholder="ဖုန်းနံပါတ်" className="flex-1 p-2 border rounded-lg text-sm" />
-                  <button type="button" onClick={() => setExtraCoord2Phones(extraCoord2Phones.filter((_, i) => i !== idx))} className="px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
+                  <input type="tel" inputMode="tel" value={ph} onChange={(e) => { const n = [...extraCoord2Phones]; n[idx] = e.target.value; setExtraCoord2Phones(n); }} placeholder="ဖုန်းနံပါတ်" className="min-h-[40px] flex-1 p-2 border rounded-lg text-sm" />
+                  <button type="button" onClick={() => setExtraCoord2Phones(extraCoord2Phones.filter((_, i) => i !== idx))} className="min-h-[40px] px-3 text-xs text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-50">ဖယ်</button>
                 </div>
               ))}
             </div>
@@ -366,8 +386,10 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
           {isEditing && (
             <button type="button" onClick={onCancel} className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200 transition">မလုပ်တော့ပါ</button>
           )}
-          <button type="submit" className={`px-6 py-2.5 rounded-xl font-bold text-sm text-white transition shadow-sm ${isEditing ? 'bg-sky-700 hover:bg-sky-800' : 'bg-sky-900 hover:bg-sky-950'}`}>
-            {isEditing ? 'ပြင်ဆင်ချက် သိမ်းမည်' : 'ကျောင်းအသစ် သိမ်းမည်'}
+          {/* v24.16 (C-3.2): disabled while submitting, so a double-tap on
+              a slow network cannot create the school twice. */}
+          <button type="submit" disabled={schoolForm.formState.isSubmitting} className={`px-6 py-2.5 rounded-xl font-bold text-sm text-white transition shadow-sm disabled:opacity-60 ${isEditing ? 'bg-sky-700 hover:bg-sky-800' : 'bg-sky-900 hover:bg-sky-950'}`}>
+            {schoolForm.formState.isSubmitting ? 'သိမ်းနေပါသည်...' : isEditing ? 'ပြင်ဆင်ချက် သိမ်းမည်' : 'ကျောင်းအသစ် သိမ်းမည်'}
           </button>
         </div>
       </form>

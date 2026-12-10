@@ -55,29 +55,57 @@ export default function AdminNavigation({ navItems, activeTab, onSelectTab, role
         </nav>
 
         <div className="p-4 border-t border-slate-200 space-y-2 bg-slate-50">
-          <button onClick={onChangePassword} className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200/80 transition flex items-center gap-2 cursor-pointer">
+          <button onClick={onChangePassword} className="min-h-[40px] w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200/80 transition flex items-center gap-2 cursor-pointer">
             <KeyRound className="w-4 h-4 text-slate-500" /> စကားဝှက် ပြောင်းမည်
           </button>
-          <button onClick={onLogout} className="w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-100/70 transition flex items-center gap-2 cursor-pointer">
+          <button onClick={onLogout} className="min-h-[40px] w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-100/70 transition flex items-center gap-2 cursor-pointer">
             <LogOut className="w-4 h-4" /> အကောင့်မှ ထွက်မည်
           </button>
         </div>
       </aside>
 
-      {/* Mobile Header */}
-      <header className="lg:hidden bg-sky-950 text-white p-4 flex items-center justify-between sticky top-16 z-30 shadow-md">
-        <h2 className="font-extrabold flex items-center gap-2 text-base">
-          <ShieldCheck className="w-5 h-5 text-emerald-400" /> Admin Console
-        </h2>
-        <select
-          value={activeTab}
-          onChange={(e) => onSelectTab(e.target.value)}
-          className="p-2 rounded-xl text-xs bg-sky-900 text-white border border-sky-700 font-bold outline-none"
-        >
-          {navItems.filter(i => i.show).map(item => (
-            <option key={item.id} value={item.id}>{item.label}</option>
-          ))}
-        </select>
+      {/* Mobile Header — v24.16 (C-1.1/C-1.2): the phone header had no
+          logout and no change-password at all (both were desktop-sidebar
+          only), and showed no account identity. The logout + password
+          buttons sit next to the tab dropdown; the email + role show
+          underneath so the admin knows which account is signed in. */}
+      <header className="lg:hidden bg-sky-950 text-white p-4 sticky top-16 z-30 shadow-md space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-extrabold flex items-center gap-2 text-base min-w-0">
+            <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" /> Admin Console
+          </h2>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <select
+              value={activeTab}
+              onChange={(e) => onSelectTab(e.target.value)}
+              className="p-2 rounded-xl text-xs bg-sky-900 text-white border border-sky-700 font-bold outline-none"
+            >
+              {navItems.filter(i => i.show).map(item => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+            <button
+              onClick={onChangePassword}
+              title="စကားဝှက် ပြောင်းမည်"
+              aria-label="စကားဝှက် ပြောင်းမည်"
+              className="p-2.5 rounded-xl bg-sky-900 border border-sky-700 text-sky-200 hover:bg-sky-800 transition cursor-pointer"
+            >
+              <KeyRound className="w-4 h-4" />
+            </button>
+            <button
+              onClick={onLogout}
+              title="အကောင့်မှ ထွက်မည်"
+              aria-label="အကောင့်မှ ထွက်မည်"
+              className="p-2.5 rounded-xl bg-rose-600/20 border border-rose-500/50 text-rose-300 hover:bg-rose-600/30 transition cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        <p className="text-xs text-sky-200/90 truncate font-medium flex items-center gap-2">
+          <span className="truncate">{email || 'admin@ssspsinfo'}</span>
+          <span className="text-xs uppercase tracking-wider font-bold text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded-md shrink-0">{role}</span>
+        </p>
       </header>
     </>
   );

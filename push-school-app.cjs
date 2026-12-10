@@ -12,10 +12,17 @@ const path = require('path');
 
 const ROOT = process.cwd();
 const EXPECTED_REMOTE = 'https://github.com/shinethit/ssspsinfo.git';
-const DEFAULT_MESSAGE = 'v24.4: main chunk split, tests, cleanup - version history updated';
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const msgIdx = args.indexOf('--message');
+// Default commit message uses the version from package.json, so the
+// message always matches what is actually being pushed (previously it
+// was hardcoded to v24.4, which was confusing).
+let pkgVersionForMsg = '';
+try { pkgVersionForMsg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || ''; } catch (e) {}
+const DEFAULT_MESSAGE = pkgVersionForMsg
+  ? 'v' + pkgVersionForMsg + ': update - version history updated'
+  : 'update - version history updated';
 const message = msgIdx >= 0 && args[msgIdx + 1] ? args[msgIdx + 1] : DEFAULT_MESSAGE;
 
 function log(tag, msg) { console.log('[' + tag + '] ' + msg); }

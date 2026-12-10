@@ -69,7 +69,7 @@ export default function AdminLevelsTab({ unifiedLevels }: AdminLevelsTabProps) {
             <textarea rows={3} value={levelDescInput} onChange={e => setLevelDescInput(e.target.value)} placeholder="အသေးစိတ်ဖော်ပြချက်..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
           <div className="flex gap-2">
-            {editingLevelId && <button type="button" onClick={handleCancelEditLevel} className="flex-1 bg-slate-100 py-2.5 rounded-xl text-sm font-bold cursor-pointer">Cancel</button>}
+            {editingLevelId && <button type="button" onClick={handleCancelEditLevel} className="flex-1 bg-slate-100 py-2.5 rounded-xl text-sm font-bold cursor-pointer">မလုပ်တော့ပါ</button>}
             <button type="submit" disabled={isSavingLevel} className="flex-1 bg-sky-900 text-white py-2.5 rounded-xl text-sm font-bold cursor-pointer">
               {editingLevelId ? 'ပြင်ဆင်မည်' : 'ထည့်သွင်းမည်'}
             </button>
@@ -80,7 +80,7 @@ export default function AdminLevelsTab({ unifiedLevels }: AdminLevelsTabProps) {
       <div className="lg:col-span-7 space-y-3">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
           <h3 className="font-bold text-slate-900">လက်ရှိ ကျောင်းအဆင့်များ ({unifiedLevels.length})</h3>
-          <button onClick={handleResetLevels} className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl hover:bg-amber-100 cursor-pointer flex items-center gap-1">
+          <button onClick={handleResetLevels} className="min-h-[40px] text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2.5 rounded-xl hover:bg-amber-100 cursor-pointer flex items-center gap-1">
             <RefreshCw className="w-3.5 h-3.5" /> မူလအတိုင်း ပြန်ထားမည်
           </button>
         </div>
@@ -105,13 +105,13 @@ export default function AdminLevelsTab({ unifiedLevels }: AdminLevelsTabProps) {
                   onClick={() => handleStartEditLevel(l)}
                   disabled={isDerivedLevel(l)}
                   title={isDerivedLevel(l) ? 'ကျောင်းအချက်အလက်မှ အလိုအလျောက် ဖြစ်ပေါ်လာသော အဆင့် — သီးသန့် ပြင်၍မရပါ' : 'ပြင်ရန်'}
-                  className="p-2 text-slate-400 hover:text-amber-600 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400"
+                  className="min-h-[40px] min-w-[40px] p-2.5 text-slate-400 hover:text-amber-600 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400"
                 ><Edit2 className="w-4 h-4" /></button>
                 <button
                   onClick={() => handleDeleteLevel(l)}
                   disabled={isDerivedLevel(l)}
                   title={isDerivedLevel(l) ? 'ကျောင်းအချက်အလက်မှ အလိုအလျောက် ဖြစ်ပေါ်လာသော အဆင့် — သီးသန့် ဖျက်၍မရပါ' : 'ဖျက်ရန်'}
-                  className="p-2 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400"
+                  className="min-h-[40px] min-w-[40px] p-2.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-slate-400"
                 ><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>

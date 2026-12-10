@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { confirmDialog } from '../../components/ConfirmModal';
 import { Plus, Trash2, Upload, Download, User } from 'lucide-react';
 import { downloadAthleteTemplate, parseAthleteExcel } from '../../lib/athleteExcel';
+import { recordAuditLog } from '../../lib/audit';
+import { cloudinaryThumbUrl } from '../../lib/cloudinary';
 
 export default function AdminAthleteManager({ activeSport, schools }: { activeSport: string, schools: School[] }) {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
@@ -91,6 +93,9 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
       }
 
       await flush();
+      // v24.16 (C-6.1): the Excel athlete import had no audit log — one
+      // summary entry instead of one per athlete.
+      await recordAuditLog({ action: 'create', entityType: 'athlete', details: `အားကစားသမား Excel ဖြင့် အစုလိုက် တင်သွင်းခြင်း — ${count} ဦး${skipped > 0 ? `၊ ${skipped} တန်း ကျော်ခြင်း` : ''}` });
       toast.success(`အားကစားသမား (${count}) ဦး အောင်မြင်စွာ တင်သွင်းပြီးပါပြီ${skipped > 0 ? ` (အမည်/ကျောင်း မပြည့်စုံသော ${skipped} တန်း ကျော်ထားပါသည်)` : ''}`);
       fetchAthletes();
     } catch (err) {
@@ -106,13 +111,15 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
     if (!manualData.name || !manualData.school) return toast.error('အမည်နှင့် ကျောင်း ဖြည့်ပါ');
     try {
       const matchedSchool = schools.find(s => (s.name || '').trim() === manualData.school.trim());
-      await addDoc(collection(db, 'athletes'), cleanFirestoreData({
+      const newRef = await addDoc(collection(db, 'athletes'), cleanFirestoreData({
         ...manualData,
         schoolId: matchedSchool ? matchedSchool.id : undefined,
         age: calcAge(manualData.dob),
         sports: [activeSport],
         createdAt: new Date().toISOString()
       }));
+      // v24.16 (C-6.1): manual athlete adds had no audit log.
+      await recordAuditLog({ action: 'create', entityType: 'athlete', entityId: newRef.id, entityName: manualData.name, details: `အားကစားသမား ထည့်သွင်းခြင်း (${activeSport} — ${manualData.school})` });
       toast.success('အားကစားသမား ထည့်သွင်းပြီးပါပြီ');
       setShowManualAdd(false);
       setManualData({ name: '', fatherName: '', dob: '', grade: '', rollNo: '', school: '', gender: 'Male', photoUrl: '' });
@@ -125,7 +132,10 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
   const handleDelete = async (id: string) => {
     if (!(await confirmDialog('ဤအားကစားသမားကို ဖျက်ရန် သေချာပါသလား?'))) return;
     try {
+      const target = athletes.find(a => a.id === id);
       await deleteDoc(doc(db, 'athletes', id));
+      // v24.16 (C-6.1): athlete deletes had no audit log.
+      await recordAuditLog({ action: 'delete', entityType: 'athlete', entityId: id, entityName: target?.name, details: `အားကစားသမား ဖျက်ခြင်း (${target?.school || ''})` });
       toast.success('ဖျက်ပြီးပါပြီ');
     } catch (err) {
       toast.error('ဖျက်၍ မရပါ');
@@ -142,23 +152,30 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
       {showManualAdd && (
         <form onSubmit={handleManualAdd} className="bg-amber-50 p-5 rounded-2xl border border-amber-200 shadow-sm space-y-3 animate-in fade-in">
           <h4 className="font-bold text-amber-900 border-b border-amber-200 pb-2">အားကစားသမား အသစ်ထည့်ရန် ({activeSport})</h4>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <input required placeholder="အမည် *" value={manualData.name} onChange={e => setManualData({...manualData, name: e.target.value})} className="p-2 border rounded-lg text-xs" />
-            <input placeholder="အဖအမည်" value={manualData.fatherName} onChange={e => setManualData({...manualData, fatherName: e.target.value})} className="p-2 border rounded-lg text-xs" />
-            <input type="date" value={manualData.dob} onChange={e => setManualData({...manualData, dob: e.target.value})} className="p-2 border rounded-lg text-xs" />
-            <input placeholder="အတန်း" value={manualData.grade} onChange={e => setManualData({...manualData, grade: e.target.value})} className="p-2 border rounded-lg text-xs" />
-            <input placeholder="ကျောင်းဝင်အမှတ်" value={manualData.rollNo} onChange={e => setManualData({...manualData, rollNo: e.target.value})} className="p-2 border rounded-lg text-xs" />
-            <select required value={manualData.school} onChange={e => setManualData({...manualData, school: e.target.value})} className="p-2 border rounded-lg text-xs bg-white">
+          {/* v24.18: was grid-cols-2 sm:grid-cols-4 — the dob date input
+              overflowed its ~140px cell on a phone, the same collision as
+              the event form, and 4-across was still only ~129px/cell at
+              640px. Now 1-col on phones, 2-col from sm:, 4-col from xl:
+              at 1024px the fixed sidebar leaves the DOB cell ~149px
+              (still under the ~150px date minimum), so xl: like the
+              event form. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <input required placeholder="အမည် *" value={manualData.name} onChange={e => setManualData({...manualData, name: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs" />
+            <input placeholder="အဖအမည်" value={manualData.fatherName} onChange={e => setManualData({...manualData, fatherName: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs" />
+            <input type="date" value={manualData.dob} onChange={e => setManualData({...manualData, dob: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs" />
+            <input placeholder="အတန်း" value={manualData.grade} onChange={e => setManualData({...manualData, grade: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs" />
+            <input placeholder="ကျောင်းဝင်အမှတ်" value={manualData.rollNo} onChange={e => setManualData({...manualData, rollNo: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs" />
+            <select required value={manualData.school} onChange={e => setManualData({...manualData, school: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs bg-white">
               <option value="">- ကျောင်းရွေးပါ -</option>
               {schools.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
             </select>
-            <select value={manualData.gender} onChange={e => setManualData({...manualData, gender: e.target.value})} className="p-2 border rounded-lg text-xs bg-white">
+            <select value={manualData.gender} onChange={e => setManualData({...manualData, gender: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs bg-white">
               <option value="Male">ကျား</option>
               <option value="Female">မ</option>
             </select>
-            <input placeholder="ဓာတ်ပုံ URL" value={manualData.photoUrl} onChange={e => setManualData({...manualData, photoUrl: e.target.value})} className="p-2 border rounded-lg text-xs" />
+            <input placeholder="ဓာတ်ပုံ URL" value={manualData.photoUrl} onChange={e => setManualData({...manualData, photoUrl: e.target.value})} className="min-h-[40px] min-w-0 p-2 border rounded-lg text-xs" />
           </div>
-          <button type="submit" className="bg-amber-600 text-white px-4 py-2 rounded-lg text-xs font-bold">သိမ်းဆည်းမည်</button>
+          <button type="submit" className="min-h-[40px] bg-amber-600 text-white px-4 py-2 rounded-lg text-xs font-bold">သိမ်းဆည်းမည်</button>
         </form>
       )}
 
@@ -168,14 +185,16 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
           <h3 className="font-bold text-slate-800">{activeSport} - အားကစားသမားများ</h3>
           <p className="text-xs text-slate-500 mt-0.5">စုစုပေါင်း {filteredAthletes.length} ဦး</p>
         </div>
-        <div className="flex gap-2">
-          <button onClick={() => setShowManualAdd(!showManualAdd)} className="text-xs font-bold text-amber-700 bg-amber-100 px-3 py-2 rounded-lg hover:bg-amber-200 flex items-center gap-1.5">
+        {/* v24.18: flex-wrap — the three buttons together are ~400px+ and
+            overflowed the ~328px phone content width without wrapping. */}
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setShowManualAdd(!showManualAdd)} className="min-h-[40px] text-xs font-bold text-amber-700 bg-amber-100 px-3 py-2 rounded-lg hover:bg-amber-200 flex items-center gap-1.5">
             <Plus className="w-4 h-4"/> လက်ဖြင့်ထည့်မည်
           </button>
-          <button onClick={downloadAthleteTemplate} className="text-xs font-bold text-sky-700 bg-sky-100 px-3 py-2 rounded-lg hover:bg-sky-200 flex items-center gap-1.5">
+          <button onClick={() => downloadAthleteTemplate().catch(() => toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။'))} className="min-h-[40px] text-xs font-bold text-sky-700 bg-sky-100 px-3 py-2 rounded-lg hover:bg-sky-200 flex items-center gap-1.5">
             <Download className="w-4 h-4"/> Excel Template
           </button>
-          <label className="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-2 rounded-lg hover:bg-emerald-200 flex items-center gap-1.5 cursor-pointer">
+          <label className="min-h-[40px] text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-2 rounded-lg hover:bg-emerald-200 flex items-center gap-1.5 cursor-pointer">
             <Upload className="w-4 h-4"/> {isUploading ? 'တင်နေပါသည်...' : 'Excel ဖြင့် အစုလိုက်တင်မည်'}
             <input type="file" accept=".xlsx, .xls" className="hidden" onChange={handleExcelUpload} disabled={isUploading} />
           </label>
@@ -209,7 +228,7 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
                   <td className="p-3">
                     <div className="flex items-center gap-2">
                       {a.photoUrl ? (
-                        <img src={a.photoUrl} alt={a.name} className="w-8 h-8 rounded-full object-cover border" />
+                        <img src={cloudinaryThumbUrl(a.photoUrl, 96)} alt={a.name} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover border" />
                       ) : (
                         <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-slate-500"><User className="w-4 h-4"/></div>
                       )}
@@ -230,7 +249,7 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
                     </div>
                   </td>
                   <td className="p-3 text-center">
-                    <button onClick={() => handleDelete(a.id)} className="text-rose-500 p-1.5 hover:bg-rose-50 rounded"><Trash2 className="w-4 h-4" /></button>
+                    <button onClick={() => handleDelete(a.id)} className="min-h-[40px] min-w-[40px] text-rose-500 p-1.5 hover:bg-rose-50 rounded"><Trash2 className="w-4 h-4" /></button>
                   </td>
                 </tr>
               ))}

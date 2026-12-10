@@ -1,4 +1,15 @@
 import { School } from '../types';
+import { toLatinDigits } from './myanmarDigits';
+
+// v24.16 (D-S2): shared phone-plausibility standard — was a local function
+// in AdminRequestsManager; the School Portal's save validation (D-S2) and
+// the request-approval validation now use the same rule, not two copies.
+// A phone number is plausible when it has 7–15 digits (Myanmar digits
+// converted first).
+export function isPlausiblePhone(value: string): boolean {
+  const digits = toLatinDigits(value).replace(/[^0-9]/g, '');
+  return digits.length >= 7 && digits.length <= 15;
+}
 
 // v24.13 P4: shared dial helper — Myanmar digits (၀-၉) become Latin digits
 // FIRST, then everything except [0-9+] is stripped, so a number typed in

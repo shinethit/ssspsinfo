@@ -30,10 +30,13 @@ export const generateVoucherNo = (paidDate: string, transactions: TransactionRec
   });
 
   // Generate next number, padded to 4 digits.
-  // KNOWN LIMITATION (V26): this is max+1 over a client-fetched list, so
-  // two admins recording in the same second can still compute the same
-  // number. True atomic uniqueness needs a server-side counter (e.g. a
-  // Firestore counter doc updated in a transaction) — low probability
-  // (two admins, same day, same second), recorded here, not fixed here.
+  // NOTE (v24.16 follow-up): callers that need UNIQUENESS must use
+  // generateUniqueVoucherNo in src/lib/finance.ts, which mints inside a
+  // Firestore transaction against the per-day `voucher_counters` doc —
+  // this pure max+1 over a client-fetched list can still collide when
+  // two writers use the same stale list (and cannot see a voucher that
+  // was deleted). The legacy migration in AdminFinanceManager now mints
+  // through generateUniqueVoucherNo (AdminFinanceManager.tsx:448); this
+  // function remains only as the max+1 helper inside it.
   return `${prefix}${String(maxNum + 1).padStart(4, '0')}`;
 };

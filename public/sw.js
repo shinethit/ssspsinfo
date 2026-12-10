@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ssspsinfo-live-v25';
+const CACHE_NAME = 'ssspsinfo-live-v29';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',

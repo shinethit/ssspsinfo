@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { doc, getDoc, deleteField, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -8,11 +8,13 @@ import { useData } from '../context/DataContext';
 import { toast } from 'sonner';
 import { confirmDialog } from '../components/ConfirmModal';
 import { ArrowLeft, Phone, Send, School as SchoolIcon, CheckCircle2, XCircle, Edit2, Trash2, MapPin } from 'lucide-react';
-import { recordAnnualFeePayment } from '../lib/finance';
 import { recordAuditLog } from '../lib/audit';
-import { isCurrentYearPaid, getCurrentAcademicYear } from '../lib/academicYear';
+import { isCurrentYearPaid, hasUnknownFeeYear } from '../lib/academicYear';
+import { toMyanmarDigits } from '../lib/myanmarDigits';
 import { getAdminSession } from '../lib/adminAuth';
 import { getCategorizedSchoolPhones, cleanDialNumber } from '../lib/phoneUtils';
+import { useInAppBack } from '../hooks/useInAppBack';
+import ShareButton from '../components/ShareButton';
 
 export default function SchoolDetail() {
   const { id } = useParams<{ id: string }>();
@@ -33,6 +35,9 @@ export default function SchoolDetail() {
   // school's own account (linked via school.authUid). Before, ANY logged-in
   // user saw the admin controls, including other schools and plain users.
   const isAdminSession = getAdminSession().isLoggedIn;
+  // v24.16 (C-9.2): ONLY ADMIN may delete schools — moderators keep edit /
+  // fee controls, but the delete button (and its handler) is admin-only.
+  const isAdminRole = getAdminSession().role === 'admin';
   const isOwnSchool = Boolean(user && school && school.authUid && user.uid === school.authUid);
   // v24.15 re-audit (R3 companion): re-render when the admin session
   // resolves — getAdminSession() is read at render, so without this a fresh
@@ -45,6 +50,11 @@ export default function SchoolDetail() {
   }, []);
   const canEditSchool = isAdminSession || isOwnSchool;
   const navigate = useNavigate();
+  // v24.16 (Track A, D-S1): back goes to the previous page (same hook other
+  // pages use) instead of always /contacts, so a search/filter is not lost.
+  const goBack = useInAppBack();
+  // v24.16 (Track A, D-S3): a broken logo URL falls back to the default icon.
+  const [logoBroken, setLogoBroken] = useState(false);
 
   useEffect(() => {
     if (cachedSchool) {
@@ -86,6 +96,9 @@ export default function SchoolDetail() {
   // / Dashboard totals forever.
   const handleDeleteSchool = async () => {
     if (!school) return;
+    // v24.16 (C-9.2): defense in depth — the button is admin-only, and the
+    // handler itself refuses a moderator too (the rules enforce it as well).
+    if (getAdminSession().role !== 'admin') { toast.error('Admin သာ ကျောင်း ဖျက်နိုင်ပါသည်'); return; }
     // Count the cascade impact BEFORE confirming, so the dialog lists
     // exactly what goes with the school (same as Admin.tsx). A failed
     // count read must not block the delete — the dialog then shows no
@@ -111,11 +124,9 @@ export default function SchoolDetail() {
     }
   };
 
-  // v24.13 (F1): the toggle goes through the same shared write path as
-  // Admin handleToggleSchoolFee — a paid fee ALWAYS has a matching
-  // transaction + voucher, never a bare flag. Before, this was a raw
-  // updateDoc({ isAnnualFeePaid }) with no transaction, no amount/date/
-  // voucher, no confirm and no amount guard.
+  // v24.13 (F1): a paid fee ALWAYS has a matching transaction + voucher,
+  // never a bare flag. Toggle-ON goes through the fee modal (see D-S10
+  // below); toggle-OFF clears the flag here.
   const handleToggleFeeStatus = async () => {
     if (!school) return;
     try {
@@ -126,46 +137,35 @@ export default function SchoolDetail() {
       // STALE stored year, so marking re-used last year's transaction
       // instead of recording this year's payment.
       const nextStatus = !isCurrentYearPaid(school);
+      // v24.16 (D-S10): toggle-ON no longer records instantly with the
+      // stored (possibly last year's) amount — navigate to the Admin
+      // schools list, which opens the fee modal for this school
+      // (amount/date/year editable) via location.state.openFeeModalSchoolId.
       if (nextStatus) {
-        const amount = Number(school.feeAmount) || 0;
-        if (!amount || amount <= 0) { toast.error('ပမာဏ မရှိသေးပါ'); return; }
-        const paidDate = new Date().toISOString().split('T')[0];
-        const academicYear = getCurrentAcademicYear();
-        // recordAnnualFeePayment reuses the existing transaction when this
-        // school+year already has one, so toggling can never duplicate it.
-        // v24.15 (V15/V30): on reuse the flag mirrors the EXISTING
-        // transaction (amount/date/year from the transaction, not the new
-        // args) — and the UI warns that a transaction already exists
-        // instead of toasting success as if new money moved; the audit log
-        // says 'update' on reuse, 'create' on new.
-        const result = await recordAnnualFeePayment({ school, amount, paidDate, academicYear });
-        if (result.reused) {
-          await recordAuditLog({ action: 'update', entityType: 'transaction', entityId: school.id, entityName: school.name, details: `နှစ်စဉ်ကြေး ${result.amount.toLocaleString('my-MM')} ကျပ် ပေးပြီးအဖြစ် အမှတ်အသားလုပ်ခြင်း — ရှိပြီးသား မှတ်တမ်း ပြန်သုံးခြင်း (${result.voucherNo}) — ငွေအသစ် မသွင်းပါ` });
-          setSchool({ ...school, isAnnualFeePaid: true, feePaidDate: result.paidDate, feeAmount: result.amount, feeAcademicYear: result.academicYear });
-          toast.warning(`"${school.name}" အတွက် ဤပညာသင်နှစ်၏ ငွေသွင်းမှတ်တမ်း ရှိပြီးသားပါ — ငွေအသစ် မသွင်းပါ (မှတ်တမ်း ပြန်သုံးခြင်း)`);
-        } else {
-          await recordAuditLog({ action: 'create', entityType: 'transaction', entityId: school.id, entityName: school.name, details: `နှစ်စဉ်ကြေး ${amount.toLocaleString('my-MM')} ကျပ် ပေးပြီးအဖြစ် အမှတ်အသားလုပ်ခြင်း (${result.voucherNo})` });
-          setSchool({ ...school, isAnnualFeePaid: true, feePaidDate: paidDate, feeAmount: amount, feeAcademicYear: academicYear });
-          toast.success(`"${school.name}" ၏ နှစ်စဉ်ကြေးကို ပေးသွင်းပြီးအဖြစ် ပြောင်းလဲလိုက်ပါပြီ`);
-        }
-      } else {
-        if (!(await confirmDialog(`"${school.name}" ၏ နှစ်စဉ်ကြေးပေးသွင်းပြီးမှုကို ပယ်ဖျက်မည်လား?`))) return;
-        // Un-marking only clears the flag. The transaction record stays in
-        // Finance (money history is never silently deleted) — delete it
-        // there if the payment was recorded by mistake.
-        // v24.15 (V32): also clear the stale fee amount / paid date / year
-        // from the school doc, so no stale date feeds a receipt fallback.
-        await updateDoc(doc(db, 'schools', school.id), {
-          isAnnualFeePaid: false,
-          feeAmount: deleteField(),
-          feePaidDate: deleteField(),
-          feeAcademicYear: deleteField(),
-          updatedAt: new Date().toISOString(),
-        });
-        await recordAuditLog({ action: 'update', entityType: 'school', entityId: school.id, entityName: school.name, details: 'နှစ်စဉ်ကြေး ပေးပြီးအမှတ် ပယ်ဖျက်ခြင်း (ငွေသွင်းမှတ်တမ်းကိုတော့ Finance တွင် ဆက်ထားပါသည်)' });
-        setSchool({ ...school, isAnnualFeePaid: false, feeAmount: null, feePaidDate: undefined, feeAcademicYear: undefined });
-        toast.success(`"${school.name}" ၏ နှစ်စဉ်ကြေးကို မပေးသွင်းရသေးအဖြစ် ပြောင်းလဲလိုက်ပါပြီ`);
+        navigate('/admin?tab=schools', { state: { openFeeModalSchoolId: school.id } });
+        return;
       }
+      if (!(await confirmDialog(`"${school.name}" ၏ နှစ်စဉ်ကြေးပေးသွင်းပြီးမှုကို ပယ်ဖျက်မည်လား?`))) return;
+      // Un-marking only clears the flag. The transaction record stays in
+      // Finance (money history is never silently deleted) — delete it
+      // there if the payment was recorded by mistake.
+      // v24.15 (V32): also clear the stale fee amount / paid date / year
+      // from the school doc, so no stale date feeds a receipt fallback.
+      // v24.16 (D-M1): also clear the stored voucher + transaction id —
+      // the old toggle-OFF left them, so the portal kept showing the old
+      // voucher and the receipt link under "ပေးသွင်းရန် ကျန်ရှိပါသည်".
+      await updateDoc(doc(db, 'schools', school.id), {
+        isAnnualFeePaid: false,
+        feeAmount: deleteField(),
+        feePaidDate: deleteField(),
+        feeAcademicYear: deleteField(),
+        feeVoucherNo: deleteField(),
+        feeTransactionId: deleteField(),
+        updatedAt: new Date().toISOString(),
+      });
+      await recordAuditLog({ action: 'update', entityType: 'school', entityId: school.id, entityName: school.name, details: 'နှစ်စဉ်ကြေး ပေးပြီးအမှတ် ပယ်ဖျက်ခြင်း (ငွေသွင်းမှတ်တမ်းကိုတော့ Finance တွင် ဆက်ထားပါသည်)' });
+      setSchool({ ...school, isAnnualFeePaid: false, feeAmount: null, feePaidDate: undefined, feeAcademicYear: undefined, feeVoucherNo: undefined, feeTransactionId: undefined });
+      toast.success(`"${school.name}" ၏ နှစ်စဉ်ကြေးကို မပေးသွင်းရသေးအဖြစ် ပြောင်းလဲလိုက်ပါပြီ`);
       syncData(false);
     } catch (err) {
       toast.error('ပြောင်းလဲ၍ မရပါ');
@@ -189,9 +189,13 @@ export default function SchoolDetail() {
         {/* v24.13: a fetch error shows an error state, not the not-found text. */}
         <h3 className="text-xl font-bold text-slate-700">{fetchError ? 'အချက်အလက် ဖတ်ယူ၍ မရပါ' : 'ကျောင်းအချက်အလက် ရှာမတွေ့ပါ'}</h3>
         <p className="text-slate-500 text-sm">{fetchError ? 'အင်တာနက်ချိတ်ဆက်မှု စစ်ဆေးပြီး ပြန်လည်ကြိုးစားပါ။' : 'ရှာဖွေနေသော ကျောင်းအချက်အလက် မရှိတော့ပါ သို့မဟုတ် ဖျက်လိုက်ပြီး ဖြစ်နိုင်ပါသည်။'}</p>
-        <Link to="/contacts" className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-900">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-900 cursor-pointer"
+        >
           <ArrowLeft className="w-4 h-4" /> အသင်းဝင်ကျောင်းများသို့ ပြန်သွားရန်
-        </Link>
+        </button>
       </div>
     );
   }
@@ -204,12 +208,13 @@ export default function SchoolDetail() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 w-full">
-      <Link
-        to="/contacts"
-        className="inline-flex items-center gap-2 text-sm font-medium text-sky-800 hover:text-sky-950 transition"
+      <button
+        type="button"
+        onClick={goBack}
+        className="inline-flex items-center gap-2 text-sm font-medium text-sky-800 hover:text-sky-950 transition cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" /> အသင်းဝင်ကျောင်းများသို့ ပြန်သွားရန်
-      </Link>
+      </button>
 
       {/* Admin Quick Control Bar (if signed in) */}
       {canEditSchool && (
@@ -225,7 +230,7 @@ export default function SchoolDetail() {
             <button
               onClick={handleToggleFeeStatus}
               type="button"
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shadow-2xs ${
+              className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer shadow-2xs ${
                 isCurrentYearPaid(school)
                   ? 'bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200'
                   : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
@@ -249,24 +254,31 @@ export default function SchoolDetail() {
                 else navigate('/school-portal');
               }}
               type="button"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-white hover:bg-amber-600 transition shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-white hover:bg-amber-600 transition shadow-2xs cursor-pointer"
               title="ဤကျောင်းအချက်အလက်ကို ပြင်ဆင်ရန်"
             >
               <Edit2 className="w-3.5 h-3.5" />
               <span>ပြင်ဆင်ရန် (Edit)</span>
             </button>
 
-            {/* Delete School Button — admin/moderator only */}
-            {isAdminSession && (
+            {/* Delete School Button — ADMIN ONLY (v24.16, C-9.2).
+                Moderators keep the edit / fee controls above, but school
+                delete is an irreversible cascade. v24.16 (Track A, D-S2):
+                separated from the other admin buttons by a divider + gap,
+                so it cannot be hit by mistake. */}
+            {isAdminRole && (
+            <>
+            <span className="hidden sm:block w-px self-stretch bg-sky-300/70 mx-1" aria-hidden="true" />
             <button
               onClick={handleDeleteSchool}
               type="button"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition shadow-2xs cursor-pointer"
               title="ဤကျောင်းကို အပြီးပိုင် ဖျက်ရန်"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>ဖျက်ရန် (Delete)</span>
             </button>
+            </>
             )}
           </div>
         </div>
@@ -275,10 +287,12 @@ export default function SchoolDetail() {
       <div className="bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-xs space-y-8 w-full overflow-hidden">
         {/* Header Profile */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 border-b border-slate-100 pb-6 min-w-0">
-          {school.logoUrl ? (
+          {school.logoUrl && !logoBroken ? (
             <img
               src={school.logoUrl}
               alt={school.name}
+              decoding="async"
+              onError={() => setLogoBroken(true)}
               className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-slate-200 bg-white p-1 shrink-0"
             />
           ) : (
@@ -290,6 +304,15 @@ export default function SchoolDetail() {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-sky-950 break-words">
               {school.name}
             </h1>
+            {/* v24.16 (Track A, D-N2): share this school's page. */}
+            <div className="pt-0.5">
+              <ShareButton
+                title={school.name}
+                text={`${school.name} ၏ အချက်အလက်`}
+                variant="secondary"
+                label="မျှဝေရန်"
+              />
+            </div>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {school.level && (
                 <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
@@ -317,7 +340,7 @@ export default function SchoolDetail() {
               {isCurrentYearPaid(school) ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>နှစ်စဉ်ကြေး သွင်းပြီး</span>
+                  <span>နှစ်စဉ်ကြေး သွင်းပြီး{hasUnknownFeeYear(school) ? ' (ပညာသင်နှစ် မသိ)' : ''}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
@@ -343,7 +366,7 @@ export default function SchoolDetail() {
                     <a
                       key={idx}
                       href={`tel:${cleanDialNumber(ph)}`}
-                      className="text-sky-700 font-bold hover:underline bg-sky-50 px-2.5 py-0.5 rounded-lg border border-sky-200 break-all"
+                      className="text-sky-700 font-bold hover:underline bg-sky-50 px-2.5 py-1.5 rounded-lg border border-sky-200 break-all"
                     >
                       {ph}
                     </a>
@@ -409,7 +432,7 @@ export default function SchoolDetail() {
             <div className="bg-white/80 p-2.5 rounded-xl border border-slate-200/60">
               <span className="text-xs text-slate-500 block">တိကျသော ကျောင်းသားဦးရေ</span>
               <strong className="text-slate-900 font-bold text-xs sm:text-sm">
-                {school.studentCount ? `${Number(school.studentCount).toLocaleString('my-MM')} ဦး` : 'မဖော်ပြထားပါ'}
+                {school.studentCount ? `${toMyanmarDigits(Number(school.studentCount).toLocaleString('en-US'))} ဦး` : 'မဖော်ပြထားပါ'}
               </strong>
             </div>
 
@@ -417,27 +440,41 @@ export default function SchoolDetail() {
               <span className="text-xs text-slate-500 block">နှစ်စဉ်ကြေး ပမာဏ</span>
               <strong className="text-sky-950 font-extrabold text-xs sm:text-sm">
                 {/* v24.6: never invent a fee — a missing amount used to show 50,000 ကျပ် as fact */}
-                {school.feeAmount ? `${Number(school.feeAmount).toLocaleString('my-MM')} ကျပ်` : 'မဖော်ပြထားပါ'}
+                {school.feeAmount ? `${toMyanmarDigits(Number(school.feeAmount).toLocaleString('en-US'))} ကျပ်` : 'မဖော်ပြထားပါ'}
               </strong>
             </div>
 
             <div className="bg-white/80 p-2.5 rounded-xl border border-slate-200/60">
               <span className="text-xs text-slate-500 block">ပညာသင်နှစ်</span>
               <strong className="text-slate-800 font-bold text-xs sm:text-sm">
-                {school.feeAcademicYear || 'မဖော်ပြထားပါ'}
+                {/* v24.16 (Track A, D-S5): when this year is unpaid, say so
+                    and name the last year paid — the raw stored year alone
+                    looked like a paid year next to the unpaid badge. */}
+                {isCurrentYearPaid(school)
+                  ? (school.feeAcademicYear || 'ပညာသင်နှစ် မသိ')
+                  : school.feeAcademicYear
+                    ? `မသွင်းရသေးပါ (နောက်ဆုံး ပေးခဲ့သည်မှာ ${school.feeAcademicYear})`
+                    : 'မဖော်ပြထားပါ'}
               </strong>
             </div>
           </div>
         </div>
 
-        {/* Location & Address Section (ကျောင်းလိပ်စာ၊ မြို့နယ်၊ မြို့၊ ဇုန်) */}
-        {(school.address || school.township || school.city || school.zone) && (
-          <div className="p-4 sm:p-5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+        {/* Location & Address Section (ကျောင်းလိပ်စာ၊ မြို့နယ်၊ မြို့၊ ဇုန်) —
+            v24.16 (Track A, D-S4): always shown; "မဖော်ပြထားပါ" when empty,
+            so an empty address no longer looks like a missing section. */}
+        <div className="p-4 sm:p-5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold text-sky-950 border-b border-slate-100 pb-2">
               <MapPin className="w-4 h-4 text-sky-600 shrink-0" />
               <span>ကျောင်းတည်နေရာနှင့် လိပ်စာ အချက်အလက်များ</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              {!(school.address || school.township || school.city || school.zone) && (
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <span className="text-sm text-slate-500 font-medium block">ကျောင်းလိပ်စာ</span>
+                  <span className="font-bold text-slate-800 text-sm mt-0.5 block">မဖော်ပြထားပါ</span>
+                </div>
+              )}
               {school.address && (
                 <div className="sm:col-span-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <span className="text-sm text-slate-500 font-medium block">ကျောင်းလိပ်စာ</span>
@@ -464,7 +501,6 @@ export default function SchoolDetail() {
               )}
             </div>
           </div>
-        )}
 
         
         {/* Contact Roles Grid (Founder, Admin, Coordinator 1, Coordinator 2) */}

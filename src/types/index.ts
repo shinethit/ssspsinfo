@@ -393,9 +393,12 @@ export interface NewsTicker {
 
 export interface AuditLog {
   id: string;
+  // v24.16: uid of the user who acted (the rules check it on create).
+  // Old log docs written before v24.16 have no actorUid.
+  actorUid?: string;
   adminEmail: string;
   action: 'create' | 'update' | 'delete' | 'bulk_delete';
-  entityType: 'school' | 'announcement' | 'association' | 'ticker' | 'admin' | 'school_level' | 'transaction' | 'request';
+  entityType: 'school' | 'announcement' | 'association' | 'ticker' | 'admin' | 'school_level' | 'transaction' | 'request' | 'event' | 'sport' | 'document' | 'gallery' | 'athlete' | 'sport_info';
   entityId?: string;
   entityName?: string;
   details?: string;
@@ -457,6 +460,7 @@ export interface SportsEvent {
   sportType: string; // 'ဘောလုံး', 'ဘော်လီဘော', စသဖြင့်
   status: 'upcoming' | 'ongoing' | 'finished';
   startDate: string;
+  startTime?: string; // v24.18: ပွဲချိန် (optional — HH:MM) — ပွဲဟောင်းတွေမှာ မရှိပါ
   location: string;
   results: SportsMatchResult[];
   createdAt: string;
@@ -497,6 +501,10 @@ export interface EventItem {
   zone?: string;
   eventType?: 'festival' | 'sport' | 'school_activity' | 'general';
   imageUrl?: string;
+  // v24.16 (E8): optional per-event headcount limit. No admin form input
+  // yet (AdminEventManager is out of scope for this track) — when set, the
+  // public event card shows it.
+  capacity?: number;
 }
 
 export interface EventRegistration {
@@ -522,6 +530,9 @@ export interface SchoolUpdateRequest {
     newValue: string;
   }[];
   status: 'pending' | 'approved' | 'rejected';
+  // v24.16 (D-S4): the admin's reason for rejecting, shown to the school
+  // in the portal request list. Absent on older / approved requests.
+  rejectReason?: string;
   createdAt: string;
 }
 

@@ -26,11 +26,11 @@ export default function VersionHistory() {
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
-          title="နောက်သို့ (Back)"
+          className="inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
+          title="နောက်သို့"
         >
           <ArrowLeft className="w-4 h-4 text-sky-800" />
-          <span>နောက်သို့ (Back)</span>
+          <span>နောက်သို့</span>
         </button>
 
         <Link
@@ -51,7 +51,7 @@ export default function VersionHistory() {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-sky-950">
               ဗားရှင်းမှတ်တမ်း <span className="text-lg font-normal text-slate-500">(Version History & Changelog)</span>
             </h1>
-            <p className="text-slate-600 text-xs sm:text-sm mt-1">
+            <p className="text-slate-600 text-sm mt-1">
               ဝဘ်အက်ပလီကေးရှင်း၏ ဗားရှင်းအလိုက် ပြုပြင်မွမ်းမံမှုများနှင့် အသစ်ထည့်သွင်းထားသော လုပ်ဆောင်ချက်များ
             </p>
           </div>
@@ -95,7 +95,7 @@ export default function VersionHistory() {
             {/* Change list */}
             <ul className="space-y-2.5">
               {item.changes.map((change, cIdx) => (
-                <li key={cIdx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <li key={cIdx} className="flex items-start gap-2.5 text-sm text-slate-700 leading-relaxed">
                   {change.type === 'feat' ? (
                     <span className="shrink-0 mt-0.5 px-2 py-0.5 rounded text-xs font-bold bg-sky-100 text-sky-800 border border-sky-200">
                       NEW
@@ -118,7 +118,7 @@ export default function VersionHistory() {
       </div>
 
       {/* Footer Info */}
-      <div className="p-6 bg-slate-100/70 rounded-2xl border border-slate-200 text-center space-y-2 text-xs sm:text-sm text-slate-600">
+      <div className="p-6 bg-slate-100/70 rounded-2xl border border-slate-200 text-center space-y-2 text-sm text-slate-600">
         <p className="font-semibold text-slate-800">ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း</p>
         <p>သတင်းနှင့် ပြန်ကြားရေးဌာန နည်းပညာအဖွဲ့မှ စဉ်ဆက်မပြတ် အဆင့်မြှင့်တင် ပေးလျက်ရှိပါသည်။</p>
         <div className="pt-2">

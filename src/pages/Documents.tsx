@@ -1,48 +1,91 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { DocumentItem } from '../types';
 import { toast } from 'sonner';
-import { FileText, Download, Search, FolderOpen, ArrowLeft, File, Loader2 } from 'lucide-react';
-import { formatMyanmarDate, parseStoredDate } from '../lib/myanmarDate';
+import { FileText, Download, Search, FolderOpen, ArrowLeft, File, FileImage, FileSpreadsheet, ExternalLink, Loader2 } from 'lucide-react';
+import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { useInAppBack } from '../hooks/useInAppBack';
 
 export default function Documents() {
   const goBack = useInAppBack();
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [docs, setDocs] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
+  // v24.16 (E-D6): live listener — a document uploaded by an admin appears
+  // without reloading the page.
   useEffect(() => {
-    const fetchDocs = async () => {
-      try {
-        // v24.6: no orderBy — orderBy('uploadedAt') silently dropped every
-        // record missing uploadedAt. Sort in code, missing dates last.
-        const snap = await getDocs(collection(db, 'documents'));
-        const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as DocumentItem));
-        items.sort((a, b) => {
-          const ta = a.uploadedAt ? new Date(a.uploadedAt).getTime() : 0;
-          const tb = b.uploadedAt ? new Date(b.uploadedAt).getTime() : 0;
-          return tb - ta;
-        });
-        setDocs(items);
-      } catch (err) {
-        console.error(err);
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDocs();
+    const unsubscribe = onSnapshot(collection(db, 'documents'), (snapshot) => {
+      // v24.6: no orderBy — orderBy('uploadedAt') silently dropped every
+      // record missing uploadedAt. Sort in code, missing dates last.
+      const items = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as DocumentItem));
+      items.sort((a, b) => {
+        const ta = a.uploadedAt ? new Date(a.uploadedAt).getTime() : 0;
+        const tb = b.uploadedAt ? new Date(b.uploadedAt).getTime() : 0;
+        return tb - ta;
+      });
+      setDocs(items);
+      setLoading(false);
+    }, (err) => {
+      console.error(err);
+      setLoadError(true);
+      setLoading(false);
+    });
+    return () => unsubscribe();
   }, []);
 
+  // v24.16 (E-D3): category filter chips, like the Gallery album filter.
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    docs.forEach(d => {
+      if (d.category && d.category.trim()) set.add(d.category.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'my'));
+  }, [docs]);
+
+  // v24.19 (F14): filter on the deferred query so typing stays
+  // responsive; the input itself stays bound to the raw query.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   // v24.13: search matches the displayed category too, not just the title.
-  const filteredDocs = docs.filter(d => {
-    const q = searchQuery.trim().toLowerCase();
-    return !q || (d.title || '').toLowerCase().includes(q) || (d.category || '').toLowerCase().includes(q);
-  });
+  const filteredDocs = useMemo(() => {
+    const q = deferredSearchQuery.trim().toLowerCase();
+    return docs.filter(d => {
+      const matchCategory = selectedCategory === 'all' || d.category === selectedCategory;
+      return matchCategory && (!q || (d.title || '').toLowerCase().includes(q) || (d.category || '').toLowerCase().includes(q));
+    });
+  }, [docs, selectedCategory, deferredSearchQuery]);
+
+  // v24.19: per-category counts memoised (the chips used to rescan all
+  // docs once per category on every render).
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    docs.forEach(d => {
+      if (d.category) counts.set(d.category, (counts.get(d.category) ?? 0) + 1);
+    });
+    return counts;
+  }, [docs]);
+
+  // v24.16 (E-D5): icon by fileType / URL extension instead of <File> always.
+  const getFileIcon = (doc: DocumentItem) => {
+    const type = (doc.fileType || '').toLowerCase();
+    const extMatch = doc.fileUrl.match(/\.([a-zA-Z0-9]{2,5})(?:[?#]|$)/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : '';
+    if (type.includes('pdf') || ext === 'pdf') {
+      return { Icon: FileText, className: 'bg-red-50 text-red-600 group-hover:bg-red-100 group-hover:text-red-700' };
+    }
+    if (type.includes('image') || type.includes('img') || ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+      return { Icon: FileImage, className: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 group-hover:text-emerald-700' };
+    }
+    if (type.includes('excel') || type.includes('sheet') || ['xls', 'xlsx', 'csv'].includes(ext)) {
+      return { Icon: FileSpreadsheet, className: 'bg-green-50 text-green-700 group-hover:bg-green-100 group-hover:text-green-800' };
+    }
+    return { Icon: File, className: 'bg-slate-100 text-slate-500 group-hover:bg-sky-100 group-hover:text-sky-700' };
+  };
 
   // v24.15 P16: keep the Drive viewer-link behaviour (open in a new tab).
   // For other URLs: derive the downloaded filename from the file URL's
@@ -81,7 +124,7 @@ export default function Documents() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-10">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
+        <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
           <ArrowLeft className="w-4 h-4 text-sky-800" /> နောက်သို့
         </button>
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition">ပင်မစာမျက်နှာ ➔</Link>
@@ -98,16 +141,41 @@ export default function Documents() {
           </div>
         </div>
 
-        <div className="relative mb-6">
-          <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="ဖိုင်အမည် ရှာဖွေရန်..."
-            className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 outline-none transition"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+        <div className="mb-6">
+          <label htmlFor="doc-search" className="block text-sm font-bold text-slate-700 mb-1.5">ဖိုင်အမည် ရှာဖွေရန်</label>
+          <div className="relative">
+            <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            <input
+              id="doc-search"
+              type="text"
+              placeholder="ဖိုင်အမည် ရှာဖွေရန်..."
+              aria-label="ဖိုင်အမည် ရှာဖွေရန်"
+              className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 outline-none transition"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
+
+        {categories.length > 0 && (
+          <div className="flex gap-2 flex-wrap mb-6">
+            <button
+              onClick={() => setSelectedCategory('all')}
+              className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedCategory === 'all' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-amber-50'}`}
+            >
+              အားလုံး ({docs.length})
+            </button>
+            {categories.map(cat => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedCategory === cat ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-amber-50'}`}
+              >
+                {cat} ({categoryCounts.get(cat) ?? 0})
+              </button>
+            ))}
+          </div>
+        )}
 
         {loading ? (
           <div className="flex justify-center p-12">
@@ -129,11 +197,13 @@ export default function Documents() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredDocs.map(doc => (
+            {filteredDocs.map(doc => {
+              const { Icon, className } = getFileIcon(doc);
+              return (
               <div key={doc.id} className="flex items-center justify-between p-4 border border-slate-200 rounded-2xl hover:bg-sky-50/50 transition group">
                 <div className="flex items-center gap-4 min-w-0">
-                  <div className="p-2.5 bg-slate-100 text-slate-500 rounded-xl group-hover:bg-sky-100 group-hover:text-sky-700 transition shrink-0">
-                    <File className="w-6 h-6" />
+                  <div className={`p-2.5 rounded-xl transition shrink-0 ${className}`}>
+                    <Icon className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-bold text-slate-900 text-sm sm:text-base">{doc.title}</h3>
@@ -142,21 +212,28 @@ export default function Documents() {
                       {doc.uploadedAt && (
                         // v24.15 P16: guarded Myanmar date — never literal
                         // 'Invalid Date' for a malformed stored date.
-                        <span>{formatMyanmarDate(parseStoredDate(doc.uploadedAt) ?? new Date(doc.uploadedAt))}</span>
+                        <span>{formatAnnouncementDate(doc.uploadedAt)}</span>
                       )}
                       {doc.fileSize && <span>{doc.fileSize}</span>}
+                      {isDriveViewerLink(doc.fileUrl) && (
+                        <span className="inline-flex items-center gap-1 text-sky-700 font-semibold">
+                          <ExternalLink className="w-3.5 h-3.5" /> Google Drive တွင် ဖွင့်မည်
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
                 <button
                   onClick={() => handleDownload(doc)}
                   title="ဒေါင်းလုဒ်ဆွဲရန်"
-                  className="p-2.5 text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition shadow-sm border border-sky-100 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition shadow-sm border border-sky-100 cursor-pointer shrink-0"
                 >
                   <Download className="w-5 h-5" />
+                  <span className="text-sm font-bold">ဒေါင်းလုဒ်</span>
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

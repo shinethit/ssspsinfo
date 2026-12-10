@@ -38,6 +38,10 @@ function isNewerVersion(live: string, current: string): boolean {
 }
 
 if ('serviceWorker' in navigator) {
+  // v24.16 (F4): the newest LIVE version seen by a /version.json check, so
+  // the controllerchange handler below can offer the update prompt (with
+  // the real version number) instead of reloading under a typing user.
+  let latestLiveVersion: string | null = null;
   window.addEventListener('load', () => {
     // v24.15 re-audit (G5): the version check lives OUTSIDE the registration
     // .then() — before, a failed registration meant no version check at all.
@@ -56,6 +60,7 @@ if ('serviceWorker' in navigator) {
         const data = await res.json();
         const live = String(data?.version || '').trim();
         if (live && isNewerVersion(live, CURRENT_VERSION)) {
+          latestLiveVersion = live;
           window.dispatchEvent(
             new CustomEvent('sssps_new_version', { detail: { version: live } })
           );
@@ -94,11 +99,67 @@ if ('serviceWorker' in navigator) {
     void intervalId;
   });
 
+  // v24.16 follow-up (F4): the v24.16 guard only checked the FOCUSED
+  // field — a filled-in but blurred form was still wiped by the reload.
+  // Track ANY dirty form state on the page: capture-phase input/change
+  // listeners re-scan every form field, and the reload is skipped while
+  // any field holds a value. A select counts as dirty only when it
+  // differs from its initial option; checkboxes/radios when checked. A
+  // pre-filled edit form counts as dirty too — skipping the reload is
+  // the safe side (the 5-minute check still prompts with the real
+  // live version).
+  let formDirty = false;
+  const refreshFormDirty = () => {
+    formDirty = Array.from(document.querySelectorAll('input, textarea, select')).some((el) => {
+      const tag = el.tagName;
+      if (tag === 'SELECT') {
+        const sel = el as HTMLSelectElement;
+        const def = Array.from(sel.options).find((o) => o.defaultSelected);
+        return def ? sel.value !== def.value : sel.selectedIndex !== 0;
+      }
+      if (tag === 'INPUT') {
+        const input = el as HTMLInputElement;
+        if (input.type === 'checkbox' || input.type === 'radio') return input.checked;
+        return input.value.trim() !== '';
+      }
+      return (el as HTMLTextAreaElement).value.trim() !== '';
+    });
+  };
+  document.addEventListener('input', refreshFormDirty, true);
+  document.addEventListener('change', refreshFormDirty, true);
+  // v24.16 follow-up (F4): scan once at setup — a pre-filled React edit
+  // form sets values without firing input/change, so without this the
+  // first controllerchange would see formDirty false and wipe it.
+  refreshFormDirty();
+
   // A new service worker taking control means a new bundle is live — reload
   // so the user runs it. Guarded so a flapping controller can't loop.
+  // v24.16 (F4): NEVER yank the page out from under a user typing in a form
+  // — a deploy landing mid-form used to wipe unsaved input with no warning.
+  // While any form on the page is dirty (focused field or not), skip the
+  // reload and offer the update prompt instead (the 5-minute /version.json
+  // check also prompts with the real live version if this one is not
+  // known yet).
   let reloadingForUpdate = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (reloadingForUpdate) return;
+    // v24.16 follow-up (F4): re-scan first — the last input/change may
+    // have predated a programmatic (React) value change, so the cached
+    // formDirty could be stale here.
+    refreshFormDirty();
+    const el = document.activeElement as HTMLElement | null;
+    const tag = el?.tagName;
+    const typingInForm =
+      (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') &&
+      (el as HTMLInputElement).value !== '';
+    if (typingInForm || formDirty) {
+      if (latestLiveVersion) {
+        window.dispatchEvent(
+          new CustomEvent('sssps_new_version', { detail: { version: latestLiveVersion } })
+        );
+      }
+      return;
+    }
     reloadingForUpdate = true;
     window.location.reload();
   });

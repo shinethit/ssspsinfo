@@ -3,9 +3,10 @@ import { collection, getDocs, addDoc, query, where, doc, getDoc } from 'firebase
 import { db } from '../lib/firebase';
 import { EventItem } from '../types';
 import { toast } from 'sonner';
-import { Calendar, MapPin, CheckCircle2, Ticket, ArrowLeft, Loader2 } from 'lucide-react';
+import { Calendar, MapPin, CheckCircle2, Ticket, ArrowLeft, Loader2, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInAppBack } from '../hooks/useInAppBack';
+import { formatMyanmarDate, parseStoredDate } from '../lib/myanmarDate';
 
 // v24.13 A3(b): compare phones by digits only — Myanmar digits are
 // converted to Latin FIRST, then non-digits are stripped.
@@ -14,12 +15,12 @@ function normPhoneForDupCheck(phone: string): string {
   return latin.replace(/[^0-9]/g, '');
 }
 
-// v24.13: a dateless/invalid date used to render literal 'Invalid Date'.
+// v24.16 (E3): hardcoded Myanmar month/day + Myanmar digits — the old
+// toLocaleDateString('my-MM') fell back to English on the user's phone.
 function formatEventDate(dateStr?: string): string {
   if (!dateStr) return 'ရက်စွဲ မဖော်ပြထားပါ';
-  const d = new Date(dateStr.includes('T') ? dateStr : `${dateStr}T12:00:00`);
-  if (isNaN(d.getTime())) return 'ရက်စွဲ မဖော်ပြထားပါ';
-  return d.toLocaleDateString('my-MM', { year: 'numeric', month: 'long', day: 'numeric' });
+  const d = parseStoredDate(dateStr);
+  return d ? formatMyanmarDate(d) : 'ရက်စွဲ မဖော်ပြထားပါ';
 }
 
 export default function Events() {
@@ -39,28 +40,31 @@ export default function Events() {
   const [contactPhone, setContactPhone] = useState('');
   const [attendeesCount, setAttendeesCount] = useState(1);
 
+  // v24.16 (E1): fetchEvents is component-level now so the error state can
+  // offer a "ပြန်စမ်းမည်" retry instead of only telling the user to reload.
+  const fetchEvents = async () => {
+    try {
+      // v24.13: isActive !== false (client-side) — the old
+      // where('isActive','==',true) hid every old event that simply lacks
+      // the field. Calendar uses the same rule now.
+      const snap = await getDocs(collection(db, 'events'));
+      const data = snap.docs.map(d => ({ id: d.id, ...d.data() } as EventItem));
+      data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      // v24.6: this page is "upcoming" events — hide events whose date has
+      // passed. Dateless legacy records stay visible.
+      const n = new Date();
+      const todayStr = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+      setEvents(data.filter(e => e.isActive !== false).filter(e => !e.date || e.date >= todayStr));
+    } catch (err) {
+      console.error(err);
+      // v24.13: a failed load is now an error state, not a false "no events".
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchEvents = async () => {
-      try {
-        // v24.13: isActive !== false (client-side) — the old
-        // where('isActive','==',true) hid every old event that simply lacks
-        // the field. Calendar uses the same rule now.
-        const snap = await getDocs(collection(db, 'events'));
-        const data = snap.docs.map(d => ({ id: d.id, ...d.data() } as EventItem));
-        data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-        // v24.6: this page is "upcoming" events — hide events whose date has
-        // passed. Dateless legacy records stay visible.
-        const n = new Date();
-        const todayStr = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-        setEvents(data.filter(e => e.isActive !== false).filter(e => !e.date || e.date >= todayStr));
-      } catch (err) {
-        console.error(err);
-        // v24.13: a failed load is now an error state, not a false "no events".
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchEvents();
   }, []);
 
@@ -117,6 +121,14 @@ export default function Events() {
     }, { replace: true });
   };
 
+  // v24.16 (E2): Esc closes the registration modal.
+  useEffect(() => {
+    if (!selectedEvent) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeModal(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedEvent]);
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEvent) return;
@@ -139,6 +151,12 @@ export default function Events() {
     const count = Number(attendeesCount);
     if (!count || count < 1) { toast.error('တက်ရောက်မည့် ဦးရေ ဖြည့်သွင်းပါ'); return; }
     if (count > 200) { toast.error('တက်ရောက်မည့် ဦးရေ အများဆုံး ၂၀၀ ဦးသာ ဖြစ်ပါသည်'); return; }
+    // v24.16 (E5): "၁.၅ ဦး" is not a headcount — require a whole number.
+    if (!Number.isInteger(count)) { toast.error('ဦးရေကို ကိန်းပြည့် ဖြည့်ပါ'); return; }
+    // v24.16 (E4): the phone field was type="tel" only — "abc" was accepted.
+    // Require at least 9 digits (Myanmar digits convert first, as in the
+    // duplicate check above).
+    if (normPhoneForDupCheck(contactPhone.trim()).length < 9) { toast.error('ဖုန်းနံပါတ် မှန်ကန်စွာ ဖြည့်ပါ'); return; }
 
     setIsSubmitting(true);
     try {
@@ -188,7 +206,7 @@ export default function Events() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-10">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer">
+        <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer">
           <ArrowLeft className="w-4 h-4 text-sky-800" /> နောက်သို့
         </button>
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800">ပင်မစာမျက်နှာ ➔</Link>
@@ -205,8 +223,15 @@ export default function Events() {
       {loading ? (
         <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-sky-600" /></div>
       ) : loadError ? (
-        <div className="p-12 text-center bg-white rounded-2xl border border-rose-200 text-rose-700">
-          ပွဲ/အခမ်းအနားများ ဖတ်မရပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာကို ပြန်ဖွင့်ပါ။
+        <div className="p-12 text-center bg-white rounded-2xl border border-rose-200 text-rose-700 space-y-3">
+          <p>ပွဲ/အခမ်းအနားများ ဖတ်မရပါ။ အင်တာနက် စစ်ပြီး ပြန်စမ်းပါ။</p>
+          <button
+            type="button"
+            onClick={() => { setLoadError(false); setLoading(true); fetchEvents(); }}
+            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition cursor-pointer"
+          >
+            ပြန်စမ်းမည်
+          </button>
         </div>
       ) : events.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500">
@@ -218,14 +243,27 @@ export default function Events() {
             <div key={ev.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-sky-300 transition">
               <div className="space-y-2">
                 <h3 className="font-bold text-lg text-slate-900">{ev.title}</h3>
-                <p className="text-sm text-slate-600">{ev.description}</p>
+                {/* v24.16 (E6): no empty chips — render only when the value exists. */}
+                {ev.description && <p className="text-sm text-slate-600">{ev.description}</p>}
                 <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-500 pt-1">
                   <span className="flex items-center gap-1.5 bg-sky-50 text-sky-800 px-2.5 py-1 rounded-lg border border-sky-100">
                     <Calendar className="w-4 h-4" /> {formatEventDate(ev.date)}
                   </span>
+                  {ev.location && (
                   <span className="flex items-center gap-1.5 bg-amber-50 text-amber-800 px-2.5 py-1 rounded-lg border border-amber-100">
                     <MapPin className="w-4 h-4" /> {ev.location}
                   </span>
+                  )}
+                  {/* v24.16 (E8): show the capacity limit when the event has one.
+                      A live registered count is NOT shown here: the rules allow
+                      reading event_registrations to moderators only, so this
+                      public page cannot count registrations (needs a rules
+                      change, out of scope for v24.16). */}
+                  {typeof ev.capacity === 'number' && ev.capacity > 0 && (
+                  <span className="flex items-center gap-1.5 bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg border border-emerald-100">
+                    <Ticket className="w-4 h-4" /> လူဦးရေ ကန့်သတ်ချက်: {ev.capacity} ဦး
+                  </span>
+                  )}
                 </div>
               </div>
               <button 
@@ -240,24 +278,28 @@ export default function Events() {
       )}
 
       {/* Registration Modal */}
+      {/* v24.16 (E2): X button, backdrop click and Esc all close the modal. */}
       {selectedEvent && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-in zoom-in-95 my-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" onClick={closeModal}>
+          <div className="relative bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-in zoom-in-95 my-auto" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={closeModal} aria-label="ပိတ်မည်" className="absolute top-3 right-3 p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
             <h3 className="font-bold text-lg text-slate-900 mb-1">စာရင်းသွင်းခြင်း</h3>
             <p className="text-xs text-sky-700 font-semibold mb-4">{selectedEvent.title}</p>
             
             <form onSubmit={handleRegister} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">ကျောင်းအမည် *</label>
-                <input type="text" value={schoolName} onChange={e => setSchoolName(e.target.value)} required className="w-full p-2.5 border rounded-xl text-sm" />
+                <label htmlFor="reg-school-name" className="block text-xs font-bold text-slate-700 mb-1">ကျောင်းအမည် *</label>
+                <input id="reg-school-name" type="text" value={schoolName} onChange={e => setSchoolName(e.target.value)} required className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">ဆက်သွယ်ရန် ဖုန်း *</label>
-                <input type="tel" value={contactPhone} onChange={e => setContactPhone(e.target.value)} required className="w-full p-2.5 border rounded-xl text-sm" />
+                <label htmlFor="reg-phone" className="block text-xs font-bold text-slate-700 mb-1">ဆက်သွယ်ရန် ဖုန်း *</label>
+                <input id="reg-phone" type="tel" value={contactPhone} onChange={e => setContactPhone(e.target.value)} required className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">တက်ရောက်မည့် ဦးရေ</label>
-                <input type="number" min="1" max="200" value={attendeesCount} onChange={e => setAttendeesCount(Number(e.target.value))} required className="w-full p-2.5 border rounded-xl text-sm" />
+                <label htmlFor="reg-attendees" className="block text-xs font-bold text-slate-700 mb-1">တက်ရောက်မည့် ဦးရေ</label>
+                <input id="reg-attendees" type="number" min="1" max="200" step="1" value={attendeesCount} onChange={e => setAttendeesCount(Number(e.target.value))} required className="w-full p-2.5 border rounded-xl text-sm" />
                 <p className="text-xs text-slate-400 mt-1">အများဆုံး ၂၀၀ ဦးအထိသာ စာရင်းသွင်းနိုင်ပါသည်</p>
               </div>
               <div className="flex gap-3 pt-2">

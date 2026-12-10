@@ -8,22 +8,35 @@ import { School, Athlete, EventItem, SchoolUpdateRequest, STUDENT_RANGE_TIERS, D
 import { useData } from '../context/DataContext';
 import { clearAdminSession } from '../lib/adminAuth';
 import { isCurrentYearPaid } from '../lib/academicYear';
+import { toLatinDigits, toMyanmarDigits } from '../lib/myanmarDigits';
+import { isPlausiblePhone } from '../lib/phoneUtils';
+import { recordAuditLog } from '../lib/audit';
+import { parseStoredDate, formatMyanmarDate } from '../lib/myanmarDate';
+import AnnualFeeReceipt from '../components/admin/AnnualFeeReceipt';
 import { toast } from 'sonner';
 import { confirmDialog } from '../components/ConfirmModal';
 import { LogOut, Save, School as SchoolIcon, Phone, MapPin, Users, Eye, ShieldCheck, UserCheck, Calendar, Clock, Trash2, Send, FileText } from 'lucide-react';
 import { STANDARD_ZONES } from '../constants';
 import ImageUploadDropzone from '../components/ImageUploadDropzone';
+import { cloudinaryThumbUrl } from '../lib/cloudinary';
 
 // Fields a school can ask the admin to change (it cannot edit these itself).
+// v24.16 (D-M4): the four contact phones are NO LONGER requestable — all
+// five phones are directly editable in the form above now, so requesting
+// a phone change is redundant. Only name / level / studentRange remain.
+// Labels for phone fields requested BEFORE this change, so old requests
+// in the list below still render with a Burmese label.
 const REQUESTABLE_FIELDS = [
   { value: 'name', label: 'ကျောင်းအမည်' },
   { value: 'level', label: 'ကျောင်းအဆင့်' },
   { value: 'studentRange', label: 'ကျောင်းသားဦးရေ Range' },
-  { value: 'founderPhone', label: 'တည်ထောင်သူ ဖုန်း' },
-  { value: 'adminPhone', label: 'စီမံအုပ်ချုပ်သူ ဖုန်း' },
-  { value: 'contactPhone', label: 'တာဝန်ခံ (၁) ဖုန်း' },
-  { value: 'contact2Phone', label: 'တာဝန်ခံ (၂) ဖုန်း' },
 ] as const;
+const LEGACY_FIELD_LABELS: Record<string, string> = {
+  founderPhone: 'တည်ထောင်သူ ဖုန်း',
+  adminPhone: 'စီမံအုပ်ချုပ်သူ ဖုန်း',
+  contactPhone: 'တာဝန်ခံ (၁) ဖုန်း',
+  contact2Phone: 'တာဝန်ခံ (၂) ဖုန်း',
+};
 
 export default function SchoolPortal() {
   const [school, setSchool] = useState<School | null>(null);
@@ -41,6 +54,10 @@ export default function SchoolPortal() {
   // transaction exists. (The old transactions LIST query was moderator-only
   // and was denied on every portal load.)
   const [receiptTxnId, setReceiptTxnId] = useState<string | null>(null);
+  // v24.16 (D-M7): a flag-only paid school has no transaction id, so its
+  // receipt opens as a modal with the school-derived receipt instead of
+  // having no receipt link at all.
+  const [showFlagReceipt, setShowFlagReceipt] = useState(false);
   const [resettingPw, setResettingPw] = useState(false);
   // v24.15 (P22): true when the school's own requests could not be read —
   // new requests are then BLOCKED instead of silently passing the
@@ -49,6 +66,12 @@ export default function SchoolPortal() {
 
   // Form State
   const [phone, setPhone] = useState('');
+  // v24.16 (D-M4): the other four contact phones — directly editable now,
+  // like the school phone (owner-only, audit-logged on save).
+  const [founderPhone, setFounderPhone] = useState('');
+  const [adminPhone, setAdminPhone] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contact2Phone, setContact2Phone] = useState('');
   const [address, setAddress] = useState('');
   const [township, setTownship] = useState('');
   const [zone, setZone] = useState('');
@@ -70,9 +93,10 @@ export default function SchoolPortal() {
 
   // Change requests (v24.7: the Admin "တောင်းဆိုမှုများ" tab had no creator,
   // so it was always empty. Schools can now ask for changes to fields they
-  // cannot edit themselves; the admin approves them in that tab. The five
-  // contact fields above stay directly editable — a phone number must not
-  // wait for approval.)
+  // cannot edit themselves; the admin approves them in that tab.
+  // v24.16 (D-M4): ALL FIVE contact phones are directly editable in the
+  // form above — a phone number must not wait for approval. Only the
+  // school name, level and student range still go through requests.)
   const [myRequests, setMyRequests] = useState<SchoolUpdateRequest[]>([]);
   const [reqField, setReqField] = useState<string>('name');
   const [reqValue, setReqValue] = useState('');
@@ -139,6 +163,11 @@ export default function SchoolPortal() {
           }
           setSchool(data);
           setPhone(data.schoolPhone || '');
+          // v24.16 (D-M4): the other four contact phones.
+          setFounderPhone(data.founderPhone || '');
+          setAdminPhone(data.adminPhone || '');
+          setContactPhone(data.contactPhone || '');
+          setContact2Phone(data.contact2Phone || '');
           setAddress(data.address || '');
           setTownship(data.township || '');
           setZone(data.zone || '');
@@ -196,27 +225,106 @@ export default function SchoolPortal() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!school) return;
+    // v24.16 (D-S2): validate before saving — an empty school phone used
+    // to silently delete the school's public contact number, and a
+    // mistyped phone was saved without any check.
+    const newPhones = {
+      schoolPhone: phone.trim(),
+      founderPhone: founderPhone.trim(),
+      adminPhone: adminPhone.trim(),
+      contactPhone: contactPhone.trim(),
+      contact2Phone: contact2Phone.trim(),
+    };
+    // v24.16 follow-up (N9): a student count must be a non-negative
+    // integer — ၅၀.၅ or -၅ used to save as the student count.
+    // (v24.16 D-M3 kept: convert Myanmar digits first — Number('၅၀') is
+    // NaN and '၅၀' is truthy, so the old code could save NaN.)
+    let newStudentCount: number | null = null;
+    if (studentCount.trim()) {
+      const parsed = Number(toLatinDigits(studentCount).replace(/,/g, '').trim());
+      if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0) { toast.error('ကျောင်းသားဦးရေ အနေနဲ့ ၀ သို့မဟုတ် အထက် ကိန်းပြည့်သာ ထည့်ပါ'); return; }
+      newStudentCount = parsed;
+    }
+    const phoneLabels: Record<keyof typeof newPhones, string> = {
+      schoolPhone: 'ကျောင်းဖုန်း',
+      founderPhone: 'တည်ထောင်သူ ဖုန်း',
+      adminPhone: 'စီမံအုပ်ချုပ်သူ ဖုန်း',
+      contactPhone: 'တာဝန်ခံ (၁) ဖုန်း',
+      contact2Phone: 'တာဝန်ခံ (၂) ဖုန်း',
+    };
+    for (const key of Object.keys(newPhones) as (keyof typeof newPhones)[]) {
+      if (newPhones[key] && !isPlausiblePhone(newPhones[key])) {
+        toast.error(`${phoneLabels[key]} မှန်အောင် ထည့်ပါ`);
+        return;
+      }
+    }
+    // v24.16 follow-up (R-LOW-2): an empty school phone is allowed only
+    // when the school genuinely has none — either it never had one, or
+    // the owner explicitly confirms clearing the existing number. The
+    // D-S2 block stays for an accidental clear with no confirmation.
+    // Asked last, so the user only confirms once everything else is valid.
+    if (!newPhones.schoolPhone) {
+      const oldSchoolPhone = (school.schoolPhone || '').trim();
+      if (oldSchoolPhone && !(await confirmDialog('ကျောင်းဖုန်း အလွတ်ထားရန် သေချာပါသလား? — အများပြည်သူ မြင်ရသော ဆက်သွယ်ရန် ဖုန်းနံပါတ် ပျောက်သွားပါမည်။'))) return;
+    }
     setSaving(true);
     try {
+      // v24.16 (D-M4): the old phone values for the audit log — read
+      // BEFORE the update, listing only the fields that actually changed.
+      const oldPhones = {
+        schoolPhone: school.schoolPhone || '',
+        founderPhone: school.founderPhone || '',
+        adminPhone: school.adminPhone || '',
+        contactPhone: school.contactPhone || '',
+        contact2Phone: school.contact2Phone || '',
+      };
+      // v24.16 follow-up (P5): the old address / township / zone /
+      // studentCount values for the audit log — read BEFORE the update,
+      // like the phones above.
+      const oldOther = {
+        address: school.address || '',
+        township: school.township || '',
+        zone: school.zone || '',
+        studentCount: school.studentCount ?? null,
+      };
       await updateDoc(doc(db, 'schools', school.id), {
-        schoolPhone: phone,
+        ...newPhones,
         address,
         township,
         zone,
-        studentCount: studentCount ? Number(studentCount) : null,
+        studentCount: newStudentCount,
         updatedAt: new Date().toISOString()
       });
+      const changedPhones = (Object.keys(newPhones) as (keyof typeof newPhones)[])
+        .filter((key) => oldPhones[key] !== newPhones[key])
+        .map((key) => `${phoneLabels[key]}: ${oldPhones[key] || '(အလွတ်)'} → ${newPhones[key] || '(အလွတ်)'}`);
+      const changedOther: string[] = [];
+      if (oldOther.address !== address) changedOther.push(`လိပ်စာ: ${oldOther.address || '(အလွတ်)'} → ${address || '(အလွတ်)'}`);
+      if (oldOther.township !== township) changedOther.push(`မြို့နယ်: ${oldOther.township || '(အလွတ်)'} → ${township || '(အလွတ်)'}`);
+      if (oldOther.zone !== zone) changedOther.push(`ဇုန်: ${oldOther.zone || '(အလွတ်)'} → ${zone || '(အလွတ်)'}`);
+      if (oldOther.studentCount !== newStudentCount) changedOther.push(`ကျောင်းသားဦးရေ: ${oldOther.studentCount ?? '(အလွတ်)'} → ${newStudentCount ?? '(အလွတ်)'}`);
+      const auditParts: string[] = [];
+      if (changedPhones.length > 0) auditParts.push(`ဖုန်းနံပါတ် ပြင်ဆင်ခြင်း — ${changedPhones.join('၊ ')}`);
+      if (changedOther.length > 0) auditParts.push(`အခြား အချက်အလက် ပြင်ဆင်ခြင်း — ${changedOther.join('၊ ')}`);
+      if (auditParts.length > 0) {
+        // NOTE (v24.16, D-M4): the v24.16 audit-logs rule (user-approved)
+        // lets a signed-in owner create a log whose actorUid is their own
+        // uid, so this write now lands once the rules are published.
+        // recordAuditLog swallows a denial, so the save still succeeds
+        // even if the rules are not published yet.
+        await recordAuditLog({ action: 'update', entityType: 'school', entityId: school.id, entityName: school.name, details: auditParts.join('။ ') });
+      }
       // v24.13 S2: refresh local state so the page (and new activities,
       // which stamp the school's zone/name) use the just-saved values.
       // v24.15 (P17): the saved zone becomes the session's original zone.
       setOriginalZone(zone);
       setSchool(prev => prev ? {
         ...prev,
-        schoolPhone: phone,
+        ...newPhones,
         address,
         township,
         zone,
-        studentCount: studentCount ? Number(studentCount) : null,
+        studentCount: newStudentCount,
       } : prev);
       toast.success('အချက်အလက်များ သိမ်းဆည်းပြီးပါပြီ');
     } catch (err) {
@@ -333,13 +441,29 @@ export default function SchoolPortal() {
   };
 
   const handleLogout = async () => {
-    // v24.15 (P33): clear the cached admin session too (best-effort — the
-    // portal still navigates even if the sign-out itself fails).
-    await clearAdminSession();
+    // v24.16 (F-F41): like Admin's logout — if the sign-out fails, say so
+    // and STAY on the page instead of navigating while still signed in.
+    const ok = await clearAdminSession();
+    if (!ok) { toast.error('အကောင့်မှ ထွက်ရာတွင် အမှားဖြစ်ပွားပါသည် — ပြန်လည်ကြိုးစားပါ'); return; }
     navigate('/school-login');
   };
 
-  if (loading || authLoading) return <div className="p-10 text-center">ခဏစောင့်ပါ...</div>;
+  // v24.16 follow-up (D-N2): skeleton placeholders while loading (the
+  // same animate-pulse pattern as SchoolDetail / AnnouncementDetail)
+  // instead of bare text.
+  if (loading || authLoading) return (
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
+      <div className="max-w-4xl mx-auto space-y-6 animate-pulse">
+        <div className="h-16 bg-white rounded-2xl border border-slate-200" />
+        <div className="h-24 bg-white rounded-2xl border border-slate-200" />
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="h-96 bg-white rounded-3xl border border-slate-200" />
+          <div className="h-64 bg-white rounded-3xl border border-slate-200" />
+        </div>
+      </div>
+      <p className="text-center text-sm text-slate-500 mt-6">ခဏစောင့်ပါ...</p>
+    </div>
+  );
   // v24.15 (P3): the old bare "ကျောင်းအချက်အလက် မရှိပါ။" was a dead end —
   // no logout, no link, and SchoolLogin used to bounce the user straight
   // back here. Now it explains, offers logout, and links to Contacts/Help.
@@ -376,10 +500,10 @@ export default function SchoolPortal() {
             </div>
             <div>
               <h1 className="font-bold text-lg text-slate-900">{school.name}</h1>
-              <p className="text-xs text-slate-500">School Member Portal</p>
+              <p className="text-xs text-slate-500">ကျောင်း Portal</p>
             </div>
           </div>
-          <button onClick={handleLogout} className="text-xs font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-50 px-3 py-1.5 rounded-lg">
+          <button onClick={handleLogout} className="text-xs font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-50 px-3 py-2.5 rounded-lg">
             <LogOut className="w-4 h-4" /> ထွက်မည်
           </button>
         </div>
@@ -393,26 +517,53 @@ export default function SchoolPortal() {
             feeTransactionId, not from a (moderator-only) list query. */}
         <div className={`p-4 sm:p-5 rounded-2xl border shadow-sm flex flex-wrap items-center gap-3 ${isCurrentYearPaid(school) ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
           <div className="flex-1 min-w-[200px]">
-            <p className="text-xs font-bold text-slate-500">{school.feeAcademicYear ? `နှစ်စဉ်ကြေး အခြေအနေ (${school.feeAcademicYear} ပညာသင်နှစ်)` : 'နှစ်စဉ်ကြေး အခြေအနေ (ပညာသင်နှစ် မဖော်ပြထားပါ)'}</p>
+            {/* v24.16 follow-up (P2): the stored year is shown only when
+                paid THIS year — isCurrentYearPaid already requires the
+                stored year to be the current (June-start) year, so a
+                last-year-paid school no longer shows its stale year above
+                "ပေးသွင်းရန် ကျန်ရှိပါသည်". */}
+            <p className="text-xs font-bold text-slate-500">{isCurrentYearPaid(school) && school.feeAcademicYear ? `နှစ်စဉ်ကြေး အခြေအနေ (${school.feeAcademicYear} ပညာသင်နှစ်)` : 'နှစ်စဉ်ကြေး အခြေအနေ'}</p>
             <p className="font-bold text-slate-900 text-base mt-0.5">{isCurrentYearPaid(school) ? '✅ ပေးသွင်းပြီးပါပြီ' : '⏳ ပေးသွင်းရန် ကျန်ရှိပါသည်'}</p>
-            {school.feeAmount != null && (
-              <p className="text-sm text-slate-700 mt-0.5">ပမာဏ: <span className="font-bold">{Number(school.feeAmount).toLocaleString('my-MM')} ကျပ်</span></p>
-            )}
-            {school.feePaidDate && (
-              <p className="text-sm text-slate-700">ပေးသွင်းသည့်ရက်: <span className="font-bold">{school.feePaidDate}</span></p>
-            )}
-            {school.feeVoucherNo && (
-              <p className="text-sm text-slate-700">ဖြတ်ပိုင်းအမှတ်: <span className="font-mono font-bold">{school.feeVoucherNo}</span></p>
+            {/* v24.16 (D-M5): amount/date/voucher only when paid THIS year
+                — showing last year's values under "ပေးသွင်းရန် ကျန်ရှိပါသည်"
+                made an unpaid school look paid. When unpaid, show the
+                amount due (the stored fee rate) instead, when known. */}
+            {isCurrentYearPaid(school) ? (
+              <>
+                {school.feeAmount != null && (
+                  <p className="text-sm text-slate-700 mt-0.5">ပမာဏ: <span className="font-bold">{toMyanmarDigits(Number(school.feeAmount).toLocaleString('en-US'))} ကျပ်</span></p>
+                )}
+                {/* v24.16 follow-up (P-DATE-3): same Myanmar-date format as
+                    Finance — a malformed stored date shows 'ရက်စွဲ
+                    မဖော်ပြထားပါ', never a rolled-over wrong date. */}
+                {school.feePaidDate && (
+                  <p className="text-sm text-slate-700">ပေးသွင်းသည့်ရက်: <span className="font-bold">{formatMyanmarDate(parseStoredDate(school.feePaidDate))}</span></p>
+                )}
+                {school.feeVoucherNo && (
+                  <p className="text-sm text-slate-700">ဖြတ်ပိုင်းအမှတ်: <span className="font-mono font-bold">{school.feeVoucherNo}</span></p>
+                )}
+              </>
+            ) : (
+              school.feeAmount != null && (
+                <p className="text-sm text-slate-700 mt-0.5">ပေးသွင်းရန် ပမာဏ: <span className="font-bold">{toMyanmarDigits(Number(school.feeAmount).toLocaleString('en-US'))} ကျပ်</span></p>
+              )
             )}
             {!isCurrentYearPaid(school) && (
               <p className="text-xs text-slate-500 mt-1">နှစ်စဉ်ကြေး ပေးသွင်းရန် အသင်း Admin ကို ဆက်သွယ်ပါ။</p>
             )}
           </div>
-          {receiptTxnId && (
-            <Link to={`/receipt/${receiptTxnId}`} className="text-xs font-bold text-sky-700 bg-white px-3 py-2 rounded-lg border border-sky-200 hover:bg-sky-50 transition shrink-0">
+          {receiptTxnId ? (
+            <Link to={`/receipt/${receiptTxnId}`} className="text-xs font-bold text-sky-700 bg-white px-3 py-2.5 rounded-lg border border-sky-200 hover:bg-sky-50 transition shrink-0">
               ဖြတ်ပိုင်း ကြည့်ရန်
             </Link>
-          )}
+          ) : isCurrentYearPaid(school) ? (
+            // v24.16 (D-M7): a legacy flag-only paid school has no
+            // transaction id, so there was no receipt at all — open the
+            // school-derived receipt in a modal instead.
+            <button type="button" onClick={() => setShowFlagReceipt(true)} className="text-xs font-bold text-sky-700 bg-white px-3 py-2.5 rounded-lg border border-sky-200 hover:bg-sky-50 transition shrink-0 cursor-pointer">
+              ဖြတ်ပိုင်း ကြည့်ရန်
+            </button>
+          ) : null}
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">
@@ -428,30 +579,52 @@ export default function SchoolPortal() {
 
             <div className="flex items-center justify-between border-b pb-3">
               <h2 className="text-lg font-bold text-slate-900">အချက်အလက် ပြင်ဆင်ရန်</h2>
-              <Link to={`/schools/${school.id}`} className="text-xs font-bold text-sky-700 bg-sky-50 px-3 py-1.5 rounded-lg border border-sky-200 hover:bg-sky-100 transition flex items-center gap-1.5">
+              <Link to={`/schools/${school.id}`} className="text-xs font-bold text-sky-700 bg-sky-50 px-3 py-2.5 rounded-lg border border-sky-200 hover:bg-sky-100 transition flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5" /> Profile ကြည့်ရန်
               </Link>
             </div>
             
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1"><Phone className="w-3 h-3 text-sky-600"/> ကျောင်းဖုန်း</label>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><Phone className="w-3 h-3 text-sky-600"/> ကျောင်းဖုန်း</label>
                 <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
+              {/* v24.16 (D-M4): all five contact phones are directly
+                  editable now (owner-only, audit-logged on save) — a phone
+                  number must not wait for admin approval. */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1"><Users className="w-3 h-3 text-sky-600"/> ကျောင်းသားဦးရေ</label>
-                <input type="number" value={studentCount} onChange={e => setStudentCount(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><Phone className="w-3 h-3 text-sky-600"/> တည်ထောင်သူ ဖုန်း</label>
+                <input type="tel" value={founderPhone} onChange={e => setFounderPhone(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1"><MapPin className="w-3 h-3 text-sky-600"/> ကျောင်းလိပ်စာ</label>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><Phone className="w-3 h-3 text-sky-600"/> စီမံအုပ်ချုပ်သူ ဖုန်း</label>
+                <input type="tel" value={adminPhone} onChange={e => setAdminPhone(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><Phone className="w-3 h-3 text-sky-600"/> တာဝန်ခံ (၁) ဖုန်း</label>
+                <input type="tel" value={contactPhone} onChange={e => setContactPhone(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><Phone className="w-3 h-3 text-sky-600"/> တာဝန်ခံ (၂) ဖုန်း</label>
+                <input type="tel" value={contact2Phone} onChange={e => setContact2Phone(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><Users className="w-3 h-3 text-sky-600"/> ကျောင်းသားဦးရေ</label>
+                {/* v24.16 (D-M3): type="text" + inputMode="numeric" so
+                    Myanmar digits (၅၀) can be typed at all — a
+                    type="number" field blocks them in the browser. */}
+                <input type="text" inputMode="numeric" value={studentCount} onChange={e => setStudentCount(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><MapPin className="w-3 h-3 text-sky-600"/> ကျောင်းလိပ်စာ</label>
                 <input type="text" value={address} onChange={e => setAddress(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">မြို့နယ်</label>
+                <label className="block text-sm font-bold text-slate-700 mb-1">မြို့နယ်</label>
                 <input type="text" value={township} onChange={e => setTownship(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1"><MapPin className="w-3 h-3 text-indigo-600"/> ဇုန် (Zone)</label>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><MapPin className="w-3 h-3 text-indigo-600"/> ဇုန် (Zone)</label>
                 <select value={zone} onChange={e => setZone(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white">
                   <option value="">- ဇုန် မသတ်မှတ်ရသေး -</option>
                   {/* v24.15 (P17): the ORIGINAL zone (captured at load) stays
@@ -492,7 +665,7 @@ export default function SchoolPortal() {
                 {athletes.map(a => (
                   <div key={a.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-3">
                     {a.photoUrl ? (
-                      <img src={a.photoUrl} alt={a.name} className="w-10 h-10 rounded-full object-cover border" />
+                      <img src={cloudinaryThumbUrl(a.photoUrl, 120)} alt={a.name} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover border" />
                     ) : (
                       <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500">
                         <UserCheck className="w-5 h-5" />
@@ -521,10 +694,12 @@ export default function SchoolPortal() {
               <FileText className="w-5 h-5 text-amber-600" /> အခြား အချက်အလက် ပြောင်းလဲရန် တောင်းဆိုမည်
             </h2>
           </div>
-          <p className="text-xs text-slate-500">ကျောင်းအမည်၊ အဆင့်၊ ကျောင်းသားဦးရေ Range နှင့် တည်ထောင်သူ/စီမံအုပ်ချုပ်သူ/တာဝန်ခံတို့၏ ဖုန်းနံပါတ်များကို ကိုယ်တိုင် ပြင်၍မရပါ — Admin ထံ တောင်းဆိုနိုင်ပါသည်။ ကျောင်းဖုန်း၊ လိပ်စာ၊ မြို့နယ်၊ ဇုန်၊ ကျောင်းသားဦးရေတို့ကိုတော့ အပေါ်က form မှာပဲ တိုက်ရိုက် ပြင်နိုင်ပါသည်။</p>
+          {/* v24.16 (D-M4): only name / level / studentRange still need a
+              request — all five phones are directly editable above now. */}
+          <p className="text-xs text-slate-500">ကျောင်းအမည်၊ အဆင့်နှင့် ကျောင်းသားဦးရေ Range တို့ကိုသာ ကိုယ်တိုင် ပြင်၍မရပါ — Admin ထံ တောင်းဆိုနိုင်ပါသည်။ ဖုန်း ၅ ခု (ကျောင်းဖုန်း၊ တည်ထောင်သူ၊ စီမံအုပ်ချုပ်သူ၊ တာဝန်ခံ ၁/၂)၊ လိပ်စာ၊ မြို့နယ်၊ ဇုန်၊ ကျောင်းသားဦးရေတို့ကိုတော့ အပေါ်က form မှာပဲ တိုက်ရိုက် ပြင်နိုင်ပါသည်။</p>
           <form onSubmit={handleSubmitRequest} className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">ပြောင်းလိုသော အချက်</label>
+              <label className="block text-sm font-bold text-slate-700 mb-1">ပြောင်းလိုသော အချက်</label>
               <select value={reqField} onChange={e => { setReqField(e.target.value); setReqValue(''); }} className="w-full p-2.5 border rounded-xl text-sm bg-white">
                 {REQUESTABLE_FIELDS.map(f => (
                   <option key={f.value} value={f.value}>{f.label}</option>
@@ -532,7 +707,7 @@ export default function SchoolPortal() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">တန်ဖိုး အသစ်</label>
+              <label className="block text-sm font-bold text-slate-700 mb-1">တန်ဖိုး အသစ်</label>
               {reqField === 'level' ? (
                 <select required value={reqValue} onChange={e => setReqValue(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white">
                   <option value="">- အဆင့် ရွေးပါ -</option>
@@ -555,19 +730,37 @@ export default function SchoolPortal() {
               <Send className="w-4 h-4" /> {isSubmittingReq ? 'ပို့နေပါသည်...' : 'တောင်းဆိုမည်'}
             </button>
           </form>
-          {myRequests.length > 0 && (
-            <div className="space-y-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="font-bold text-sm text-slate-800">ပေးပို့ထားသော တောင်းဆိုမှုများ ({myRequests.length})</h3>
-              {myRequests.map(r => (
-                <div key={r.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-bold text-slate-800">{r.changes.map(c => `${REQUESTABLE_FIELDS.find(f => f.value === c.field)?.label || c.field}: ${c.oldValue || '(အလွတ်)'} → ${c.newValue}`).join(', ')}</span>
+              <button type="button" onClick={() => { const user = auth.currentUser; if (user && school) fetchMyRequests(user.uid, school.id); }} className="text-xs font-bold text-sky-700 bg-sky-50 px-3 py-2.5 rounded-lg border border-sky-200 hover:bg-sky-100 transition cursor-pointer">
+                ပြန်လည်ဖတ်မည်
+              </button>
+            </div>
+            {/* v24.16 (D-S4): the list used to show only a status badge —
+                no reject reason, no date, no empty state, and a failed
+                load showed nothing at all. */}
+            {requestsLoadFailed && (
+              <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">တောင်းဆိုမှု စာရင်း ဖတ်၍မရပါ — "ပြန်လည်ဖတ်မည်" ခလုတ်ဖြင့် ပြန်ကြိုးစားပါ။</p>
+            )}
+            {!requestsLoadFailed && myRequests.length === 0 && (
+              <p className="text-sm text-slate-500">တောင်းဆိုမှု မရှိသေးပါ</p>
+            )}
+            {myRequests.map(r => (
+              <div key={r.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-slate-800">{r.changes.map(c => `${REQUESTABLE_FIELDS.find(f => f.value === c.field)?.label || LEGACY_FIELD_LABELS[c.field] || c.field}: ${c.oldValue || '(အလွတ်)'} → ${c.newValue}`).join(', ')}</span>
                   <span className={`ml-auto text-xs px-2 py-0.5 rounded-full font-bold ${r.status === 'pending' ? 'bg-amber-100 text-amber-800' : r.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                     {r.status === 'pending' ? 'စစ်ဆေးရန် ကျန်' : r.status === 'approved' ? 'အတည်ပြုပြီး' : 'ပယ်ဖျက်ပြီး'}
                   </span>
                 </div>
-              ))}
-            </div>
-          )}
+                <p className="text-xs text-slate-500">တောင်းဆိုသည့်ရက်: {formatMyanmarDate(parseStoredDate(r.createdAt))}</p>
+                {r.status === 'rejected' && r.rejectReason && (
+                  <p className="text-xs text-slate-600">ပယ်ချရသည့် အကြောင်း: <span className="font-bold text-slate-800">{r.rejectReason}</span></p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Activity Management */}
@@ -580,13 +773,30 @@ export default function SchoolPortal() {
           <div className="grid md:grid-cols-2 gap-6">
             <form onSubmit={handleAddActivity} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
               <h3 className="font-bold text-sm text-slate-800">လှုပ်ရှားမှုအသစ် တင်ရန်</h3>
-              <input required placeholder="ခေါင်းစဉ် *" value={actTitle} onChange={e => setActTitle(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
-              <div className="grid grid-cols-2 gap-2">
-                <input required type="date" value={actDate} onChange={e => setActDate(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
-                <input placeholder="အချိန် (Optional)" value={actTime} onChange={e => setActTime(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
+              {/* v24.16 (D-N2): visible labels — placeholders alone left a
+                  filled field unidentifiable. */}
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">ခေါင်းစဉ် *</label>
+                <input required placeholder="ခေါင်းစဉ်" value={actTitle} onChange={e => setActTitle(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
               </div>
-              <input placeholder="နေရာ (Optional)" value={actLocation} onChange={e => setActLocation(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
-              <textarea placeholder="အသေးစိတ် (Optional)" value={actDesc} onChange={e => setActDesc(e.target.value)} rows={2} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">ရက်စွဲ *</label>
+                  <input required type="date" value={actDate} onChange={e => setActDate(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">အချိန်</label>
+                  <input placeholder="အချိန် (Optional)" value={actTime} onChange={e => setActTime(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">နေရာ</label>
+                <input placeholder="နေရာ (Optional)" value={actLocation} onChange={e => setActLocation(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1">အသေးစိတ်</label>
+                <textarea placeholder="အသေးစိတ် (Optional)" value={actDesc} onChange={e => setActDesc(e.target.value)} rows={2} className="w-full p-2.5 border rounded-xl text-sm bg-white" />
+              </div>
               <ImageUploadDropzone
                 value={actImage}
                 onChange={setActImage}
@@ -604,13 +814,15 @@ export default function SchoolPortal() {
               ) : (
                 [...activities].sort((a,b) => b.date.localeCompare(a.date)).map(act => (
                   <div key={act.id} className="p-3 bg-white border border-slate-200 rounded-xl flex gap-3 shadow-2xs">
-                    {act.imageUrl && <img src={act.imageUrl} alt={act.title} className="w-14 h-14 rounded-lg object-cover border shrink-0" />}
+                    {act.imageUrl && <img src={cloudinaryThumbUrl(act.imageUrl, 160)} alt={act.title} loading="lazy" decoding="async" className="w-14 h-14 rounded-lg object-cover border shrink-0" />}
                     <div className="min-w-0 flex-1">
                       <p className="font-bold text-sm text-slate-900">{act.title}</p>
                       <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5"><Calendar className="w-3 h-3"/> {act.date} {act.time && `• ${act.time}`}</p>
                       {act.location && <p className="text-xs text-slate-400 mt-1"><MapPin className="w-2.5 h-2.5 inline"/> {act.location}</p>}
                     </div>
-                    <button onClick={() => handleDeleteActivity(act.id)} className="self-start p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition shrink-0" title="ဖျက်ရန်">
+                    {/* v24.16 (D-S8): was p-1.5 (~28px) — raised to p-2.5
+                        (~40px), with an aria-label (title-only before). */}
+                    <button onClick={() => handleDeleteActivity(act.id)} className="self-start p-2.5 text-rose-500 hover:bg-rose-50 rounded-lg transition shrink-0" title="ဖျက်ရန်" aria-label="ဖျက်ရန်">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -620,6 +832,13 @@ export default function SchoolPortal() {
           </div>
         </div>
       </div>
+
+      {/* v24.16 (D-M7): receipt for a flag-only paid school — no transaction
+          id, so the receipt derives from the school doc (stored voucher
+          when present, otherwise the school-id fallback, marked ခန့်မှန်း). */}
+      {showFlagReceipt && school && (
+        <AnnualFeeReceipt school={school} voucherNo={school.feeVoucherNo} paidDate={school.feePaidDate} txnAmount={school.feeAmount ?? null} txnPaidDate={school.feePaidDate ?? null} onClose={() => setShowFlagReceipt(false)} />
+      )}
     </div>
   );
 }

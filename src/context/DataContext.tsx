@@ -14,6 +14,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, cleanFirestoreData } from '../lib/firebase';
+import { recordAuditLog } from '../lib/audit';
 import { School, Announcement, Association, DEFAULT_SCHOOL_LEVELS, SchoolLevelItem } from '../types';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { toast } from 'sonner';
@@ -21,6 +22,10 @@ import { toast } from 'sonner';
 const CACHE_KEY = 'pss_offline_data_cache_v5';
 const CACHE_TIMESTAMP_KEY = 'pss_last_sync_timestamp_v5';
 const LEVELS_CACHE_KEY = 'pss_school_levels_cache_v2';
+
+// v24.17: the Offline Cache admin panel + status badge read the same keys
+// — export them so the key strings live in exactly one place.
+export { CACHE_KEY, CACHE_TIMESTAMP_KEY, LEVELS_CACHE_KEY };
 
 export const getDefaultSchoolLevels = (): SchoolLevelItem[] => {
   return DEFAULT_SCHOOL_LEVELS.map((name, idx) => ({
@@ -153,26 +158,104 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   }, []);
 
-  // Helper to persist current state to localStorage safely
+  // v24.19 (F1): the latest committed triple, mirrored synchronously so
+  // snapshot handlers and optimistic mutations can schedule a cache
+  // write from the effect/callback body WITHOUT reading state inside a
+  // setState updater (the v24.15 R-16 pattern). The sync effect below
+  // keeps the ref aligned after every render; handlers/mutations assign
+  // it at the same moment they queue their own setState, so two rapid
+  // calls before a re-render still build on each other's value.
+  const cacheStateRef = React.useRef<{
+    schools: School[];
+    announcements: Announcement[];
+    associations: Association[];
+  }>({ schools, announcements, associations });
+  useEffect(() => {
+    cacheStateRef.current = { schools, announcements, associations };
+  });
+
+  // v24.19 (F1): debounced + deduped offline-cache writer. persistCache
+  // only STASHES the latest triple and (re)arms a ~1s trailing timer;
+  // the timer's flush does the one JSON.stringify + the localStorage
+  // writes, and skips them entirely when the data is unchanged since
+  // the last successful write. The comparison string covers ONLY the
+  // three collections: the payload's `timestamp` changes on every
+  // write by construction, so including it would make the dedup
+  // vacuous. Consequence, kept deliberately: when a snapshot carries
+  // identical data, lastSyncTime stays at the last real cache write
+  // (the badge/panel read that timestamp as the cache's age). Cache
+  // keys, payload shape, and the initial-load read path are unchanged.
+  // A pending write is flushed synchronously on pagehide so an
+  // optimistic edit made <1s before the tab closes is not lost to the
+  // debounce.
+  const lastWrittenCacheDataRef = React.useRef<string | null>(null);
+  const pendingCacheRef = React.useRef<{
+    schools: School[];
+    announcements: Announcement[];
+    associations: Association[];
+  } | null>(null);
+  const persistTimerRef = React.useRef<number | undefined>(undefined);
+
+  const flushPersistCache = useCallback(() => {
+    if (persistTimerRef.current !== undefined) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = undefined;
+    }
+    const pending = pendingCacheRef.current;
+    pendingCacheRef.current = null;
+    if (!pending) return;
+    // Same never-throw guarantee as the old synchronous writer: a
+    // payload that cannot be stringified is warned and dropped, never
+    // thrown out of the timer callback.
+    let dataString: string;
+    try {
+      dataString = JSON.stringify(pending);
+    } catch (err) {
+      console.warn('Failed to serialize cache to localStorage:', err);
+      return;
+    }
+    if (dataString === lastWrittenCacheDataRef.current) return;
+    const now = Date.now();
+    const payload: CachePayload = { ...pending, timestamp: now };
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+      localStorage.setItem(CACHE_TIMESTAMP_KEY, now.toString());
+    } catch (err) {
+      console.warn('Failed to persist cache to localStorage:', err);
+      return;
+    }
+    lastWrittenCacheDataRef.current = dataString;
+    setLastSyncTime(now);
+  }, []);
+
+  // Helper to persist current state to localStorage safely (debounced —
+  // see flushPersistCache above; callers schedule, they never write).
   const persistCache = useCallback(
     (newSchools: School[], newAnnouncements: Announcement[], newAssociations: Association[]) => {
-      const now = Date.now();
-      setLastSyncTime(now);
-      const payload: CachePayload = {
+      pendingCacheRef.current = {
         schools: newSchools,
         announcements: newAnnouncements,
         associations: newAssociations,
-        timestamp: now,
       };
-      try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
-        localStorage.setItem(CACHE_TIMESTAMP_KEY, now.toString());
-      } catch (err) {
-        console.warn('Failed to persist cache to localStorage:', err);
+      if (persistTimerRef.current !== undefined) {
+        window.clearTimeout(persistTimerRef.current);
       }
+      persistTimerRef.current = window.setTimeout(flushPersistCache, 1000);
     },
-    []
+    [flushPersistCache]
   );
+
+  // Flush a pending debounced write before the page goes away, and on
+  // unmount (the provider lives at the app root and is not expected to
+  // unmount; the cleanup is belt-and-braces only).
+  useEffect(() => {
+    const flush = () => flushPersistCache();
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flushPersistCache();
+    };
+  }, [flushPersistCache]);
 
   // 1. Initial Load: Read from LocalStorage immediately (0ms delay)
   useEffect(() => {
@@ -189,13 +272,21 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const parsed: CachePayload = JSON.parse(cachedRaw);
         if (Array.isArray(parsed.schools)) {
           setSchools(parsed.schools);
+          cacheStateRef.current = { ...cacheStateRef.current, schools: parsed.schools };
         }
         if (Array.isArray(parsed.announcements)) {
-          setAnnouncements(sortAnnouncementsByEventDate(parsed.announcements));
+          const sortedCached = sortAnnouncementsByEventDate(parsed.announcements);
+          setAnnouncements(sortedCached);
+          cacheStateRef.current = { ...cacheStateRef.current, announcements: sortedCached };
         }
         if (Array.isArray(parsed.associations)) {
           setAssociations(parsed.associations);
+          cacheStateRef.current = { ...cacheStateRef.current, associations: parsed.associations };
         }
+        // v24.19 (F1): seed the dedup baseline with exactly what was read
+        // from disk, so the first snapshot carrying identical data skips
+        // the rewrite instead of re-stringifying the whole payload.
+        lastWrittenCacheDataRef.current = JSON.stringify(cacheStateRef.current);
 
         if (cachedTime) {
           setLastSyncTime(parseInt(cachedTime, 10));
@@ -206,6 +297,23 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Failed to read from offline cache:', e);
     }
   }, []);
+
+  // v24.17: safety net — with no cache, `loading` clears only when the
+  // schools listener fires or errors. On a stalled long-polling connection
+  // (slow mobile data) it may do neither, leaving every page on a spinner
+  // forever (the Directory app-switch bug, same class). After 10s — the
+  // same budget as the service worker's network timeout — stop waiting and
+  // render the honest error state instead; the listener clears it when its
+  // snapshot eventually arrives. A corrupt cache (JSON.parse throws above)
+  // lands here too instead of spinning forever.
+  useEffect(() => {
+    if (!loading) return;
+    const t = window.setTimeout(() => {
+      setLoading(false);
+      reportLoadError('schools', true);
+    }, 10000);
+    return () => window.clearTimeout(t);
+  }, [loading, reportLoadError]);
 
   // 2. Real-Time Snapshot Listeners: Listen for changes across Firestore collections
   useEffect(() => {
@@ -224,17 +332,18 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ...docSnap.data(),
           })) as School[];
 
+          cacheStateRef.current = { ...cacheStateRef.current, schools: updatedSchools };
           setSchools(updatedSchools);
           setLoading(false);
           reportLoadError('schools', false);
-          // Persist immediately to localStorage
-          setAnnouncements((curAnnounce) => {
-            setAssociations((curAssoc) => {
-              persistCache(updatedSchools, curAnnounce, curAssoc);
-              return curAssoc;
-            });
-            return curAnnounce;
-          });
+          // v24.17: a live snapshot proves the read path works — clear a
+          // stale 'sync' error left by an earlier failed syncData, so the
+          // error banner does not stick while data is flowing.
+          reportLoadError('sync', false);
+          // v24.19 (F1): schedule the cache write from the effect body —
+          // no setState / localStorage side effects inside a state
+          // updater. Debounced + deduped inside persistCache.
+          persistCache(updatedSchools, cacheStateRef.current.announcements, cacheStateRef.current.associations);
         },
         (error) => {
           console.warn('Realtime schools listener error (offline or rules fallback):', error);
@@ -251,8 +360,17 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: docSnap.id,
             ...docSnap.data(),
           })) as Announcement[];
-          setAnnouncements(sortAnnouncementsByEventDate(updated));
+          const sortedUpdated = sortAnnouncementsByEventDate(updated);
+          cacheStateRef.current = { ...cacheStateRef.current, announcements: sortedUpdated };
+          setAnnouncements(sortedUpdated);
           reportLoadError('announcements', false);
+          reportLoadError('sync', false);
+          // v24.17: persist here too — before, only the schools listener
+          // wrote the offline cache, so an announcement-only change never
+          // reached localStorage and the next offline open showed the old
+          // announcements. v24.19 (F1): scheduled from the effect body,
+          // not inside a nested state updater; debounced + deduped.
+          persistCache(cacheStateRef.current.schools, sortedUpdated, cacheStateRef.current.associations);
         },
         (error) => {
           console.warn('Realtime announcements listener error:', error);
@@ -268,8 +386,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: docSnap.id,
             ...docSnap.data(),
           })) as Association[];
+          cacheStateRef.current = { ...cacheStateRef.current, associations: updated };
           setAssociations(updated);
           reportLoadError('associations', false);
+          reportLoadError('sync', false);
+          // v24.17: persist here too — see the announcements handler above;
+          // an association-only change used to never reach the offline cache.
+          // v24.19 (F1): scheduled from the effect body, not inside a
+          // nested state updater; debounced + deduped.
+          persistCache(cacheStateRef.current.schools, cacheStateRef.current.announcements, updated);
         },
         (error) => {
           console.warn('Realtime associations listener error:', error);
@@ -313,13 +438,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [persistCache, reportLoadError]);
 
   // 3. Manual / Background Sync function (forces fresh fetch)
+  // v24.19 (F12): in-flight guard — a second syncData call while one is
+  // running returns immediately instead of re-downloading all four
+  // collections on top of the live listeners. The isSyncing flag is
+  // owned by the running call only; the early return touches no state.
+  // (A ref, not the isSyncing state, because a concurrent caller must
+  // see the in-flight call synchronously, before any re-render.)
+  const syncInFlightRef = React.useRef(false);
   const syncData = useCallback(
     async (force: boolean = false) => {
+      if (syncInFlightRef.current) return;
       if (!navigator.onLine && !force) {
         setLoading(false);
         return;
       }
 
+      syncInFlightRef.current = true;
       setIsSyncing(true);
 
       try {
@@ -351,6 +485,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSchools(fetchedSchools);
         setAnnouncements(sortAnnouncementsByEventDate(fetchedAnnouncements));
         setAssociations(fetchedAssociations);
+        // v24.19 (F1): mirror the fetched triple synchronously, so a
+        // mutation scheduled before the next render builds on it.
+        cacheStateRef.current = {
+          schools: fetchedSchools,
+          announcements: sortAnnouncementsByEventDate(fetchedAnnouncements),
+          associations: fetchedAssociations,
+        };
         persistCache(fetchedSchools, sortAnnouncementsByEventDate(fetchedAnnouncements), fetchedAssociations);
         reportLoadError('sync', false);
 
@@ -376,6 +517,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           toast.error('Offline ဒေတာ အသုံးပြုနေပါသည်');
         }
       } finally {
+        syncInFlightRef.current = false;
         setIsSyncing(false);
         setLoading(false);
       }
@@ -412,16 +554,17 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...payload,
       };
 
-      // 2. Optimistic UI update immediately
-      setSchools((prev) => {
-        const next = [newSchool, ...prev.filter((s) => s.id !== docRef.id)];
-        persistCache(next, announcements, associations);
-        return next;
-      });
+      // 2. Optimistic UI update immediately (v24.19 F1: `next` is built
+      // from the mirrored ref and the cache write is scheduled from the
+      // callback body, not inside a state updater).
+      const next = [newSchool, ...cacheStateRef.current.schools.filter((s) => s.id !== docRef.id)];
+      cacheStateRef.current = { ...cacheStateRef.current, schools: next };
+      setSchools(next);
+      persistCache(next, cacheStateRef.current.announcements, cacheStateRef.current.associations);
 
       return docRef.id;
     },
-    [announcements, associations, persistCache]
+    [persistCache]
   );
 
   const updateSchool = useCallback(
@@ -431,14 +574,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updatedAt: new Date().toISOString(),
       };
 
-      // 1. Optimistic UI update immediately
-      let prevSchools: School[] | null = null;
-      setSchools((prev) => {
-        prevSchools = prev;
-        const next = prev.map((s) => (s.id === id ? { ...s, ...payload } : s));
-        persistCache(next, announcements, associations);
-        return next;
-      });
+      // 1. Optimistic UI update immediately (v24.19 F1: built from the
+      // mirrored ref; the cache write is scheduled from the callback
+      // body, not inside a state updater).
+      const prevSchools = cacheStateRef.current.schools;
+      const next = prevSchools.map((s) => (s.id === id ? { ...s, ...payload } : s));
+      cacheStateRef.current = { ...cacheStateRef.current, schools: next };
+      setSchools(next);
+      persistCache(next, cacheStateRef.current.announcements, cacheStateRef.current.associations);
 
       // 2. Write to Firestore — v24.7: on a denied/failed write, roll the
       // UI and the offline cache back. Before, the edit looked saved (and
@@ -447,14 +590,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         await updateDoc(doc(db, 'schools', id), cleanPayload);
       } catch (err) {
-        if (prevSchools) {
-          setSchools(prevSchools);
-          persistCache(prevSchools, announcements, associations);
-        }
+        cacheStateRef.current = { ...cacheStateRef.current, schools: prevSchools };
+        setSchools(prevSchools);
+        persistCache(prevSchools, cacheStateRef.current.announcements, cacheStateRef.current.associations);
         throw err;
       }
     },
-    [announcements, associations, persistCache]
+    [persistCache]
   );
 
   // A14: everything that belongs to a school and must go with it when the
@@ -502,11 +644,18 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // Registrations belong to the school's events; without their event
       // they would be orphaned and invisible, so they go with the events.
-      const regRefs: Array<ReturnType<typeof doc>> = [];
-      for (const evDoc of evSnap.docs) {
-        const regSnap = await getDocs(query(collection(db, 'event_registrations'), where('eventId', '==', evDoc.id)));
-        regSnap.docs.forEach((d) => regRefs.push(d.ref));
-      }
+      // v24.19 (F13): one parallel batch instead of a sequential getDocs
+      // per event (the only true N+1 in the delete path). Order is
+      // preserved — events in evSnap order, registrations in query order
+      // within each event — so impact.registrationCount is unchanged.
+      const regSnaps = await Promise.all(
+        evSnap.docs.map((evDoc) =>
+          getDocs(query(collection(db, 'event_registrations'), where('eventId', '==', evDoc.id)))
+        )
+      );
+      const regRefs: Array<ReturnType<typeof doc>> = regSnaps.flatMap((regSnap) =>
+        regSnap.docs.map((d) => d.ref)
+      );
 
       const refs: Array<ReturnType<typeof doc>> = [
         doc(db, 'schools', id),
@@ -546,14 +695,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // records aborts before the school doc itself is touched.
       const { impact, refs } = await collectSchoolDeleteImpact(id);
 
-      // 1. Optimistic UI update immediately
-      let prevSchools: School[] | null = null;
-      setSchools((prev) => {
-        prevSchools = prev;
-        const next = prev.filter((s) => s.id !== id);
-        persistCache(next, announcements, associations);
-        return next;
-      });
+      // 1. Optimistic UI update immediately (v24.19 F1: built from the
+      // mirrored ref; the cache write is scheduled from the callback
+      // body, not inside a state updater).
+      const prevSchools = cacheStateRef.current.schools;
+      const next = prevSchools.filter((s) => s.id !== id);
+      cacheStateRef.current = { ...cacheStateRef.current, schools: next };
+      setSchools(next);
+      persistCache(next, cacheStateRef.current.announcements, cacheStateRef.current.associations);
 
       // 2. Cascade delete from Firestore (v24.7: roll back on failure, as
       // above). writeBatch caps at 500 ops, so chunk large cascades.
@@ -568,15 +717,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await batch.commit();
         }
       } catch (err) {
-        if (prevSchools) {
-          setSchools(prevSchools);
-          persistCache(prevSchools, announcements, associations);
-        }
+        cacheStateRef.current = { ...cacheStateRef.current, schools: prevSchools };
+        setSchools(prevSchools);
+        persistCache(prevSchools, cacheStateRef.current.announcements, cacheStateRef.current.associations);
         throw err;
       }
       return impact;
     },
-    [announcements, associations, persistCache, collectSchoolDeleteImpact]
+    [persistCache, collectSchoolDeleteImpact]
   );
 
   const addAnnouncement = useCallback(
@@ -588,64 +736,68 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...data,
       };
 
-      setAnnouncements((prev) => {
-        const next = sortAnnouncementsByEventDate([newAnnouncement, ...prev.filter((a) => a.id !== docRef.id)]);
-        persistCache(schools, next, associations);
-        return next;
-      });
+      // v24.19 (F1): built from the mirrored ref; cache write scheduled
+      // from the callback body, not inside a state updater.
+      const next = sortAnnouncementsByEventDate([
+        newAnnouncement,
+        ...cacheStateRef.current.announcements.filter((a) => a.id !== docRef.id),
+      ]);
+      cacheStateRef.current = { ...cacheStateRef.current, announcements: next };
+      setAnnouncements(next);
+      persistCache(cacheStateRef.current.schools, next, cacheStateRef.current.associations);
 
       return docRef.id;
     },
-    [schools, associations, persistCache]
+    [persistCache]
   );
 
   const updateAnnouncement = useCallback(
     async (id: string, data: Partial<Announcement>): Promise<void> => {
-      let prevAnnouncements: Announcement[] | null = null;
-      setAnnouncements((prev) => {
-        prevAnnouncements = prev;
-        const next = sortAnnouncementsByEventDate(prev.map((a) => (a.id === id ? { ...a, ...data } : a)));
-        persistCache(schools, next, associations);
-        return next;
-      });
+      // v24.19 (F1): built from the mirrored ref; cache write scheduled
+      // from the callback body, not inside a state updater.
+      const prevAnnouncements = cacheStateRef.current.announcements;
+      const next = sortAnnouncementsByEventDate(
+        prevAnnouncements.map((a) => (a.id === id ? { ...a, ...data } : a))
+      );
+      cacheStateRef.current = { ...cacheStateRef.current, announcements: next };
+      setAnnouncements(next);
+      persistCache(cacheStateRef.current.schools, next, cacheStateRef.current.associations);
 
       const cleanData = cleanFirestoreData(data);
       try {
         await updateDoc(doc(db, 'announcements', id), cleanData);
       } catch (err) {
         // v24.7: roll back on failure (see updateSchool)
-        if (prevAnnouncements) {
-          setAnnouncements(prevAnnouncements);
-          persistCache(schools, prevAnnouncements, associations);
-        }
+        cacheStateRef.current = { ...cacheStateRef.current, announcements: prevAnnouncements };
+        setAnnouncements(prevAnnouncements);
+        persistCache(cacheStateRef.current.schools, prevAnnouncements, cacheStateRef.current.associations);
         throw err;
       }
     },
-    [schools, associations, persistCache]
+    [persistCache]
   );
 
   const deleteAnnouncement = useCallback(
     async (id: string): Promise<void> => {
-      let prevAnnouncements: Announcement[] | null = null;
-      setAnnouncements((prev) => {
-        prevAnnouncements = prev;
-        const next = prev.filter((a) => a.id !== id);
-        persistCache(schools, next, associations);
-        return next;
-      });
+      // v24.19 (F1): built from the mirrored ref; cache write scheduled
+      // from the callback body, not inside a state updater.
+      const prevAnnouncements = cacheStateRef.current.announcements;
+      const next = prevAnnouncements.filter((a) => a.id !== id);
+      cacheStateRef.current = { ...cacheStateRef.current, announcements: next };
+      setAnnouncements(next);
+      persistCache(cacheStateRef.current.schools, next, cacheStateRef.current.associations);
 
       try {
         await deleteDoc(doc(db, 'announcements', id));
       } catch (err) {
         // v24.7: roll back on failure (see updateSchool)
-        if (prevAnnouncements) {
-          setAnnouncements(prevAnnouncements);
-          persistCache(schools, prevAnnouncements, associations);
-        }
+        cacheStateRef.current = { ...cacheStateRef.current, announcements: prevAnnouncements };
+        setAnnouncements(prevAnnouncements);
+        persistCache(cacheStateRef.current.schools, prevAnnouncements, cacheStateRef.current.associations);
         throw err;
       }
     },
-    [schools, associations, persistCache]
+    [persistCache]
   );
 
   // School Level Mutation Helpers
@@ -706,6 +858,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           localStorage.setItem(LEVELS_CACHE_KEY, JSON.stringify(nextLevels));
         } catch (e) {}
+        // v24.16 (C-6.1): level adds had no audit log.
+        await recordAuditLog({ action: 'create', entityType: 'school_level', entityId: newDocRef.id, entityName: cleanName, details: 'ကျောင်းအဆင့်အသစ် ထည့်သွင်းခြင်း' });
         return newDocRef.id;
       } else {
         const payload = {
@@ -725,6 +879,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           } catch (e) {}
           return next;
         });
+        // v24.16 (C-6.1): level adds had no audit log.
+        await recordAuditLog({ action: 'create', entityType: 'school_level', entityId: docRef.id, entityName: cleanName, details: 'ကျောင်းအဆင့်အသစ် ထည့်သွင်းခြင်း' });
         return docRef.id;
       }
     },
@@ -859,6 +1015,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       }
+      // v24.16 (C-6.1): level edits had no audit log.
+      await recordAuditLog({ action: 'update', entityType: 'school_level', entityId: id, entityName: newName || oldName, details: oldName && newName && oldName !== newName ? `ကျောင်းအဆင့် ပြင်ဆင်ခြင်း — "${oldName}" → "${newName}"` : 'ကျောင်းအဆင့် ပြင်ဆင်ခြင်း' });
     },
     [schoolLevels, schools, announcements, associations, persistCache]
   );
@@ -963,6 +1121,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       }
+      // v24.16 (C-6.1): level deletes had no audit log.
+      await recordAuditLog({ action: 'delete', entityType: 'school_level', entityId: id, entityName: oldName, details: 'ကျောင်းအဆင့် ဖျက်ခြင်း' });
     },
     [schoolLevels, schools, announcements, associations, persistCache]
   );
@@ -1002,6 +1162,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         localStorage.setItem(LEVELS_CACHE_KEY, JSON.stringify(nextLevels));
       } catch (e) {}
+      // v24.16 (C-6.1): the levels reset had no audit log.
+      await recordAuditLog({ action: 'update', entityType: 'school_level', details: 'ကျောင်းအဆင့်များ မူလအတိုင်း ပြန်ထားခြင်း' });
       toast.success('ကျောင်းအဆင့်များ မူလအတိုင်း ပြန်ထားပါပြီ');
     } catch (e) {
       console.warn('Reset school levels error in Firestore:', e);

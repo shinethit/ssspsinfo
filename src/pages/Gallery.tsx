@@ -1,10 +1,17 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { Gallery as GalleryItem } from '../types';
-import { Images, ArrowLeft, Loader2, X } from 'lucide-react';
+import { Images, ArrowLeft, Loader2, X, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { formatAnnouncementDate, parseStoredDate, MYANMAR_MONTHS_SHORT } from '../lib/myanmarDate';
+import { toMyanmarDigits } from '../lib/myanmarDigits';
 import { useInAppBack } from '../hooks/useInAppBack';
+import { cloudinaryThumbUrl } from '../lib/cloudinary';
+
+// v24.16 (E-GL4): sentinel for photos with no album — they get their own
+// "အယ်လ်ဘမ် မသတ်မှတ်ရသေး" filter instead of being dropped.
+const NO_ALBUM = '__no_album__';
 
 export default function Gallery() {
   const goBack = useInAppBack();
@@ -18,42 +25,90 @@ export default function Gallery() {
   const [brokenIds, setBrokenIds] = useState<Set<string>>(new Set());
   const markBroken = (id: string) => setBrokenIds(prev => new Set(prev).add(id));
 
+  // v24.16 (E-GL3): live listener — a newly uploaded photo appears without
+  // reloading the page.
   useEffect(() => {
-    const fetchPhotos = async () => {
-      try {
-        // v24.6: no orderBy — orderBy('createdAt') silently dropped every
-        // record missing createdAt. Sort in code, missing dates last.
-        const snap = await getDocs(collection(db, 'gallery'));
-        const items = snap.docs.map(d => ({ id: d.id, ...d.data() } as GalleryItem));
-        items.sort((a, b) => {
-          const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-          const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-          return tb - ta;
-        });
-        setPhotos(items);
-      } catch (err) {
-        console.error(err);
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchPhotos();
+    const unsubscribe = onSnapshot(collection(db, 'gallery'), (snapshot) => {
+      // v24.6: no orderBy — orderBy('createdAt') silently dropped every
+      // record missing createdAt. Sort in code, missing dates last.
+      const items = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as GalleryItem));
+      items.sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta;
+      });
+      setPhotos(items);
+      setLoading(false);
+    }, (err) => {
+      console.error(err);
+      setLoadError(true);
+      setLoading(false);
+    });
+    return () => unsubscribe();
   }, []);
 
   const albums = useMemo(() => {
     const unique = Array.from(new Set(photos.map(p => p.album).filter(Boolean)));
-    return unique.sort();
+    const sorted = unique.sort();
+    // v24.16 (E-GL4): photos with no album get their own filter.
+    if (photos.some(p => !p.album)) sorted.push(NO_ALBUM);
+    return sorted;
   }, [photos]);
 
   const filteredPhotos = selectedAlbum === 'all'
     ? photos
-    : photos.filter(p => p.album === selectedAlbum);
+    : selectedAlbum === NO_ALBUM
+      ? photos.filter(p => !p.album)
+      : photos.filter(p => p.album === selectedAlbum);
+
+  // v24.16 (E-GL2): compact Myanmar date for the tile, e.g. "၃ နိုဝင် ၂၀၂၆".
+  // v24.16 follow-up (P-DATE-1): no new Date(raw) fallback — a malformed
+  // stored date ('2026-02-30') used to roll over to Mar 2 and display a
+  // wrong date. Unparseable -> null (tile shows no date).
+  const shortMyanmarDate = (raw: string | undefined | null): string | null => {
+    const d = parseStoredDate(raw);
+    if (!d || isNaN(d.getTime())) return null;
+    return `${toMyanmarDigits(String(d.getDate()))} ${MYANMAR_MONTHS_SHORT[d.getMonth()]} ${toMyanmarDigits(String(d.getFullYear()))}`;
+  };
+
+  // v24.16 (E-GL1): lightbox navigation — Esc closes, ‹ › move, and the
+  // current photo can be downloaded.
+  const selectedIndex = selectedPhoto ? filteredPhotos.findIndex(p => p.id === selectedPhoto.id) : -1;
+  const goPrevPhoto = () => {
+    if (selectedIndex > 0) setSelectedPhoto(filteredPhotos[selectedIndex - 1]);
+  };
+  const goNextPhoto = () => {
+    if (selectedIndex >= 0 && selectedIndex < filteredPhotos.length - 1) setSelectedPhoto(filteredPhotos[selectedIndex + 1]);
+  };
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedPhoto(null);
+      if (e.key === 'ArrowLeft') goPrevPhoto();
+      if (e.key === 'ArrowRight') goNextPhoto();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPhoto, filteredPhotos]);
+
+  const downloadPhoto = (photo: GalleryItem) => {
+    const a = document.createElement('a');
+    a.href = photo.imageUrl;
+    a.download = (photo.title || 'photo').trim() || 'photo';
+    // Cross-origin hosts ignore <a download> — target _blank keeps the app
+    // open and still lets the user save the image from the new tab.
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-10">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
+        <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
           <ArrowLeft className="w-4 h-4 text-sky-800" /> နောက်သို့
         </button>
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition">ပင်မစာမျက်နှာ ➔</Link>
@@ -71,7 +126,7 @@ export default function Gallery() {
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={() => setSelectedAlbum('all')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${selectedAlbum === 'all' ? 'bg-sky-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-sky-50'}`}
+            className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedAlbum === 'all' ? 'bg-sky-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-sky-50'}`}
           >
             အားလုံး ({photos.length})
           </button>
@@ -79,9 +134,11 @@ export default function Gallery() {
             <button
               key={album}
               onClick={() => setSelectedAlbum(album)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${selectedAlbum === album ? 'bg-sky-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-sky-50'}`}
+              className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedAlbum === album ? 'bg-sky-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-sky-50'}`}
             >
-              {album} ({photos.filter(p => p.album === album).length})
+              {album === NO_ALBUM
+                ? `အယ်လ်ဘမ် မသတ်မှတ်ရသေး (${photos.filter(p => !p.album).length})`
+                : `${album} (${photos.filter(p => p.album === album).length})`}
             </button>
           ))}
         </div>
@@ -107,7 +164,9 @@ export default function Gallery() {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {filteredPhotos.map(photo => (
+          {filteredPhotos.map(photo => {
+            const tileDate = shortMyanmarDate(photo.createdAt);
+            return (
             <button
               key={photo.id}
               onClick={() => { if (!brokenIds.has(photo.id)) setSelectedPhoto(photo); }}
@@ -118,13 +177,14 @@ export default function Gallery() {
                 {brokenIds.has(photo.id) ? (
                   <div className="text-center p-3">
                     <Images className="w-8 h-8 mx-auto text-slate-300" />
-                    <p className="text-xs text-slate-400 font-semibold mt-1">ပုံဖွင့်မရပါ</p>
+                    <p className="text-xs text-slate-500 font-semibold mt-1">ပုံဖွင့်မရပါ</p>
                   </div>
                 ) : (
                   <img
-                    src={photo.imageUrl}
+                    src={cloudinaryThumbUrl(photo.imageUrl, 600)}
                     alt={photo.title}
                     loading="lazy"
+                    decoding="async"
                     onError={() => markBroken(photo.id)}
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                   />
@@ -137,9 +197,13 @@ export default function Gallery() {
                     {photo.album}
                   </span>
                 )}
+                {tileDate && (
+                  <p className="text-xs text-slate-500 mt-1">{tileDate}</p>
+                )}
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -150,7 +214,7 @@ export default function Gallery() {
           onClick={() => setSelectedPhoto(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl"
+            className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl relative"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between p-4 border-b border-slate-100">
@@ -159,14 +223,28 @@ export default function Gallery() {
                 {selectedPhoto.album && (
                   <span className="text-xs text-sky-700 font-semibold">{selectedPhoto.album}</span>
                 )}
+                {selectedPhoto.createdAt && (
+                  <span className="block text-xs text-slate-500 font-semibold mt-0.5">{formatAnnouncementDate(selectedPhoto.createdAt)}</span>
+                )}
               </div>
-              <button
-                onClick={() => setSelectedPhoto(null)}
-                title="ပိတ်ရန်"
-                className="p-2 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-600 transition cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => downloadPhoto(selectedPhoto)}
+                  title="ဒေါင်းလုဒ်ဆွဲရန်"
+                  aria-label="ဓာတ်ပုံ ဒေါင်းလုဒ်ဆွဲရန်"
+                  className="p-3 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-600 transition cursor-pointer"
+                >
+                  <Download className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={() => setSelectedPhoto(null)}
+                  title="ပိတ်ရန်"
+                  aria-label="ပိတ်ရန်"
+                  className="p-3 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-600 transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
             {brokenIds.has(selectedPhoto.id) ? (
               <div className="w-full max-h-[75vh] min-h-[200px] flex flex-col items-center justify-center bg-slate-900 text-slate-400 gap-2 p-8">
@@ -174,12 +252,37 @@ export default function Gallery() {
                 <p className="text-sm font-semibold">ပုံဖွင့်မရပါ</p>
               </div>
             ) : (
-              <img
-                src={selectedPhoto.imageUrl}
-                alt={selectedPhoto.title}
-                onError={() => markBroken(selectedPhoto.id)}
-                className="w-full max-h-[75vh] object-contain bg-slate-900"
-              />
+              <div className="relative">
+                <img
+                  src={selectedPhoto.imageUrl}
+                  alt={selectedPhoto.title}
+                  decoding="async"
+                  onError={() => markBroken(selectedPhoto.id)}
+                  className="w-full max-h-[75vh] object-contain bg-slate-900"
+                />
+                {filteredPhotos.length > 1 && (
+                  <>
+                    <button
+                      onClick={goPrevPhoto}
+                      disabled={selectedIndex <= 0}
+                      title="ရှေ့ပုံ"
+                      aria-label="ရှေ့ပုံ"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 p-3 bg-white/90 hover:bg-white rounded-full text-slate-700 shadow-lg transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      onClick={goNextPhoto}
+                      disabled={selectedIndex < 0 || selectedIndex >= filteredPhotos.length - 1}
+                      title="နောက်ပုံ"
+                      aria-label="နောက်ပုံ"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-3 bg-white/90 hover:bg-white rounded-full text-slate-700 shadow-lg transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
+              </div>
             )}
           </div>
         </div>

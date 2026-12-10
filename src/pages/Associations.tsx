@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Association, CommitteeMember } from '../types';
 import { useData } from '../context/DataContext';
@@ -18,6 +18,10 @@ export default function Associations() {
   const [sortBy, setSortBy] = useState<'name_asc' | 'name_desc'>('name_asc');
   // v24.15 P26: the card GlobalSearch pointed at — scrolled to + highlighted.
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  // v24.16 (E-A2): logos / member photos that fail to load show a
+  // replacement icon instead of a broken-image icon.
+  const [brokenLogos, setBrokenLogos] = useState<Set<string>>(new Set());
+  const [brokenMemberPhotos, setBrokenMemberPhotos] = useState<Set<string>>(new Set());
   useEffect(() => {
     const s = searchParams.get('search');
     if (s !== null) {
@@ -40,13 +44,18 @@ export default function Associations() {
         set.add(a.township.trim());
       }
     });
-    return Array.from(set);
+    // v24.16 (E-A3): townships in Myanmar alphabetical order.
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'my'));
   }, [associations]);
+
+  // v24.19 (F14): filter on the deferred query; the input stays
+  // bound to the raw query and the URL sync below still uses it.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const filteredAssociations = useMemo(() => {
     return associations.filter(a => {
       const matchTownship = selectedTownship === 'all' || a.township === selectedTownship;
-      const q = searchQuery.trim().toLowerCase();
+      const q = deferredSearchQuery.trim().toLowerCase();
       const matchSearch =
         !q ||
         (a.name || '').toLowerCase().includes(q) ||
@@ -59,7 +68,7 @@ export default function Associations() {
       if (sortBy === 'name_desc') return (b.name || '').localeCompare(a.name || '', 'my');
       return 0;
     });
-  }, [associations, selectedTownship, searchQuery, sortBy]);
+  }, [associations, selectedTownship, deferredSearchQuery, sortBy]);
 
   // v24.15 P26: after a GlobalSearch navigation, scroll to the first
   // matched card and highlight it.
@@ -81,11 +90,11 @@ export default function Associations() {
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
-          title="နောက်သို့ (Back)"
+          className="inline-flex items-center gap-1.5 px-3 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
+          title="နောက်သို့"
         >
           <ArrowLeft className="w-4 h-4 text-sky-800" />
-          <span>နောက်သို့ (Back)</span>
+          <span>နောက်သို့</span>
         </button>
 
         <Link
@@ -116,6 +125,7 @@ export default function Associations() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="အသင်းအမည်၊ မြို့နယ် (သို့) အမှုဆောင်အဖွဲ့ဝင် အမည်ဖြင့် ရှာရန်..."
+            aria-label="အသင်းအမည်၊ မြို့နယ် သို့မဟုတ် အမှုဆောင်အဖွဲ့ဝင် အမည်ဖြင့် ရှာရန်"
             className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-sm sm:text-base"
           />
         </div>
@@ -136,7 +146,7 @@ export default function Associations() {
             <button
               onClick={() => setSelectedTownship('all')}
               type="button"
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+              className={`px-3.5 py-2.5 rounded-full text-sm font-medium border transition cursor-pointer ${
                 selectedTownship === 'all'
                   ? 'bg-sky-900 text-white border-sky-900 shadow-xs'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -149,7 +159,7 @@ export default function Associations() {
                 key={t}
                 onClick={() => setSelectedTownship(t)}
                 type="button"
-                className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
+                className={`px-3.5 py-2.5 rounded-full text-sm font-medium border transition cursor-pointer ${
                   selectedTownship === t
                     ? 'bg-sky-900 text-white border-sky-900 shadow-xs'
                     : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -180,7 +190,7 @@ export default function Associations() {
         <div className="p-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
           <p className="text-slate-600 font-semibold text-lg">ဒေတာ မရှိသေးပါ (No associations found)</p>
-          <p className="text-slate-400 text-sm">
+          <p className="text-slate-500 text-sm">
             {searchQuery || selectedTownship !== 'all'
               ? 'ရှာဖွေမှုနှင့် ကိုက်ညီသော အသင်း သို့မဟုတ် အမှုဆောင် မတွေ့ရှိပါ။'
               : 'လက်ရှိအချိန်တွင် အသင်းများနှင့် အမှုဆောင်အဖွဲ့ဝင်များ ထည့်သွင်းထားခြင်း မရှိသေးပါ။'}
@@ -198,10 +208,15 @@ export default function Associations() {
               <div className="p-6 sm:p-8 bg-gradient-to-r from-sky-50/70 to-slate-50 border-b border-slate-200/80">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3 sm:gap-4 min-w-0">
-                    {assoc.logoUrl ? (
+                    {assoc.logoUrl && !brokenLogos.has(assoc.id) ? (
                       <img
                         src={assoc.logoUrl}
                         alt={assoc.name}
+                        loading="lazy"
+                        decoding="async"
+                        width={64}
+                        height={64}
+                        onError={() => setBrokenLogos(prev => new Set(prev).add(assoc.id))}
                         className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-slate-200 bg-white p-1 shrink-0"
                       />
                     ) : (
@@ -257,13 +272,13 @@ export default function Associations() {
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-base sm:text-lg border-b border-slate-100 pb-3">
                   <Award className="w-5 h-5 text-amber-600 shrink-0" />
                   <span className="break-words">အမှုဆောင်အဖွဲ့ဝင်များ (Executive Committee)</span>
-                  <span className="text-xs font-normal text-slate-400 shrink-0 ml-1">
+                  <span className="text-xs font-normal text-slate-500 shrink-0 ml-1">
                     ({assoc.members ? assoc.members.length : 0} ဦး)
                   </span>
                 </div>
 
                 {!assoc.members || assoc.members.length === 0 ? (
-                  <p className="text-slate-400 text-sm italic py-2">
+                  <p className="text-slate-500 text-sm italic py-2">
                     အမှုဆောင်အဖွဲ့ဝင် စာရင်း ထည့်သွင်းထားခြင်း မရှိသေးပါ။
                   </p>
                 ) : (
@@ -282,10 +297,15 @@ export default function Associations() {
                               {member.name}
                             </h4>
                           </div>
-                          {member.photoUrl ? (
+                          {member.photoUrl && !brokenMemberPhotos.has(`${assoc.id}-${mIdx}`) ? (
                             <img
                               src={member.photoUrl}
                               alt={member.name}
+                              loading="lazy"
+                              decoding="async"
+                              width={48}
+                              height={48}
+                              onError={() => setBrokenMemberPhotos(prev => new Set(prev).add(`${assoc.id}-${mIdx}`))}
                               className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
                             />
                           ) : (
@@ -306,7 +326,7 @@ export default function Associations() {
                           <div className="pt-1 flex items-center justify-between text-xs border-t border-slate-200/60 min-w-0 gap-2">
                             <a
                               href={`tel:${cleanDialNumber(member.phone)}`}
-                              className="text-sky-700 font-semibold hover:underline inline-flex items-center gap-1 truncate"
+                              className="text-sky-700 font-semibold hover:underline inline-flex items-center gap-1 break-all"
                             >
                               <Phone className="w-3 h-3 shrink-0" /> {member.phone}
                             </a>
@@ -314,10 +334,10 @@ export default function Associations() {
                               {member.viber && (
                                 <a
                                   href={`viber://chat?number=${cleanDialNumber(member.viber)}`}
-                                  className="text-purple-600 hover:text-purple-800 font-bold"
+                                  className="inline-flex items-center px-2.5 py-2.5 rounded-lg bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold hover:bg-purple-100"
                                   title={`Viber: ${member.viber}`}
                                 >
-                                  V
+                                  Viber
                                 </a>
                               )}
                               {member.telegram && (

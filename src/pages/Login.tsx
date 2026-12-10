@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useAuthState } from 'react-firebase-hooks/auth';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import {
   ShieldCheck,
   Lock,
@@ -17,6 +18,7 @@ import {
 import {
   verifyAdminCredentials,
   sendAdminPasswordReset,
+  getAdminSession,
 } from '../lib/adminAuth';
 
 export default function Login() {
@@ -39,6 +41,32 @@ export default function Login() {
 
   const navigate = useNavigate();
 
+  // v24.16 (F14): a signed-in admin opening /login is sent to /admin
+  // (SchoolLogin does the same for school users). While the admin session
+  // is still resolving, show a brief loading state instead of flashing
+  // the form — the session counts as resolved once the cache holds a
+  // login, an email, or a uid (the doc read may lag behind auth state).
+  const [signedInUser, authLoading] = useAuthState(auth);
+  const [adminCheckDone, setAdminCheckDone] = useState(false);
+  const [adminAuthTick, setAdminAuthTick] = useState(0);
+  useEffect(() => {
+    const h = () => setAdminAuthTick((t) => t + 1);
+    window.addEventListener('sssps_admin_auth_changed', h);
+    return () => window.removeEventListener('sssps_admin_auth_changed', h);
+  }, []);
+  useEffect(() => {
+    if (authLoading) return;
+    if (!signedInUser) { setAdminCheckDone(true); return; }
+    const session = getAdminSession();
+    const resolved = session.isLoggedIn || !!session.email || !!session.uid;
+    if (!resolved) return; // wait for 'sssps_admin_auth_changed'
+    if (session.isLoggedIn) {
+      navigate('/admin', { replace: true });
+      return;
+    }
+    setAdminCheckDone(true);
+  }, [signedInUser, authLoading, adminAuthTick, navigate]);
+
   // Secure Password Verification Login
   const handleFormLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +75,9 @@ export default function Login() {
     setIsSchoolAccount(false);
 
     const cleanUser = username.trim();
-    const cleanPass = password.trim();
+    // v24.16 (F16): do NOT trim the password — a password with a
+    // leading/trailing space is valid and trimming breaks its login.
+    const cleanPass = password;
 
     if (!cleanUser) {
       setLoginError('Admin Email ထည့်သွင်းပေးပါ');
@@ -80,7 +110,8 @@ export default function Login() {
           }
         }
         setLoginError(res.error || 'စကားဝှက် မှားယွင်းနေပါသည်');
-        toast.error(res.error || 'စကားဝှက် မှားယွင်းနေပါသည်');
+        // v24.16 (F15): the inline error box already shows this — no
+        // duplicate toast for the same error.
         return;
       }
 
@@ -97,7 +128,7 @@ export default function Login() {
         errMsg = 'ဤအကောင့်သည် စနစ်တွင် အက်ဒမင် (Admin) အဖြစ် ခွင့်ပြုချက် မရှိသေးပါ';
       }
       setLoginError(errMsg);
-      toast.error(errMsg);
+      // v24.16 (F15): inline error only — no duplicate toast.
     } finally {
       setIsSubmitting(false);
     }
@@ -123,7 +154,6 @@ export default function Login() {
           console.error('Firebase Auth reset error code (err.code):', res.errorCode);
         }
         setSetupError(res.error || 'စကားဝှက် ပြန်လည်ရယူရန် လင့်ခ် ပို့၍မရပါ');
-        toast.error(res.error || 'စကားဝှက် ပြန်လည်ရယူရန် လင့်ခ် ပို့၍မရပါ');
         return;
       }
 
@@ -142,6 +172,16 @@ export default function Login() {
       setIsSendingReset(false);
     }
   };
+
+  // v24.16 (F14): while the signed-in check is running, show a brief
+  // loading state instead of flashing the login form.
+  if (!adminCheckDone) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center py-10 px-4 bg-slate-50/50">
+        <p className="text-sm text-slate-600">ခဏစောင့်ပါ...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center py-10 px-4 bg-slate-50/50">
@@ -163,11 +203,24 @@ export default function Login() {
         </div>
 
         <div className="p-6 sm:p-7 space-y-6">
+          {/* v24.16 (F26): guests tapping the "Admin" buttons land here with
+              no idea what this page is — say plainly who it is for, and
+              point school accounts at School Login. */}
+          <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-start gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
+            <p className="text-sm text-sky-900 leading-relaxed">
+              ဒီစာမျက်နှာက အသင်း <span className="font-bold">Admin/Moderator</span> တွေအတွက်သာ ဖြစ်သည် — ကျောင်းအကောင့်ဆိုရင်{' '}
+              <Link to="/school-login" className="font-bold underline text-sky-700 hover:text-sky-900">
+                School Login
+              </Link>{' '}
+              က သွားပါ။
+            </p>
+          </div>
           {!showPasswordSetup ? (
             /* Standard Secure Login Form */
             <form onSubmit={handleFormLogin} className="space-y-4">
               {loginError && (
-                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-xs text-rose-800 animate-in fade-in">
+                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-sm text-rose-800 animate-in fade-in">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div className="space-y-2 flex-1 min-w-0">
                     <p className="font-semibold">{loginError}</p>
@@ -200,7 +253,7 @@ export default function Login() {
                               navigator.clipboard.writeText(notAdminInfo.uid);
                               toast.success('UID ကို ကူးယူပြီးပါပြီ');
                             }}
-                            className="px-2.5 py-1 bg-amber-600 text-white rounded-md text-xs font-sans font-bold hover:bg-amber-700 shrink-0 cursor-pointer transition shadow-2xs"
+                            className="px-2.5 py-2.5 bg-amber-600 text-white rounded-md text-xs font-sans font-bold hover:bg-amber-700 shrink-0 cursor-pointer transition shadow-2xs"
                           >
                             Copy UID
                           </button>
@@ -282,7 +335,6 @@ export default function Login() {
                       if (loginError) setLoginError(null);
                     }}
                     required
-                    autoFocus
                     className="w-full pl-10 pr-10 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-600 transition bg-slate-50/50 text-slate-900"
                   />
                   <button
@@ -306,7 +358,7 @@ export default function Login() {
               </button>
 
               {/* Password Assistance Box */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs text-slate-600">
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-sm text-slate-600">
                 <div className="flex items-center gap-1.5 font-bold text-slate-800">
                   <HelpCircle className="w-4 h-4 text-sky-700" />
                   <span>စကားဝှက် အကူအညီ (Password Assistance)</span>
@@ -341,13 +393,13 @@ export default function Login() {
                   <KeyRound className="w-4 h-4 text-sky-700" />
                   <span>စကားဝှက် ပြန်လည်ရယူခြင်း (Reset Password)</span>
                 </div>
-                <p className="text-xs text-sky-800 leading-relaxed">
+                <p className="text-sm text-sky-800 leading-relaxed">
                   အောက်ပါ အကွက်တွင် အက်ဒမင် အီးမေးလ်လိပ်စာကို ထည့်သွင်းပေးပါ။ စကားဝှက် အသစ် ပြောင်းလဲသတ်မှတ်နိုင်သော လင့်ခ်ကို အီးမေးလ်သို့ ပေးပို့ပေးပါမည်။
                 </p>
               </div>
 
               {setupError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-800">
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-sm text-rose-800">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <p className="font-semibold">{setupError}</p>
                 </div>
@@ -365,7 +417,6 @@ export default function Login() {
                     value={setupEmail}
                     onChange={(e) => setSetupEmail(e.target.value)}
                     required
-                    autoFocus
                     className="w-full pl-10 pr-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-600 bg-slate-50/50 text-slate-900"
                   />
                 </div>

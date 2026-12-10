@@ -3,12 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { DataProvider } from './context/DataContext';
+import { recordVisit } from './lib/pageViews';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
-import { VersionUpdateModal } from './components/VersionUpdateModal';
+
+// v24.19 (F11): the update modal — and the whole version history it
+// imports — loads on demand instead of in the entry chunk. It renders
+// nothing until it opens, so first paint does not wait for it. Named
+// export, so map to `default` for React.lazy (the modal file itself is
+// untouched). The modal's listeners register once its chunk loads, so
+// an event fired before then is only picked up when main.tsx re-dispatches
+// it (every 5 min, on focus/visibility, and on controllerchange).
+const VersionUpdateModal = lazy(() =>
+  import('./components/VersionUpdateModal').then((m) => ({ default: m.VersionUpdateModal }))
+);
 
 // Lazy Loading ဖြင့် Page တစ်ခုချင်းစီကို ခွဲထုတ်ခြင်း (App ပိုမြန်လာမည်)
 const Home = lazy(() => import('./pages/Home'));
@@ -40,10 +51,21 @@ const PageLoader = () => (
 );
 
 export default function App() {
+  // v24.17 (Visitor Tracking): one visit per session per day, recorded
+  // fire-and-forget. main.tsx does NOT use StrictMode (verified:
+  // createRoot(...).render(<App />)), so this effect runs once per app
+  // load; recordVisit() also dedups itself (module flag + sessionStorage
+  // flag), so even a double-invoke writes only once. Never blocks render.
+  useEffect(() => {
+    recordVisit();
+  }, []);
+
   return (
     <BrowserRouter>
       <DataProvider>
-        <VersionUpdateModal />
+        <Suspense fallback={null}>
+          <VersionUpdateModal />
+        </Suspense>
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Layout />}>

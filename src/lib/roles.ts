@@ -35,12 +35,12 @@ const CONTENT_TABS = new Set([
   'finance',
 ]);
 
-const ADMIN_ONLY_TABS = new Set(['accounts', 'audit_logs', 'backup']);
+const ADMIN_ONLY_TABS = new Set(['accounts', 'audit_logs', 'backup', 'data']);
 
 /**
  * Whether an admin role may open a given Admin tab (v24.3 matrix).
  * dashboard + requests: both roles. Content tabs: both roles.
- * accounts, audit_logs, backup: admin only. Unknown tabs: false.
+ * accounts, audit_logs, backup, data: admin only. Unknown tabs: false.
  */
 export function canAccessTab(role: AdminRole, tab: string): boolean {
   if (tab === 'dashboard' || tab === 'requests') return true;

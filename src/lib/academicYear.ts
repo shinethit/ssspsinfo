@@ -18,6 +18,25 @@ export function getCurrentAcademicYear(): string {
   return toMyanmarDigits(`${start}-${start + 1}`);
 }
 
+// v24.16 follow-up (P4 / D-N5): a flag with no recorded year still counts
+// as paid (legacy flag-only payments have no transaction to derive a year
+// from, and flipping isCurrentYearPaid would silently change every paid
+// count on Dashboard/Admin/Contacts). Instead, surfaces that SHOW the year
+// must say so honestly — see hasUnknownFeeYear() below. The v24.16 (D-N5b)
+// backfill already fills a missing feeAcademicYear from a matched same-year
+// transaction when one exists, so the remaining year-less flags are
+// flag-only legacy records.
+export function hasUnknownFeeYear(school: { isAnnualFeePaid?: boolean | null; feeAcademicYear?: string | null }): boolean {
+  return !!school.isAnnualFeePaid && !normalizeAcademicYear(school.feeAcademicYear || '');
+}
+
+/** Academic year (June-start, Myanmar digits) a paid date falls in. */
+export function getAcademicYearForDate(d: Date): string {
+  const y = d.getFullYear();
+  const start = d.getMonth() >= 5 ? y : y - 1;
+  return toMyanmarDigits(`${start}-${start + 1}`);
+}
+
 // v24.15 re-audit (V29/G1/G2): ONE definition of "paid this year", shared by
 // every surface that shows a paid badge, count, filter, sort or export
 // (Dashboard, Admin Dashboard, Contacts, SchoolDetail, Admin managers,

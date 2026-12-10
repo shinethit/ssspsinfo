@@ -9,7 +9,7 @@ import { useData } from '../../context/DataContext';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../../constants';
 import { recordAuditLog } from '../../lib/audit';
 import { parseStoredDate, formatMyanmarDate } from '../../lib/myanmarDate';
-import { toLatinDigits } from '../../lib/myanmarDigits';
+import { isPlausiblePhone } from '../../lib/phoneUtils';
 
 // Field names the School Portal can request changes for, shown in Burmese.
 const FIELD_LABELS: Record<string, string> = {
@@ -25,20 +25,30 @@ const FIELD_LABELS: Record<string, string> = {
 // v24.15 (P5): only these fields may ever be written to a school doc by
 // approving a request. A crafted request naming authUid / isAnnualFeePaid /
 // feeAmount / accountEmail must be rejected, not applied.
+// v24.16 (D-M4): the four phone fields stay here on purpose — phones are
+// directly editable in the portal now, so NO NEW phone request can be
+// created, but a phone request that is already pending must still be
+// approvable (and its validation still applies).
 const REQUESTABLE_FIELDS = new Set(['name', 'level', 'studentRange', 'founderPhone', 'adminPhone', 'contactPhone', 'contact2Phone']);
 const PHONE_FIELDS = new Set(['founderPhone', 'adminPhone', 'contactPhone', 'contact2Phone']);
 
-/** A phone number is plausible when it has 7–15 digits (Myanmar digits converted first). */
-function isPlausiblePhone(value: string): boolean {
-  const digits = toLatinDigits(value).replace(/[^0-9]/g, '');
-  return digits.length >= 7 && digits.length <= 15;
-}
+// v24.16 (D-S2): isPlausiblePhone moved to src/lib/phoneUtils.ts — the
+// School Portal's save validation uses the same shared rule now.
 
 export default function AdminRequestsManager() {
   const [requests, setRequests] = useState<SchoolUpdateRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const { updateSchool, schools, schoolLevels } = useData();
   const [zoneFilter, setZoneFilter] = useState<string>('all');
+  // v24.16 (C-8.1): pending/approved/rejected used to be mixed together,
+  // newest first — decided requests buried the pending ones. Pending-only
+  // is the default, since pending is the admin's actual work.
+  const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
+  // v24.16 (D-S4): the request being rejected + the reason — the reject
+  // flow now asks for a short reason, stored on the request so the school
+  // can see why in its portal list.
+  const [rejectingReq, setRejectingReq] = useState<SchoolUpdateRequest | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   // v24.15 (P5): levels a request may set — the admin-configured levels,
   // plus the built-in defaults (a legacy level in either list is known).
@@ -143,12 +153,24 @@ export default function AdminRequestsManager() {
     }
   };
 
-  const handleReject = async (req: SchoolUpdateRequest) => {
-    if (!(await confirmDialog('ဤတောင်းဆိုချက်ကို ပယ်ဖျက်ရန် သေချာပါသလား?'))) return;
+  // v24.16 (D-S4): rejecting opens a reason modal (handleConfirmReject)
+  // instead of confirming silently — the school needs to know WHY, so it
+  // can fix the value and ask again.
+  const handleReject = (req: SchoolUpdateRequest) => {
+    setRejectingReq(req);
+    setRejectReason('');
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectingReq) return;
+    const reason = rejectReason.trim();
+    if (!reason) { toast.error('ပယ်ချရသည့် အကြောင်း ဖြည့်ပါ'); return; }
     try {
-      await updateDoc(doc(db, 'school_update_requests', req.id), { status: 'rejected' });
-      await recordAuditLog({ action: 'update', entityType: 'request', entityId: req.schoolId, entityName: req.schoolName, details: 'ပြင်ဆင်ခွင့် တောင်းဆိုမှု ပယ်ဖျက်ခြင်း' });
+      await updateDoc(doc(db, 'school_update_requests', rejectingReq.id), { status: 'rejected', rejectReason: reason });
+      await recordAuditLog({ action: 'update', entityType: 'request', entityId: rejectingReq.schoolId, entityName: rejectingReq.schoolName, details: `ပြင်ဆင်ခွင့် တောင်းဆိုမှု ပယ်ဖျက်ခြင်း — အကြောင်း: ${reason}` });
       toast.success('တောင်းဆိုချက်ကို ပယ်ဖျက်လိုက်ပါပြီ');
+      setRejectingReq(null);
+      setRejectReason('');
       fetchRequests();
     } catch (err) {
       toast.error('ပယ်ဖျက်ရာတွင် အမှားဖြစ်ပွားပါသည်');
@@ -175,10 +197,18 @@ export default function AdminRequestsManager() {
   };
 
   const filteredRequests = requests.filter(req => {
+    if (statusFilter !== 'all' && req.status !== statusFilter) return false;
     if (zoneFilter === 'all') return true;
     const schoolZone = getSchoolZone(req.schoolId);
     return isSchoolInZone(schoolZone, zoneFilter);
   });
+
+  const statusFilterOptions: { value: 'pending' | 'approved' | 'rejected' | 'all'; label: string }[] = [
+    { value: 'pending', label: 'စောင့်နေ' },
+    { value: 'approved', label: 'အတည်ပြု' },
+    { value: 'rejected', label: 'ပယ်ဖျက်' },
+    { value: 'all', label: 'အားလုံး' },
+  ];
 
   return (
     <div className="space-y-6">
@@ -186,6 +216,31 @@ export default function AdminRequestsManager() {
         <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2 mb-4">
           <FileText className="w-5 h-5 text-sky-600" /> ကျောင်းများ၏ အချက်အလက်ပြင်ဆင်ခွင့် တောင်းဆိုမှုများ
         </h3>
+
+        <div className="mb-4 p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+            <Clock className="w-3.5 h-3.5 text-amber-600" />
+            အခြေအနေ အလိုက် စစ်ထုတ်ရန်:
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {statusFilterOptions.map(opt => {
+              const count = opt.value === 'all'
+                ? requests.length
+                : requests.filter(r => r.status === opt.value).length;
+              return (
+                <button key={opt.value} type="button" onClick={() => setStatusFilter(opt.value)}
+                  className={`min-h-[40px] px-2.5 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ` +
+                    (statusFilter === opt.value
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100')}>
+                  <span>{opt.label}</span>
+                  <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center ` +
+                    (statusFilter === opt.value ? 'bg-amber-500 text-white' : 'bg-white text-slate-500 border border-slate-200')}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="mb-4 p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -199,7 +254,7 @@ export default function AdminRequestsManager() {
                 : requests.filter(r => isSchoolInZone(getSchoolZone(r.schoolId), opt.value)).length;
               return (
                 <button key={opt.value} type="button" onClick={() => setZoneFilter(opt.value)}
-                  className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ` +
+                  className={`min-h-[40px] px-2.5 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 border cursor-pointer ` +
                     (zoneFilter === opt.value
                       ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs'
                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100')}>
@@ -223,7 +278,7 @@ export default function AdminRequestsManager() {
           <div className="space-y-4">
             {filteredRequests.length === 0 ? (
               <div className="text-center py-8 bg-slate-50 rounded-xl border border-slate-100">
-                <p className="text-sm font-bold text-slate-600">ဤဇုန်တွင် တောင်းဆိုမှု မရှိပါ</p>
+                <p className="text-sm font-bold text-slate-600">ဤစစ်ထုတ်မှုနှင့် ကိုက်ညီသော တောင်းဆိုမှု မရှိပါ</p>
               </div>
             ) : filteredRequests.map(req => (
               <div key={req.id} className={`border rounded-xl p-4 transition ${req.status === 'pending' ? 'border-amber-300 bg-amber-50/30' : req.status === 'approved' ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200 bg-slate-50'}`}>
@@ -250,10 +305,10 @@ export default function AdminRequestsManager() {
                   
                   {req.status === 'pending' && (
                     <div className="flex items-center gap-2 shrink-0">
-                      <button onClick={() => handleReject(req)} className="px-3 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition flex items-center gap-1">
+                      <button onClick={() => handleReject(req)} className="min-h-[40px] px-3 py-2.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition flex items-center gap-1">
                         <X className="w-3.5 h-3.5" /> ပယ်မည်
                       </button>
-                      <button onClick={() => handleApprove(req)} className="px-3 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition flex items-center gap-1">
+                      <button onClick={() => handleApprove(req)} className="min-h-[40px] px-3 py-2.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition flex items-center gap-1">
                         <Check className="w-3.5 h-3.5" /> အတည်ပြုမည်
                       </button>
                     </div>
@@ -262,7 +317,7 @@ export default function AdminRequestsManager() {
                       handler (with its audit log) previously had no button. */}
                   {req.status !== 'pending' && (
                     <div className="flex items-center gap-2 shrink-0">
-                      <button onClick={() => handleDelete(req.id)} className="px-3 py-1.5 text-xs font-bold text-rose-600 bg-white border border-rose-200 rounded-lg hover:bg-rose-50 transition flex items-center gap-1" title="မှတ်တမ်း ဖျက်ရန်">
+                      <button onClick={() => handleDelete(req.id)} className="min-h-[40px] px-3 py-2.5 text-xs font-bold text-rose-600 bg-white border border-rose-200 rounded-lg hover:bg-rose-50 transition flex items-center gap-1" title="မှတ်တမ်း ဖျက်ရန်">
                         <Trash2 className="w-3.5 h-3.5" /> ဖျက်မည်
                       </button>
                     </div>
@@ -278,9 +333,30 @@ export default function AdminRequestsManager() {
                       <div className="text-emerald-700 font-bold truncate">➔ {change.newValue || '(အလွတ်)'}</div>
                     </div>
                   ))}
+                  {/* v24.16 (D-S4): the reject reason, so the admin can see
+                      what was told to the school. */}
+                  {req.status === 'rejected' && req.rejectReason && (
+                    <p className="text-xs text-slate-600 bg-white p-2.5 rounded-lg border border-slate-200">ပယ်ချရသည့် အကြောင်း: <span className="font-bold text-slate-800">{req.rejectReason}</span></p>
+                  )}
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* v24.16 (D-S4): reject-reason modal — a reason is required, and
+            it is stored on the request so the school sees it in its portal. */}
+        {rejectingReq && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl p-6 space-y-4">
+              <h3 className="font-bold text-lg text-slate-900">တောင်းဆိုချက် ပယ်ဖျက်ရန်</h3>
+              <p className="text-sm text-slate-600">{rejectingReq.schoolName} ၏ တောင်းဆိုချက်ကို ပယ်ဖျက်မည် — ကျောင်းက ဘာပြင်ရမလဲ သိစေရန် အကြောင်း ဖြည့်ပါ။</p>
+              <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={3} placeholder="ဥပမာ - ဖုန်းနံပါတ် မမှန်ကန်ပါ" className="w-full p-2.5 border rounded-xl text-sm" />
+              <div className="flex gap-2.5">
+                <button type="button" onClick={() => { setRejectingReq(null); setRejectReason(''); }} className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer">မလုပ်တော့ပါ</button>
+                <button type="button" onClick={handleConfirmReject} className="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-xl text-sm font-bold transition cursor-pointer">ပယ်ဖျက်မည်</button>
+              </div>
+            </div>
           </div>
         )}
       </div>

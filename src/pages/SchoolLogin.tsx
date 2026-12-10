@@ -5,11 +5,13 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth, db } from '../lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { School, Lock, Mail, ArrowLeft } from 'lucide-react';
+import { School, Lock, Mail, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 
 export default function SchoolLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // v24.16 (D-S5): show/hide the password.
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
   const navigate = useNavigate();
@@ -31,6 +33,16 @@ export default function SchoolLogin() {
         if (!cancelled && !snap.empty) {
           navigate('/school-portal', { replace: true });
           return;
+        }
+        // v24.16 (D-S10a): a signed-in legacy email-only school (no
+        // authUid yet) is also redirected — the portal adopts the account
+        // on arrival, so the school does not see the login form again.
+        if (!cancelled && signedInUser.email) {
+          const emailSnap = await getDocs(query(collection(db, 'schools'), where('accountEmail', '==', signedInUser.email)));
+          if (!cancelled && !emailSnap.empty) {
+            navigate('/school-portal', { replace: true });
+            return;
+          }
         }
       } catch {
         // Read failure — show the form so the user can sign in again
@@ -75,6 +87,11 @@ export default function SchoolLogin() {
         if (snap2.empty) {
           toast.error('ဤအကောင့်သည် ကျောင်းအကောင့်အဖြစ် သတ်မှတ်ထားခြင်း မရှိပါ');
           await auth.signOut();
+          // v24.16 (D-S10b): clear the fields when signing out after a
+          // failed / not-a-school login, so the next person does not see
+          // the previous email.
+          setEmail('');
+          setPassword('');
           return;
         }
       }
@@ -82,7 +99,21 @@ export default function SchoolLogin() {
       toast.success('အကောင့်ဝင်ရောက်မှု အောင်မြင်ပါသည်');
       navigate('/school-portal');
     } catch (err: any) {
-      toast.error('အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်');
+      // v24.16 (D-S5): distinguish by Firebase error code — a network
+      // failure, a disabled account or too many attempts are not a wrong
+      // password, and saying so sends the school resetting a good password.
+      const code = String(err?.code || '');
+      if (code === 'auth/network-request-failed' || code === 'network-request-failed') {
+        toast.error('အင်တာနက် ချိတ်ဆက်မှု စစ်ဆေးပါ');
+      } else if (code === 'auth/too-many-requests' || code === 'too-many-requests') {
+        toast.error('ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ');
+      } else if (code === 'auth/user-disabled' || code === 'user-disabled') {
+        toast.error('ဤအကောင့်ကို ပိတ်ထားပါသည် — Admin ကို ဆက်သွယ်ပါ');
+      } else if (code === 'auth/invalid-credential' || code === 'invalid-credential' || code === 'auth/wrong-password' || code === 'wrong-password' || code === 'auth/user-not-found' || code === 'user-not-found') {
+        toast.error('အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်');
+      } else {
+        toast.error('အကောင့်ဝင်ရောက်၍ မရပါ — ပြန်ကြိုးစားပါ');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -118,7 +149,11 @@ export default function SchoolLogin() {
             <label className="block text-xs font-bold text-slate-700 mb-1">စကားဝှက် (Password)</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full pl-10 pr-3 py-2.5 border rounded-xl text-sm" />
+              <input type={showPassword ? 'text' : 'password'} required value={password} onChange={e => setPassword(e.target.value)} className="w-full pl-10 pr-10 py-2.5 border rounded-xl text-sm" />
+              {/* v24.16 (D-S5): show/hide the password. */}
+              <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'စကားဝှက် ဖျောက်ရန်' : 'စကားဝှက် ပြရန်'} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
           <button type="submit" disabled={isSubmitting} className="w-full bg-sky-900 text-white py-3 rounded-xl font-bold hover:bg-sky-800 transition">

@@ -1,15 +1,15 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { 
   Search, School as SchoolIcon, Edit2, Trash2, Eye, Download, Upload, 
   ChevronDown, ChevronUp, ListFilter, FileSpreadsheet, Loader2, GraduationCap, 
   ArrowUpDown, ChevronLeft, ChevronRight, Printer, UserPlus, MapPin, CheckCircle2, XCircle, Plus
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { getGlobalAcademicYear, normalizeAcademicYear, isCurrentYearPaid, getCurrentAcademicYear, isValidAcademicYear } from '../../lib/academicYear';
-import { toLatinDigits } from '../../lib/myanmarDigits';
+import { toLatinDigits, toMyanmarDigits } from '../../lib/myanmarDigits';
 import { recordAnnualFeePayment, findAnnualFeeTransaction, ANNUAL_FEE_TYPE } from '../../lib/finance';
 import { recordAuditLog } from '../../lib/audit';
 import { School, SchoolLevelItem, TransactionRecord } from '../../types';
@@ -42,6 +42,9 @@ export default function AdminSchoolManager({
   isUploadingExcel, excelUploadState, canDelete = true
 }: AdminSchoolManagerProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  // v24.19 (F14): the filter below runs on the deferred query; the input
+  // stays bound to the raw query.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'under_review' | 'inactive'>('all');
   const [zoneFilter, setZoneFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'name_asc' | 'name_desc' | 'newest' | 'fee_paid' | 'fee_unpaid'>('name_asc');
@@ -61,6 +64,15 @@ export default function AdminSchoolManager({
   // (the receipt shows THESE, never the flag, never today as a fallback).
   const [receiptTxnAmount, setReceiptTxnAmount] = useState<number | null>(null);
   const [receiptTxnPaidDate, setReceiptTxnPaidDate] = useState<string | null>(null);
+  // v24.16 (D-M6): the transaction id for the receipt — its derived
+  // voucher number comes from the TRANSACTION id, not the school id, so
+  // the number matches the portal receipt for the same payment.
+  const [receiptTxnId, setReceiptTxnId] = useState<string | null>(null);
+  // v24.16 follow-up (N5): the transaction's academic year for the receipt
+  // (see AnnualFeeReceipt displayAcademicYear fallback order).
+  const [receiptTxnYear, setReceiptTxnYear] = useState<string | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
   const itemsPerPage = 20;
 
   const [feeModalSchool, setFeeModalSchool] = useState<School | null>(null);
@@ -71,19 +83,31 @@ export default function AdminSchoolManager({
 
   const filteredSchools = useMemo(() => {
     return schools.filter(s => {
-      const q = searchQuery.trim().toLowerCase();
-      const matchSearch = !q || 
-        (s.name && s.name.toLowerCase().includes(q)) || 
+      const q = deferredSearchQuery.trim().toLowerCase();
+      // v24.16 (C-2.5): search also matches phone numbers (Myanmar digits
+      // converted first, as the public search does) — a phone alone can
+      // now find the school.
+      const qDigits = toLatinDigits(q).replace(/[^0-9]/g, '');
+      const phoneMatches = (v: string | string[] | undefined): boolean => {
+        if (!qDigits) return false;
+        const values = Array.isArray(v) ? v : [v];
+        return values.some(p => p && toLatinDigits(String(p)).replace(/[^0-9]/g, '').includes(qDigits));
+      };
+      const matchSearch = !q ||
+        (s.name && s.name.toLowerCase().includes(q)) ||
         (s.founderName && s.founderName.toLowerCase().includes(q)) ||
         (s.adminName && s.adminName.toLowerCase().includes(q)) ||
-        (s.township && s.township.toLowerCase().includes(q));
+        (s.township && s.township.toLowerCase().includes(q)) ||
+        phoneMatches(s.schoolPhone) || phoneMatches((s as any).schoolPhone2) || phoneMatches((s as any).schoolPhones) ||
+        phoneMatches(s.founderPhone) || phoneMatches((s as any).founderPhone2) || phoneMatches((s as any).founderPhones) ||
+        phoneMatches(s.adminPhone) || phoneMatches((s as any).adminPhone2) || phoneMatches((s as any).adminPhones);
       
       const matchStatus = statusFilter === 'all' || (s.status || 'active') === statusFilter;
       const matchZone = isSchoolInZone(s.zone, zoneFilter);
 
       return matchSearch && matchStatus && matchZone;
     });
-  }, [schools, searchQuery, statusFilter, zoneFilter]);
+  }, [schools, deferredSearchQuery, statusFilter, zoneFilter]);
 
   const sortedSchools = useMemo(() => {
     return [...filteredSchools].sort((a, b) => {
@@ -102,15 +126,32 @@ export default function AdminSchoolManager({
   // only the page's counts instead of the level's true totals.
   const groupedFull = useMemo(() => {
     const unifiedLevels = getUnifiedSchoolLevels(schoolLevels, schools);
-    return unifiedLevels.map(level => {
-      const levelSchools = sortedSchools.filter(s => level.schools.some(ls => ls.id === s.id));
-      return { config: level, schools: levelSchools };
-    }).filter(group => group.schools.length > 0);
+    // v24.19 (F4): single pass — bucket each sorted school once via an
+    // id->level index instead of rescanning every level's school list
+    // per school. Group order (unifiedLevels order) and order within a
+    // group (sortedSchools order) are unchanged.
+    const levelBySchoolId = new Map<string, number>();
+    unifiedLevels.forEach((level, idx) => {
+      level.schools.forEach(ls => { if (!levelBySchoolId.has(ls.id)) levelBySchoolId.set(ls.id, idx); });
+    });
+    const buckets: School[][] = unifiedLevels.map(() => []);
+    sortedSchools.forEach(s => {
+      const idx = levelBySchoolId.get(s.id);
+      if (idx !== undefined) buckets[idx].push(s);
+    });
+    return unifiedLevels.map((level, idx) => ({ config: level, schools: buckets[idx] })).filter(group => group.schools.length > 0);
   }, [sortedSchools, schoolLevels, schools]);
 
   const flattenedGrouped = useMemo(() => groupedFull.flatMap(g => g.schools), [groupedFull]);
 
   const totalPages = Math.ceil(flattenedGrouped.length / itemsPerPage);
+  // v24.16 (C-2.2): clamp the page when the list shrinks — deleting the
+  // last school on page 2 (or a search narrowing the list) used to show
+  // an empty list even though schools still exist.
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) setCurrentPage(totalPages);
+    else if (totalPages === 0 && currentPage !== 1) setCurrentPage(1);
+  }, [totalPages, currentPage]);
   const groupedData = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
     const pageSchools = flattenedGrouped.slice(start, start + itemsPerPage);
@@ -147,9 +188,13 @@ export default function AdminSchoolManager({
           String(b.paidDate || b.createdAt || '').localeCompare(String(a.paidDate || a.createdAt || '')))[0];
       }
       setReceiptVoucherNo(tx?.voucherNo ?? null);
+      setReceiptTxnId(tx?.id ?? null);
+      setReceiptTxnYear(tx?.academicYear ?? school.feeAcademicYear ?? null);
     } catch {
-      toast.error('voucher နံပါတ် ရှာမတွေ့ပါ — ခန့်မှန်းနံပါတ်နဲ့ ပြေစာထုတ်ပါမယ်');
+      toast.error('voucher နံပါတ် ရှာမတွေ့ပါ — ခန့်မှန်းနံပါတ်နဲ့ ဖြတ်ပိုင်း ထုတ်ပါမယ်');
       setReceiptVoucherNo(null);
+      setReceiptTxnId(null);
+      setReceiptTxnYear(null);
     }
     setReceiptTxnAmount(tx?.amount ?? school.feeAmount ?? null);
     setReceiptTxnPaidDate(tx?.paidDate ?? school.feePaidDate ?? null);
@@ -196,8 +241,8 @@ export default function AdminSchoolManager({
         entityId: feeModalSchool.id,
         entityName: feeModalSchool.name,
         details: result.reused
-          ? `နှစ်စဉ်ကြေး (${year}) — ရှိပြီးသား မှတ်တမ်း ပြန်သုံးခြင်း (${result.voucherNo || 'voucher မရှိ'})၊ ပမာဏ ${result.amount.toLocaleString('my-MM')} ကျပ် — ငွေအသစ် မသွင်းပါ`
-          : `နှစ်စဉ်ကြေး ${result.amount.toLocaleString('my-MM')} ကျပ် (${year}, ${result.voucherNo})`,
+          ? `နှစ်စဉ်ကြေး (${year}) — ရှိပြီးသား မှတ်တမ်း ပြန်သုံးခြင်း (${result.voucherNo || 'voucher မရှိ'})၊ ပမာဏ ${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ် — ငွေအသစ် မသွင်းပါ`
+          : `နှစ်စဉ်ကြေး ${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ် (${year}, ${result.voucherNo})`,
       });
       const updates = {
         isAnnualFeePaid: true,
@@ -207,7 +252,7 @@ export default function AdminSchoolManager({
         updatedAt: new Date().toISOString(),
       };
       if (result.reused) {
-        toast.success(`"${feeModalSchool.name}" အတွက် ${year} ခုနှစ်တွင် နှစ်စဉ်ကြေး မှတ်တမ်း ရှိပြီးသားဖြစ်သည် — အမှတ်အသားကို ရှိပြီးသား မှတ်တမ်း (${result.amount.toLocaleString('my-MM')} ကျပ်) နှင့် ကိုက်ညီအောင် ပြင်ဆင်ပြီးပါပြီ (ငွေအသစ် မသွင်းပါ)`);
+        toast.success(`"${feeModalSchool.name}" အတွက် ${year} ခုနှစ်တွင် နှစ်စဉ်ကြေး မှတ်တမ်း ရှိပြီးသားဖြစ်သည် — အမှတ်အသားကို ရှိပြီးသား မှတ်တမ်း (${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ်) နှင့် ကိုက်ညီအောင် ပြင်ဆင်ပြီးပါပြီ (ငွေအသစ် မသွင်းပါ)`);
       } else {
         toast.success(`"${feeModalSchool.name}" အတွက် နှစ်စဉ်ကြေး ပေးသွင်းမှု မှတ်တမ်းတင်ပြီးပါပြီ`);
       }
@@ -216,7 +261,11 @@ export default function AdminSchoolManager({
       // v24.13 (F7): pass the stored voucher into the receipt instead of
       // discarding it — the receipt used to re-derive a different number.
       // v24.15 (V16): also pass the transaction's own amount/date.
+      // v24.16 (D-M6): also pass the transaction id, so a derived voucher
+      // is built from the transaction id (matching the portal receipt).
       setReceiptVoucherNo(result.voucherNo);
+      setReceiptTxnId(result.transactionId);
+      setReceiptTxnYear(result.academicYear ?? year);
       setReceiptTxnAmount(result.amount);
       setReceiptTxnPaidDate(result.paidDate);
       setReceiptSchool(updatedSchool);
@@ -226,6 +275,42 @@ export default function AdminSchoolManager({
       setIsSubmittingFee(false);
     }
   };
+
+  // v24.16 (D-S10): ONE way to open the fee modal — the toggle button (for
+  // any school not paid this year) and the SchoolDetail toggle (which
+  // navigates here with location.state.openFeeModalSchoolId) both use it.
+  // The year prefills with the CURRENT year unless the stored year already
+  // is this year — prefilling a stale stored year let the admin record
+  // last year's payment by mistake. The modal itself is unchanged.
+  const openFeeModal = (school: School) => {
+    setFeeModalSchool(school);
+    setFeeDate(new Date().toISOString().split('T')[0]);
+    // v24.13 (F3): never invent a fee — an empty amount used to silently
+    // become 200,000 ကျပ် and the year defaulted to '၂၀၂၅-၂၀၂၆'.
+    setFeeAmount(school.feeAmount?.toString() || '');
+    const storedYear = normalizeAcademicYear(school.feeAcademicYear || '');
+    setFeeAcademicYear(storedYear === getCurrentAcademicYear() ? (school.feeAcademicYear as string) : getCurrentAcademicYear());
+  };
+
+  // v24.16 (D-S10): arriving from a SchoolDetail fee toggle carries
+  // { openFeeModalSchoolId } — open the fee modal for that school instead
+  // of recording instantly. Consumes the state afterwards so a refresh or
+  // later visit does not reopen it (same pattern as Admin's editSchoolId).
+  useEffect(() => {
+    const openId = (location.state as any)?.openFeeModalSchoolId as string | undefined;
+    if (!openId) return;
+    const target = schools.find((s) => s.id === openId);
+    if (!target) {
+      if (schools.length > 0) {
+        toast.error('ငွေသွင်းရန် ကျောင်းကို ရှာမတွေ့ပါ');
+        navigate(location.pathname + location.search, { replace: true, state: {} });
+      }
+      return;
+    }
+    openFeeModal(target);
+    navigate(location.pathname + location.search, { replace: true, state: {} });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schools, location.state]);
 
   return (
     <div className="space-y-6">
@@ -263,7 +348,7 @@ export default function AdminSchoolManager({
       {showExcelPanel && (
         <div className="bg-gradient-to-r from-sky-50 to-indigo-50/50 p-5 rounded-2xl border border-sky-200/80 animate-in fade-in">
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => downloadSchoolTemplate()} className="bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition flex items-center gap-2 shadow-xs cursor-pointer">
+            <button onClick={() => downloadSchoolTemplate().catch(() => toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။'))} className="bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition flex items-center gap-2 shadow-xs cursor-pointer">
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> နမူနာပုံစံ (Template) ရယူရန်
             </button>
             <button onClick={onExportExcel} className="bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition flex items-center gap-2 shadow-xs cursor-pointer">
@@ -387,7 +472,7 @@ export default function AdminSchoolManager({
                       <div key={school.id} className="p-4 sm:px-5 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div className="flex items-center gap-4 min-w-0">
                           {school.logoUrl ? (
-                            <img src={school.logoUrl} alt={school.name} className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs" />
+                            <img src={school.logoUrl} alt={school.name} loading="lazy" decoding="async" width={44} height={44} className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs" />
                           ) : (
                             <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0">
                               <SchoolIcon className="w-5 h-5" />
@@ -399,13 +484,13 @@ export default function AdminSchoolManager({
                               <select
                                 value={school.status || 'active'}
                                 onChange={(e) => onUpdateStatus(school, e.target.value as any)}
-                                className={`text-sm font-bold px-2 py-1 rounded-md border outline-none cursor-pointer ${
+                                className={`min-h-[40px] text-sm font-bold px-2 py-1 rounded-md border outline-none cursor-pointer ${
                                   school.status === 'under_review' ? 'bg-amber-50 text-amber-700 border-amber-200' :
                                   school.status === 'inactive' ? 'bg-slate-100 text-slate-600 border-slate-200' :
                                   'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 }`}
                               >
-                                <option value="active">🟢 Active</option>
+                                <option value="active">လည်ပတ်ဆဲ</option>
                                 <option value="under_review">🟡 စိစစ်ဆဲ</option>
                                 <option value="inactive">⚪ ရပ်နား</option>
                               </select>
@@ -430,19 +515,22 @@ export default function AdminSchoolManager({
                         <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto border-t border-slate-100 pt-3 md:border-0 md:pt-0">
                           <button 
                             onClick={() => {
-                              if (school.isAnnualFeePaid) {
+                              // v24.16 (D-S10): the branch is year-aware, not
+                              // the raw flag — a school that paid LAST year
+                              // shows "မသွင်းရသေး" and must get the fee
+                              // modal (amount/date/year editable), not an
+                              // instant record at last year's rate. Only a
+                              // school paid THIS year goes to onToggleFee
+                              // (toggle-OFF, with confirm).
+                              if (isCurrentYearPaid(school)) {
                                 onToggleFee(school);
                               } else {
-                                setFeeModalSchool(school);
-                                setFeeDate(new Date().toISOString().split('T')[0]);
-                                // v24.13 (F3): never invent a fee — an empty
-                                // amount used to silently become 200,000 ကျပ်
-                                // and the year defaulted to '၂၀၂၅-၂၀၂၆'.
-                                setFeeAmount(school.feeAmount?.toString() || '');
-                                setFeeAcademicYear(school.feeAcademicYear || getGlobalAcademicYear());
+                                openFeeModal(school);
                               }
                             }}
-                            className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer flex items-center gap-1.5 ${isCurrentYearPaid(school) ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'}`}
+                            // v24.16 (D-S10): the onClick above is now
+                            // year-aware (fee modal for unpaid-this-year).
+                            className={`min-h-[40px] text-xs font-bold px-3 py-2.5 rounded-lg border transition cursor-pointer flex items-center gap-1.5 ${isCurrentYearPaid(school) ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'}`}
                           >
                             {isCurrentYearPaid(school) ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
                             {isCurrentYearPaid(school) ? 'နှစ်စဉ်ကြေးသွင်းပြီး' : 'နှစ်စဉ်ကြေးမသွင်းရသေး'}
@@ -451,8 +539,8 @@ export default function AdminSchoolManager({
                           {isCurrentYearPaid(school) && (
                             <button
                               onClick={() => handlePrintReceipt(school)}
-                              className="p-2.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition cursor-pointer"
-                              title="ပြေစာထုတ်ရန်"
+                              className="min-h-[40px] min-w-[40px] p-2.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition cursor-pointer"
+                              title="ဖြတ်ပိုင်း ထုတ်ရန်"
                             >
                               <Printer className="w-4 h-4" />
                             </button>
@@ -460,17 +548,17 @@ export default function AdminSchoolManager({
                           
                           <div className="w-px h-5 bg-slate-200 mx-0.5"></div>
 
-                          <Link to={`/schools/${school.id}`} className="p-2.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition" title="အသေးစိတ်ကြည့်ရန်">
+                          <Link to={`/schools/${school.id}`} className="min-h-[40px] min-w-[40px] p-2.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition" title="အသေးစိတ်ကြည့်ရန်">
                             <Eye className="w-4 h-4" />
                           </Link>
-                          <button onClick={() => onCreateAccount(school)} className="p-2.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer" title="ကျောင်းအကောင့် ဖန်တီးရန်">
+                          <button onClick={() => onCreateAccount(school)} className="min-h-[40px] min-w-[40px] p-2.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer" title="ကျောင်းအကောင့် ဖန်တီးရန်">
                             <UserPlus className="w-4 h-4" />
                           </button>
-                          <button onClick={() => onEdit(school)} className="p-2.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer" title="ပြင်ဆင်ရန်">
+                          <button onClick={() => onEdit(school)} className="min-h-[40px] min-w-[40px] p-2.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer" title="ပြင်ဆင်ရန်">
                             <Edit2 className="w-4 h-4" />
                           </button>
                           {canDelete && (
-                            <button onClick={() => onDelete(school.id, school.name)} className="p-2.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="ဖျက်ရန်">
+                            <button onClick={() => onDelete(school.id, school.name)} className="min-h-[40px] min-w-[40px] p-2.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="ဖျက်ရန်">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}
@@ -495,14 +583,14 @@ export default function AdminSchoolManager({
             <button
               onClick={() => { setCurrentPage(p => Math.max(1, p - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               disabled={currentPage === 1}
-              className="px-3.5 py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 disabled:opacity-50 transition flex items-center gap-1 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2.5 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 disabled:opacity-50 transition flex items-center gap-1 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" /> ရှေ့သို့
             </button>
             <button
               onClick={() => { setCurrentPage(p => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               disabled={currentPage >= totalPages}
-              className="px-3.5 py-2 text-xs font-bold bg-sky-900 text-white rounded-xl hover:bg-sky-800 disabled:opacity-50 transition flex items-center gap-1 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2.5 text-xs font-bold bg-sky-900 text-white rounded-xl hover:bg-sky-800 disabled:opacity-50 transition flex items-center gap-1 cursor-pointer"
             >
               နောက်သို့ <ChevronRight className="w-4 h-4" />
             </button>
@@ -523,7 +611,10 @@ export default function AdminSchoolManager({
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">ပေးသွင်းသည့် ပမာဏ (ကျပ်)</label>
-                <input type="number" required value={feeAmount} onChange={e => setFeeAmount(e.target.value)} className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
+                {/* v24.16 follow-up (P1): type="text" + inputMode="decimal" so Myanmar
+                    digits can be typed — type="number" blocks them. The
+                    submit handler already parses via toLatinDigits. */}
+                <input type="text" inputMode="decimal" required value={feeAmount} onChange={e => setFeeAmount(e.target.value)} className="w-full p-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:border-sky-500" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">ပေးသွင်းသည့် ရက်စွဲ</label>
@@ -542,7 +633,7 @@ export default function AdminSchoolManager({
 
       {/* 7. Annual Fee Receipt Modal */}
       {receiptSchool && (
-        <AnnualFeeReceipt school={receiptSchool} voucherNo={receiptVoucherNo ?? undefined} txnAmount={receiptTxnAmount} txnPaidDate={receiptTxnPaidDate} onClose={() => { setReceiptSchool(null); setReceiptVoucherNo(null); setReceiptTxnAmount(null); setReceiptTxnPaidDate(null); }} />
+        <AnnualFeeReceipt school={receiptSchool} voucherNo={receiptVoucherNo ?? undefined} txnId={receiptTxnId ?? undefined} txnAmount={receiptTxnAmount} txnPaidDate={receiptTxnPaidDate} txnAcademicYear={receiptTxnYear ?? undefined} onClose={() => { setReceiptSchool(null); setReceiptVoucherNo(null); setReceiptTxnId(null); setReceiptTxnAmount(null); setReceiptTxnPaidDate(null); setReceiptTxnYear(null); }} />
       )}
     </div>
   );

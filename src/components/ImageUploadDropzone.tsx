@@ -112,6 +112,8 @@ export default function ImageUploadDropzone({
               <img
                 src={value}
                 alt="Preview"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
                 onError={(e) => {
                   (e.target as HTMLElement).style.display = 'none';

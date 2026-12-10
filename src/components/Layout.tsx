@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '../lib/firebase';
 import { Toaster } from 'sonner';
+import { toast } from 'sonner';
 import {
   BookOpen,
   Users,
@@ -25,12 +26,14 @@ import {
   Images,
   HelpCircle,
   School as SchoolIcon,
+  LogOut,
 } from 'lucide-react';
 import NewsTickerBar from './NewsTickerBar';
 import GlobalSearch from './GlobalSearch';
 import { CURRENT_VERSION } from '../constants';
-import { getAdminSession } from '../lib/adminAuth';
+import { getAdminSession, clearAdminSession } from '../lib/adminAuth';
 import { OfflineIndicator } from './OfflineIndicator';
+import { OfflineSyncStatusBadge } from './OfflineSyncStatusBadge';
 import { ConfirmModalHost } from './ConfirmModal';
 
 export default function Layout() {
@@ -43,12 +46,25 @@ export default function Layout() {
   // getAdminSession() is the synchronous in-memory admin cache; re-render
   // when it changes (adminAuth dispatches this event on auth change).
   const [, setAdminAuthTick] = useState(0);
+  const isAdminUser = getAdminSession().isLoggedIn;
+  // v24.16 (F25): useAuthState knows the Firebase user before the
+  // admins-doc read finishes, so on a fresh load an admin briefly looked
+  // like a school user ("ကျောင်း Portal"). Until the admin session is
+  // resolved, show "စစ်ဆေးနေသည်…" instead of guessing. The session is
+  // resolved when the cache holds a login, an email, or a uid — the
+  // 'sssps_admin_auth_changed' event fires once the doc read completes
+  // (the mount check covers the event having fired before Layout mounted).
+  const [adminSessionResolved, setAdminSessionResolved] = useState(false);
   useEffect(() => {
-    const h = () => setAdminAuthTick((t) => t + 1);
+    const s = getAdminSession();
+    if (s.isLoggedIn || s.email || s.uid) setAdminSessionResolved(true);
+    const h = () => { setAdminSessionResolved(true); setAdminAuthTick((t) => t + 1); };
     window.addEventListener('sssps_admin_auth_changed', h);
     return () => window.removeEventListener('sssps_admin_auth_changed', h);
   }, []);
-  const isAdminUser = getAdminSession().isLoggedIn;
+  // v24.16 (F25): the school menu item while the admin session is still
+  // resolving — neither "ကျောင်း Portal" nor "ကျောင်းအကောင့်ဝင်ရန်" yet.
+  const schoolMenuPending = !!schoolUser && !isAdminUser && !adminSessionResolved;
 
   // v24.9: when the mobile menu is open, stop the page behind it scrolling.
   useEffect(() => {
@@ -60,9 +76,26 @@ export default function Layout() {
     return () => { document.body.style.overflow = 'unset'; };
   }, [sidebarOpen]);
   const location = useLocation();
+  const navigate = useNavigate();
   // v24.15 (P15): back goes -1 only when in-app navigation happened since
   // load, else '/' — window.history.length counts the whole tab session.
   const goBack = useInAppBack();
+
+  // v24.16 (F24): the sidebar had no logout anywhere and showed nothing
+  // about who is signed in. Same sign-out path as Admin.tsx (P33): await
+  // clearAdminSession, report failure honestly and stay on the page.
+  const adminSession = getAdminSession();
+  const signedInEmail = adminSession.email || schoolUser?.email || '';
+  const signedInRoleLabel = isAdminUser
+    ? (adminSession.role === 'admin' ? 'Admin' : 'Moderator')
+    : 'ကျောင်း';
+  const handleSidebarLogout = async () => {
+    const ok = await clearAdminSession();
+    if (!ok) { toast.error('အကောင့်မှ ထွက်ရာတွင် အမှားဖြစ်ပွားပါသည် — ပြန်လည်ကြိုးစားပါ'); return; }
+    toast.info('အကောင့်မှ ထွက်ပြီးပါပြီ');
+    closeSidebar();
+    navigate(isAdminUser ? '/login' : '/school-login');
+  };
 
   const navLinks = [
     { to: '/', label: 'ပင်မစာမျက်နှာ', labelEn: 'Home', icon: Home, exact: true },
@@ -81,7 +114,7 @@ export default function Layout() {
     // page, so schools had to know the URL. It now has a menu item.
     // v24.13: signed-in schools see "School Portal" instead of "School Login".
     // Admins are excluded (they have a Firebase user too, but no school).
-    { to: schoolUser && !isAdminUser ? '/school-portal' : '/school-login', label: schoolUser && !isAdminUser ? 'ကျောင်း Portal' : 'ကျောင်းအကောင့်ဝင်ရန်', labelEn: schoolUser && !isAdminUser ? 'School Portal' : 'School Login', icon: SchoolIcon },
+    { to: schoolMenuPending ? '/school-login' : (schoolUser && !isAdminUser ? '/school-portal' : '/school-login'), label: schoolMenuPending ? 'စစ်ဆေးနေသည်…' : (schoolUser && !isAdminUser ? 'ကျောင်း Portal' : 'ကျောင်းအကောင့်ဝင်ရန်'), labelEn: schoolMenuPending ? 'Checking…' : (schoolUser && !isAdminUser ? 'School Portal' : 'School Login'), icon: SchoolIcon },
     { to: '/help', label: 'အသုံးပြုနည်း', labelEn: 'How to Use', icon: HelpCircle },
   ];
 
@@ -105,9 +138,9 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={goBack}
-                aria-label="Go Back"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-950 font-bold text-xs transition cursor-pointer shadow-2xs shrink-0"
-                title="နောက်သို့ (Back)"
+                aria-label="နောက်သို့"
+                className="flex items-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-950 font-bold text-xs transition cursor-pointer shadow-2xs shrink-0"
+                title="နောက်သို့"
               >
                 <ArrowLeft className="w-4 h-4 text-sky-800 shrink-0" />
                 <span className="hidden sm:inline">နောက်သို့</span>
@@ -135,7 +168,7 @@ export default function Layout() {
                 <span className="block font-bold text-xs sm:text-base text-sky-950 truncate leading-normal">
                   သတင်းနှင့် ပြန်ကြားရေးဌာန
                 </span>
-                <span className="hidden sm:block text-sm text-slate-500 truncate leading-normal">
+                <span className="block text-xs sm:text-sm text-slate-500 truncate leading-normal">
                   ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း
                 </span>
               </div>
@@ -144,11 +177,13 @@ export default function Layout() {
 
           {/* Right: Clean Admin Link */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* v24.17: honest sync state in the header (compact: icon-only on phones) */}
+            <OfflineSyncStatusBadge compact />
             <GlobalSearch />
             <Link
               to="/admin"
               onClick={closeSidebar}
-              className="bg-sky-900 text-white px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:bg-sky-800 transition shadow-xs shrink-0"
+              className="bg-sky-900 text-white px-3 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:bg-sky-800 transition shadow-xs shrink-0"
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Admin</span>
@@ -260,6 +295,24 @@ export default function Layout() {
         {/* Sidebar Footer Card */}
         
         <div className="p-4 border-t border-slate-100 bg-slate-50/70 space-y-3">
+          {/* v24.16 (F24): who is signed in + logout — the sidebar never
+              showed either (logout only existed inside Admin / SchoolPortal). */}
+          {(schoolUser || isAdminUser) && (
+            <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-2 shadow-2xs">
+              <p className="text-sm text-slate-700 leading-relaxed break-words">
+                <span className="font-bold text-sky-950">ဝင်ထားသူ: </span>
+                {signedInEmail} ({signedInRoleLabel})
+              </p>
+              <button
+                type="button"
+                onClick={handleSidebarLogout}
+                className="w-full bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>အကောင့်မှ ထွက်မည်</span>
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={async () => {
@@ -274,7 +327,7 @@ export default function Layout() {
               window.dispatchEvent(new CustomEvent('sssps_open_version_modal'));
               closeSidebar();
             }}
-            className="w-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
+            className="w-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
           >
             <History className="w-4 h-4 text-sky-600" />
             <span>Update စစ်ဆေးရန် (Force Update)</span>
@@ -350,10 +403,10 @@ export default function Layout() {
           duration={2200}
           visibleToasts={2}
           toastOptions={{
-            className: 'text-xs font-medium py-2 px-3 shadow-md rounded-xl max-w-xs',
+            className: 'text-sm font-medium py-2 px-3 shadow-md rounded-xl max-w-xs',
             style: {
               maxWidth: '300px',
-              fontSize: '12px',
+              fontSize: '14px',
             },
           }}
         />

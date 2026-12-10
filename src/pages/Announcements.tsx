@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { Link } from 'react-router-dom';
 import { Announcement } from '../types';
 import { useData, getAnnouncementTimestamp } from '../context/DataContext';
@@ -27,8 +27,10 @@ export function getCategoryBadge(categoryId?: string) {
       className: match.color,
     };
   }
+  // v24.16 (A2): an unknown category used to echo the raw id ("sports") —
+  // show it as General instead.
   return {
-    label: categoryId || 'အထွေထွေ (General)',
+    label: 'အထွေထွေ (General)',
     className: 'bg-sky-50 text-sky-700 border-sky-200',
   };
 }
@@ -41,6 +43,9 @@ export default function Announcements() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedZone, setSelectedZone] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  // v24.19 (F14): the filter below runs on the deferred query so typing
+  // stays responsive; the input + page-reset effect still use the raw query.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'title_asc' | 'title_desc'>('date_desc');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
@@ -56,7 +61,7 @@ export default function Announcements() {
         (selectedCategory === 'training' && (a.category === 'သင်တန်း / အလုပ်ရုံဆွေးနွေးပွဲ' || a.category === 'Training')) ||
         (selectedCategory === 'general' && (!a.category || a.category === 'အထွေထွေ' || a.category === 'General'));
 
-      const q = searchQuery.trim().toLowerCase();
+      const q = deferredSearchQuery.trim().toLowerCase();
       const matchSearch =
         !q ||
         (a.title && a.title.toLowerCase().includes(q)) ||
@@ -77,7 +82,7 @@ export default function Announcements() {
       const timeB = getAnnouncementTimestamp(b);
       return sortBy === 'date_desc' ? timeB - timeA : timeA - timeB;
     });
-  }, [announcements, selectedCategory, searchQuery, sortBy, selectedZone]);
+  }, [announcements, selectedCategory, deferredSearchQuery, sortBy, selectedZone]);
 
   // Reset page when category or search changes
   useEffect(() => {
@@ -120,11 +125,11 @@ export default function Announcements() {
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
-          title="နောက်သို့ (Back)"
+          className="inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs"
+          title="နောက်သို့"
         >
           <ArrowLeft className="w-4 h-4 text-sky-800" />
-          <span>နောက်သို့ (Back)</span>
+          <span>နောက်သို့</span>
         </button>
 
         <Link
@@ -173,7 +178,7 @@ export default function Announcements() {
                   key={cat.id}
                   onClick={() => setSelectedCategory(cat.id)}
                   type="button"
-                  className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer border ${
+                  className={`px-3.5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer border ${
                     isSelected
                       ? 'bg-sky-800 text-white border-sky-800 shadow-xs ring-2 ring-sky-200'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-800'
@@ -199,7 +204,7 @@ export default function Announcements() {
                   key={opt.value}
                   onClick={() => setSelectedZone(opt.value)}
                   type="button"
-                  className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer border ` +
+                  className={`px-3.5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer border ` +
                     (isSelected
                       ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs ring-2 ring-indigo-200'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-800')}
@@ -338,7 +343,7 @@ export default function Announcements() {
                   type="button"
                   onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
                   disabled={currentPage === 1}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 flex items-center gap-1 cursor-pointer bg-white"
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 flex items-center gap-1 cursor-pointer bg-white"
                 >
                   <ChevronLeft className="w-4 h-4" /> ရှေ့သို့
                 </button>
@@ -354,7 +359,7 @@ export default function Announcements() {
                       <button
                         type="button"
                         onClick={() => setCurrentPage(1)}
-                        className="w-8 h-8 rounded-lg text-xs font-semibold cursor-pointer text-slate-600 hover:bg-slate-100 border border-slate-200 bg-white"
+                        className="w-10 h-10 rounded-lg text-xs font-semibold cursor-pointer text-slate-600 hover:bg-slate-100 border border-slate-200 bg-white"
                       >
                         1
                       </button>
@@ -368,7 +373,7 @@ export default function Announcements() {
                         key={pageNum}
                         type="button"
                         onClick={() => setCurrentPage(pageNum)}
-                        className={`w-8 h-8 rounded-lg text-xs font-semibold cursor-pointer ${
+                        className={`w-10 h-10 rounded-lg text-xs font-semibold cursor-pointer ${
                           isActive
                             ? 'bg-sky-900 text-white'
                             : 'text-slate-600 hover:bg-slate-100 border border-slate-200 bg-white'
@@ -384,7 +389,7 @@ export default function Announcements() {
                       <button
                         type="button"
                         onClick={() => setCurrentPage(totalPages)}
-                        className="w-8 h-8 rounded-lg text-xs font-semibold cursor-pointer text-slate-600 hover:bg-slate-100 border border-slate-200 bg-white"
+                        className="w-10 h-10 rounded-lg text-xs font-semibold cursor-pointer text-slate-600 hover:bg-slate-100 border border-slate-200 bg-white"
                       >
                         {totalPages}
                       </button>
@@ -395,7 +400,7 @@ export default function Announcements() {
                   type="button"
                   onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
                   disabled={currentPage === totalPages}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 flex items-center gap-1 cursor-pointer bg-white"
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 flex items-center gap-1 cursor-pointer bg-white"
                 >
                   နောက်သို့ <ChevronRight className="w-4 h-4" />
                 </button>

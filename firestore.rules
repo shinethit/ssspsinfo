@@ -25,13 +25,47 @@ service cloud.firestore {
       return isSignedIn() && adminDoc().role in ['admin', 'super_admin'];
     }
 
+    // v24.16 follow-up (R-MEDIUM): the writer's REAL chat role from their
+    // admins doc — 'admin' / 'moderator', or '' when they hold no
+    // admins-doc role (school accounts and guests). The messages rules
+    // compare a stored senderRole against this, so the Admin/Moderator
+    // badge (rendered from the stored field, which public readers cannot
+    // re-derive — admins docs are not publicly readable) can never be
+    // spoofed by a direct Firestore write.
+    function chatWriterRole() {
+      return adminDoc().role in ['admin', 'super_admin'] ? 'admin'
+        : adminDoc().role in ['moderator', 'editor', 'sports_moderator', 'news_editor'] ? 'moderator'
+        : '';
+    }
+
+    // v24.16 follow-up round 2: the sender's REAL chat role from their
+    // uid-keyed admins doc — 'admin' / 'moderator', or '' when they hold
+    // no admins-doc role. Used ONLY by the admin senderRole repair
+    // below, which re-derives a stored badge from the MESSAGE AUTHOR's
+    // doc (chatWriterRole above resolves the WRITER's own doc, which is
+    // the wrong doc for a repair). Email-keyed legacy admins docs cannot
+    // be resolved from a message, which carries no email; such a
+    // sender's badge is removed by the repair and re-earned on their
+    // next send, when create-time validation resolves their own email.
+    function senderRealRole(uid) {
+      return !exists(/databases/$(database)/documents/admins/$(uid)) ? ''
+        : get(/databases/$(database)/documents/admins/$(uid)).data.role in ['admin', 'super_admin'] ? 'admin'
+        : get(/databases/$(database)/documents/admins/$(uid)).data.role in ['moderator', 'editor', 'sports_moderator', 'news_editor'] ? 'moderator'
+        : '';
+    }
+
     match /{document=**} { allow read, write: if false; }
 
     // Public content — anyone can read; moderators and admins can write
     // Schools: the owning school may update only its own contact info
     match /schools/{id} {
       allow read: if true;
-      allow create, delete: if isModerator();
+      // v24.16 (C-9.2): ONLY ADMIN may delete schools — moderator delete
+      // was an irreversible cascade. Create stays moderator-or-admin.
+      // NOTE: this rule must be published in Firebase Console after
+      // deploy, or moderators can still delete via a direct API call.
+      allow create: if isModerator();
+      allow delete: if isAdmin();
       // v24.15 (P2): legacy "adopt" — a signed-in user whose Auth email
       // matches the school doc's accountEmail may set the doc's authUid to
       // their own uid ONCE, when the doc has no authUid yet, updating only
@@ -41,7 +75,15 @@ service cloud.firestore {
       // published in Firebase Console after deploy, or adoption is denied
       // and the portal stays read-only for those schools.
       allow update: if isModerator()
-        || (isSignedIn() && resource.data.authUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schoolPhone', 'address', 'township', 'zone', 'studentCount', 'updatedAt']))
+        // v24.16 (D-M4): the owning school may directly edit ALL FIVE
+        // contact phones (schoolPhone + founder/admin/contact/contact2) —
+        // the v24.7 intent was that a phone number must never wait for
+        // approval. ONLY this owner clause lists the phones; the
+        // moderator update and the adopt clause below are unchanged.
+        // NOTE: this rule must be published in Firebase Console after
+        // deploy, or the portal's phone save is denied and the form
+        // reports a save error.
+        || (isSignedIn() && resource.data.authUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schoolPhone', 'founderPhone', 'adminPhone', 'contactPhone', 'contact2Phone', 'address', 'township', 'zone', 'studentCount', 'updatedAt']))
         || (isSignedIn()
             // v24.15 re-audit (R4): '' counts as missing too — a doc that
             // ever carries an empty-string authUid would otherwise be
@@ -97,19 +139,147 @@ service cloud.firestore {
     }
 
     match /messages/{id} {
-      allow read: if isSignedIn();
+      // v24.16 (E-C2): guests may READ chat (public data — the app's rule is
+      // visible data needs no login); SENDING still requires sign-in.
+      allow read: if true;
+      // v24.16 follow-up (R-MEDIUM): senderRole is now VALIDATED against
+      // the writer's real admins-doc role (chatWriterRole) — before, any
+      // signed-in user could write senderRole:'admin' via a direct API
+      // call and get an Admin badge, because only senderUid + text were
+      // checked. A stored senderRole must equal the writer's real role;
+      // anyone else must store none. Room is constrained to the 3 fixed
+      // rooms in Chat.tsx (a writer could previously set an arbitrary
+      // room whose messages never display). NOTE: this rule must be
+      // published in Firebase Console after deploy, or the spoof still
+      // works via a direct API call.
       allow create: if isSignedIn()
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 2000;
-      allow update: if false;
-      allow delete: if isModerator();
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.get('room', 'အထွေထွေ') in ['အထွေထွေ', 'အားကစား', 'ကြေညာချက်']
+        && (!('senderRole' in request.resource.data)
+            || request.resource.data.senderRole == chatWriterRole());
+      // v24.16 (E-C7): the owner may edit their own message (text only,
+      // senderUid unchanged, still within 2000 chars). Nobody may edit
+      // another user's message.
+      // v24.16 follow-up (R-MEDIUM): the edit may touch ONLY text +
+      // editedAt — before, an owner could rewrite senderRole / room /
+      // senderName on their own message through an update, bypassing the
+      // create validation above.
+      allow update: if isSignedIn()
+        && resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderUid == resource.data.senderUid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt']);
+      // v24.16 follow-up round 2: admin-only senderRole repair —
+      // pre-v24.16 messages may carry a spoofed senderRole (create-time
+      // validation did not exist then) and the owner-only update rule
+      // above cannot fix them. An admin may update ONLY senderRole on
+      // any message, and only to the sender's real role derived from
+      // the sender's uid-keyed admins doc (senderRealRole), or remove
+      // it when the sender holds no such role. Nothing else may change
+      // in the same write. A compromised admin can still only set a
+      // sender's TRUE role or remove it — never mint a false badge.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['senderRole'])
+        && (!('senderRole' in request.resource.data)
+            || request.resource.data.senderRole == senderRealRole(resource.data.senderUid));
+      // v24.16 (E-C7): the owner may delete their own message; moderators
+      // keep delete for content moderation.
+      allow delete: if isModerator() || (isSignedIn() && resource.data.senderUid == request.auth.uid);
+    }
+
+    match /voucher_counters/{id} {
+      // v24.16 follow-up (N4): per-day voucher sequence counters, written
+      // ONLY by the mint transaction in src/lib/finance.ts
+      // (generateUniqueVoucherNo). One doc per day (id YYYYMMDD), field
+      // maxSeq = the highest voucher sequence ever minted that day. The
+      // counter only ever moves forward, so deleting the day's highest
+      // voucher can no longer free its number for re-minting. Moderators
+      // and admins mint; the counter is never deleted. v24.16 follow-up
+      // round 2: monotonicity is ENFORCED by the rule now, not just by
+      // the mint code — an update must raise maxSeq above the stored
+      // value, so a moderator with direct API access cannot lower it
+      // and re-enable collisions. Creates may set any numeric maxSeq
+      // (bootstrap). The mint transaction only ever increases (it writes
+      // max(counterSeq + 1, liveSeq)), so it still passes. NOTE: this rule
+      // must be published in Firebase Console BEFORE the code that mints
+      // through it is deployed — until then every payment fails with a
+      // permission error (the old code never touched this collection).
+      allow read: if isModerator();
+      allow create: if isModerator() && request.resource.data.maxSeq is number;
+      allow update: if isModerator()
+        && request.resource.data.maxSeq is number
+        && resource.data.maxSeq is number
+        && request.resource.data.maxSeq > resource.data.maxSeq;
+      allow delete: if false;
     }
 
     match /audit_logs/{id} {
       allow read: if isAdmin();
-      allow create: if isAdmin();
+      // v24.16 (audit-logs rule, user-approved 2026-11-04): the system
+      // writes logs automatically on every action, so the WRITER is
+      // whoever acted — a moderator, or a school owner editing their own
+      // phones. Admins keep full create; moderators may create; anyone
+      // signed in may create a log whose actorUid is their OWN uid (so
+      // nobody can forge an entry in someone else's name). Read stays
+      // admin-only. NOTE: this rule must be published in Firebase
+      // Console after deploy, or moderator/owner log writes are denied.
+      allow create: if isModerator()
+        || (isSignedIn() && request.resource.data.get('actorUid', '') == request.auth.uid);
+      allow update, delete: if false;
+    }
+
+    match /page_views/{id} {
+      // v24.17: visitor stats — one doc per session per day, written by
+      // the app on first visit of the day (see src/lib/pageViews.ts).
+      // Fields: sessionId, date 'YYYY-MM-DD', ts (ISO), path, device
+      // 'mobile' | 'desktop'. NO personal data is stored — no IP, no
+      // email, no name, nothing that identifies a person. Create is
+      // PUBLIC so guests count without signing in; the shape is strictly
+      // validated instead (only the 5 fields, all strings, bounded sizes,
+      // date in YYYY-MM-DD shape with month 01–12 and day 01–31, ts ISO
+      // with 'T' at position 10, device one of the two values). Read is
+      // PUBLIC — the home-page Hero shows the total + today's count to
+      // every visitor (Directory-style), so the count query must work
+      // without signing in. That is safe because the docs contain NO
+      // personal data: only a random sessionId, a date, a path and a
+      // device flag — nothing that identifies a person or a single
+      // visit. Nothing may be updated or deleted, so counts can never
+      // be rewritten. NOTE: this rule must be published in Firebase
+      // Console after deploy, or no visit is recorded at all (writes
+      // are denied) and the Hero shows '—'.
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['sessionId', 'date', 'ts', 'path', 'device'])
+        && request.resource.data.sessionId is string
+        && request.resource.data.sessionId.size() > 0
+        && request.resource.data.sessionId.size() <= 100
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && request.resource.data.date[4] == '-'
+        && request.resource.data.date[7] == '-'
+        // v24.17 follow-up (V-D4): date is value-validated positionally,
+        // not just shape-checked — month 01–12, day 01–31 (rejects
+        // "2026-99-99" and "abcd-ef-ghij"). No regex: it is unused in this
+        // file and cannot be emulator-tested from this VM.
+        && ((request.resource.data.date[5] == '0' && request.resource.data.date[6] in ['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+          || (request.resource.data.date[5] == '1' && request.resource.data.date[6] in ['0', '1', '2']))
+        && ((request.resource.data.date[8] == '0' && request.resource.data.date[9] in ['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+          || (request.resource.data.date[8] in ['1', '2'] && request.resource.data.date[9] in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
+          || (request.resource.data.date[8] == '3' && request.resource.data.date[9] in ['0', '1']))
+        && request.resource.data.ts is string
+        && request.resource.data.ts.size() > 0
+        && request.resource.data.ts.size() <= 40
+        // v24.17 follow-up (V-D4): ts must be ISO — 'T' separator at [10].
+        && request.resource.data.ts[10] == 'T'
+        && request.resource.data.path is string
+        && request.resource.data.path.size() > 0
+        && request.resource.data.path.size() <= 500
+        && request.resource.data.device is string
+        && request.resource.data.device in ['mobile', 'desktop'];
       allow update, delete: if false;
     }
 
