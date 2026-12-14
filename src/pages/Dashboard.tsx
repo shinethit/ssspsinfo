@@ -6,6 +6,7 @@ import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { School, STUDENT_RANGE_TIERS, getStudentRangeTier } from '../types';
 import { useData, getAnnouncementTimestamp } from '../context/DataContext';
 import { db } from '../lib/firebase';
+import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import { collection, getDocs } from 'firebase/firestore';
 import { getAdminSession } from '../lib/adminAuth';
 import { Athlete, SportsEvent, TransactionRecord, EventItem } from '../types';
@@ -71,7 +72,7 @@ const DashboardSchoolRow = memo(function DashboardSchoolRow({ school }: { school
                 <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                   {school.logoUrl ? (
                     <img
-                      src={school.logoUrl}
+                      src={cloudinaryThumbUrl(school.logoUrl, 112)}
                       alt={school.name}
                       loading="lazy"
                       decoding="async"

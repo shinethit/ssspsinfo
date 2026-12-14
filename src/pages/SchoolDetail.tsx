@@ -6,6 +6,7 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import { School } from '../types';
 import { useData } from '../context/DataContext';
 import { toast } from 'sonner';
+import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import { confirmDialog } from '../components/ConfirmModal';
 import { ArrowLeft, Phone, Send, School as SchoolIcon, CheckCircle2, XCircle, Edit2, Trash2, MapPin } from 'lucide-react';
 import { recordAuditLog } from '../lib/audit';
@@ -289,8 +290,10 @@ export default function SchoolDetail() {
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 border-b border-slate-100 pb-6 min-w-0">
           {school.logoUrl && !logoBroken ? (
             <img
-              src={school.logoUrl}
+              src={cloudinaryThumbUrl(school.logoUrl, 192)}
               alt={school.name}
+              width={96}
+              height={96}
               decoding="async"
               onError={() => setLogoBroken(true)}
               className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-slate-200 bg-white p-1 shrink-0"

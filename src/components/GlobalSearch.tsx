@@ -62,10 +62,9 @@ export default function GlobalSearch() {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        aria-label="\u101b\u103e\u102c\u101b\u103d\u1031\u101b\u1014\u103a" className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-500 transition-colors text-sm mr-2"
+        aria-label="\u101b\u103e\u102c\u101b\u103d\u1031\u101b\u1014\u103a" className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-500 transition-colors text-sm"
       >
         <Search className="w-4 h-4" />
-        <span className="sm:hidden text-xs font-bold">ရှာရန်</span>
         <span className="hidden sm:block w-16 text-left">ရှာဖွေရန်...</span>
         <kbd className="pointer-events-none hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-white px-1.5 font-mono text-xs font-medium text-slate-400">
           <span className="text-xs">⌘</span>K

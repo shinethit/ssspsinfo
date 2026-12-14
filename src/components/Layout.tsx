@@ -35,6 +35,7 @@ import { getAdminSession, clearAdminSession } from '../lib/adminAuth';
 import { OfflineIndicator } from './OfflineIndicator';
 import { OfflineSyncStatusBadge } from './OfflineSyncStatusBadge';
 import { ConfirmModalHost } from './ConfirmModal';
+import { openForceUpdate } from '../lib/forceUpdate';
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -144,15 +145,15 @@ export default function Layout() {
         1. FIXED TOP HEADER
       */}
       <header className="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs z-40 w-full flex items-center print:hidden">
-        <div className="w-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="w-full px-2 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Left: Back Button (if not on Home) + Hamburger Button + Brand Title */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0">
             {location.pathname !== '/' && (
               <button
                 type="button"
                 onClick={goBack}
                 aria-label="နောက်သို့"
-                className="flex items-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-950 font-bold text-xs transition cursor-pointer shadow-2xs shrink-0"
+                className="flex items-center gap-1.5 px-2 py-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-950 font-bold text-xs transition cursor-pointer shadow-2xs shrink-0"
                 title="နောက်သို့"
               >
                 <ArrowLeft className="w-4 h-4 text-sky-800 shrink-0" />
@@ -169,7 +170,7 @@ export default function Layout() {
                 type="button"
                 onClick={() => setSidebarOpen(prev => !prev)}
                 aria-label="Toggle Sidebar Navigation"
-                className="p-2.5 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-sky-900 transition focus:outline-hidden focus:ring-2 focus:ring-sky-500 cursor-pointer shrink-0"
+                className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-sky-900 transition focus:outline-hidden focus:ring-2 focus:ring-sky-500 cursor-pointer shrink-0"
               >
                 {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
@@ -180,11 +181,14 @@ export default function Layout() {
               onClick={closeSidebar}
               className="flex items-center gap-2 min-w-0 hover:opacity-90 transition"
             >
-              <div className="bg-sky-600 p-2 rounded-xl text-white shadow-xs shrink-0">
+              {/* v24.23 (K2): logo tile hidden on phones — at 360px with the back
+                button the brand title was squeezed to 19px of its 120px.
+                The title text itself is the brand on phones. */}
+              <div className="hidden sm:block bg-sky-600 p-2 rounded-xl text-white shadow-xs shrink-0">
                 <Newspaper className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <span className="block font-bold text-xs sm:text-base text-sky-950 truncate leading-normal">
+                <span className="block font-bold text-[11px] sm:text-base text-sky-950 truncate leading-normal">
                   သတင်းနှင့် ပြန်ကြားရေးဌာန
                 </span>
                 <span className="block text-xs sm:text-sm text-slate-500 truncate leading-normal">
@@ -195,14 +199,14 @@ export default function Layout() {
           </div>
 
           {/* Right: Clean Admin Link */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* v24.17: honest sync state in the header (compact: icon-only on phones) */}
             <OfflineSyncStatusBadge compact />
             <GlobalSearch />
             <Link
               to="/admin"
               onClick={closeSidebar}
-              className="bg-sky-900 text-white px-3 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:bg-sky-800 transition shadow-xs shrink-0"
+              className="bg-sky-900 text-white px-2.5 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:bg-sky-800 transition shadow-xs shrink-0"
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Admin</span>
@@ -336,15 +340,7 @@ export default function Layout() {
           <button
             type="button"
             onClick={async () => {
-              // Real SW update check, then open modal
-              const reg = (window as any).__swReg as ServiceWorkerRegistration | undefined;
-              if (reg) {
-                try {
-                  await reg.update();
-                } catch {}
-              }
-              // Always open modal — modal shows current state + buttons
-              window.dispatchEvent(new CustomEvent('sssps_open_version_modal'));
+              await openForceUpdate();
               closeSidebar();
             }}
             className="w-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer"

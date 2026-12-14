@@ -5,7 +5,16 @@
 }
 
 html {
-  overflow-x: hidden;
+  /* v24.23 (R2): NO overflow-x:hidden on html/body/#root — neither here
+     nor as Tailwind classes in index.html. 'hidden' made each root box a
+     scroll container, which trapped position:sticky — the phone Admin
+     Console bar (AdminNavigation, sticky top-16) could never stick and
+     scrolled away with the page (identical in v24.21/v24.22; the v24.11
+     fix only changed the Layout wrappers to overflow-x-clip and missed
+     these roots). Horizontal overflow is still stopped by
+     overflow-x-clip on the roots in index.html plus the Layout.tsx
+     wrappers — 'clip' is not a scroll container, so sticky works.
+     Do not re-add overflow-x:hidden on any root. */
   max-width: 100%;
   width: 100%;
   font-family: 'Noto Sans Myanmar', 'Padauk', 'Pyidaungsu', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -14,7 +23,6 @@ html {
 }
 
 body {
-  overflow-x: hidden;
   max-width: 100%;
   width: 100%;
   position: relative;
@@ -23,7 +31,6 @@ body {
 }
 
 #root {
-  overflow-x: hidden;
   max-width: 100%;
   width: 100%;
 }

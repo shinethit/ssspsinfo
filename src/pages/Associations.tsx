@@ -5,6 +5,7 @@ import { useData } from '../context/DataContext';
 import { Building2, Users, Phone, MapPin, Search, Mail, Send, Award, School as SchoolIcon, ArrowLeft } from 'lucide-react';
 import SortSelect from '../components/ui/SortSelect';
 import { cleanDialNumber } from '../lib/phoneUtils';
+import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import { useInAppBack } from '../hooks/useInAppBack';
 
 export default function Associations() {
@@ -210,7 +211,7 @@ export default function Associations() {
                   <div className="flex items-start gap-3 sm:gap-4 min-w-0">
                     {assoc.logoUrl && !brokenLogos.has(assoc.id) ? (
                       <img
-                        src={assoc.logoUrl}
+                        src={cloudinaryThumbUrl(assoc.logoUrl, 128)}
                         alt={assoc.name}
                         loading="lazy"
                         decoding="async"
@@ -299,7 +300,7 @@ export default function Associations() {
                           </div>
                           {member.photoUrl && !brokenMemberPhotos.has(`${assoc.id}-${mIdx}`) ? (
                             <img
-                              src={member.photoUrl}
+                              src={cloudinaryThumbUrl(member.photoUrl, 96)}
                               alt={member.name}
                               loading="lazy"
                               decoding="async"

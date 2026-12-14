@@ -6,6 +6,7 @@ import { EventItem } from '../types';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, MapPin, Clock, LayoutList, CalendarDays } from 'lucide-react';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { MYANMAR_MONTHS, formatMyanmarDate, parseStoredDate } from '../lib/myanmarDate';
+import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import { toMyanmarDigits } from '../lib/myanmarDigits';
 
 export default function CalendarPage() {
@@ -253,7 +254,7 @@ export default function CalendarPage() {
                       {ev.time && <span className="text-xs text-slate-500 font-bold flex items-center gap-1"><Clock className="w-3 h-3"/>{ev.time}</span>}
                     </div>
                     <h4 className="font-bold text-sm text-slate-900">{ev.title}</h4>
-                    {ev.imageUrl && <img src={ev.imageUrl} alt={ev.title} loading="lazy" decoding="async" className="w-full h-32 object-cover rounded-lg border" />}
+                    {ev.imageUrl && <img src={cloudinaryThumbUrl(ev.imageUrl, 720)} alt={ev.title} loading="lazy" decoding="async" className="w-full h-32 object-cover rounded-lg border" />}
                     {ev.description && <p className="text-xs text-slate-600">{ev.description}</p>}
                     <div className="text-xs text-slate-500 flex flex-wrap gap-2 pt-1 border-t border-slate-200/60">
                       {ev.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3"/>{ev.location}</span>}
@@ -288,7 +289,7 @@ export default function CalendarPage() {
             <div className="space-y-3">
               {rangeEvents.map(ev => (
                 <div key={ev.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-3">
-                  {ev.imageUrl && <img src={ev.imageUrl} alt={ev.title} loading="lazy" decoding="async" className="w-full sm:w-24 h-32 sm:h-24 object-cover rounded-lg border shrink-0" />}
+                  {ev.imageUrl && <img src={cloudinaryThumbUrl(ev.imageUrl, 720)} alt={ev.title} loading="lazy" decoding="async" className="w-full sm:w-24 h-32 sm:h-24 object-cover rounded-lg border shrink-0" />}
                   <div className="space-y-1.5 flex-1">
                     <div className="flex items-center justify-between">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded border ${ev.eventType === 'school_activity' ? 'bg-amber-50 text-amber-800 border-amber-200' : ev.eventType === 'festival' ? 'bg-rose-50 text-rose-800 border-rose-200' : ev.eventType === 'sport' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-sky-50 text-sky-800 border-sky-200'}`}>

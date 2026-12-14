@@ -1,5 +1,9 @@
 <!doctype html>
-<html lang="my" class="overflow-x-hidden">
+<!-- v24.23 (R2): overflow-x-clip (NOT hidden) on html/body/#root below.
+     hidden made each root box a scroll container and trapped the sticky
+     phone Admin Console bar; clip still stops horizontal overflow.
+     See the R2 note in src/index.css. Do not change back to hidden. -->
+<html lang="my" class="overflow-x-clip">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, interactive-widget=resizes-content" />
@@ -23,8 +27,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700;800&family=Padauk:wght@400;700&display=swap" rel="stylesheet">
   </head>
-  <body class="overflow-x-hidden min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-sky-200">
-    <div id="root" class="overflow-x-hidden min-h-screen"></div>
+  <body class="overflow-x-clip min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-sky-200">
+    <div id="root" class="overflow-x-clip min-h-screen"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,4 +1,5 @@
-import { KeyRound, LogOut, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { History, KeyRound, LogOut, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { openForceUpdate } from '../../lib/forceUpdate';
 
 export interface AdminNavItem {
   id: string;
@@ -57,6 +58,12 @@ export default function AdminNavigation({ navItems, activeTab, onSelectTab, role
         </nav>
 
         <div className="p-4 border-t border-slate-200 space-y-2 bg-slate-50">
+          {/* v24.23 (K3): Force Update lives in the site sidebar footer,
+              which is suppressed on /admin since the v24.22 docking — so
+              it was unreachable here. Same action, admin sidebar footer. */}
+          <button onClick={() => { void openForceUpdate(); }} className="min-h-[40px] w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200/80 transition flex items-center gap-2 cursor-pointer">
+            <History className="w-4 h-4 text-slate-500" /> Update စစ်ဆေးရန် (Force Update)
+          </button>
           <button onClick={onChangePassword} className="min-h-[40px] w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200/80 transition flex items-center gap-2 cursor-pointer">
             <KeyRound className="w-4 h-4 text-slate-500" /> စကားဝှက် ပြောင်းမည်
           </button>
@@ -73,19 +80,27 @@ export default function AdminNavigation({ navItems, activeTab, onSelectTab, role
           underneath so the admin knows which account is signed in. */}
       <header className="lg:hidden bg-sky-950 text-white p-4 sticky top-16 z-30 shadow-md space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-extrabold flex items-center gap-2 text-base min-w-0">
+          <h2 className="font-extrabold flex items-center gap-1.5 text-sm sm:text-base min-w-0 truncate">
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" /> Admin Console
           </h2>
           <div className="flex items-center gap-1.5 shrink-0">
             <select
               value={activeTab}
               onChange={(e) => onSelectTab(e.target.value)}
-              className="p-2 rounded-xl text-xs bg-sky-900 text-white border border-sky-700 font-bold outline-none"
+              className="p-2 rounded-xl text-xs bg-sky-900 text-white border border-sky-700 font-bold outline-none max-w-[6.5rem] min-w-0"
             >
               {navItems.filter(i => i.show).map(item => (
                 <option key={item.id} value={item.id}>{item.label}</option>
               ))}
             </select>
+            <button
+              onClick={() => { void openForceUpdate(); }}
+              title="Update စစ်ဆေးရန် (Force Update)"
+              aria-label="Update စစ်ဆေးရန် (Force Update)"
+              className="p-2.5 rounded-xl bg-sky-900 border border-sky-700 text-sky-200 hover:bg-sky-800 transition cursor-pointer"
+            >
+              <History className="w-4 h-4" />
+            </button>
             <button
               onClick={onChangePassword}
               title="စကားဝှက် ပြောင်းမည်"

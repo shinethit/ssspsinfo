@@ -10,6 +10,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { getGlobalAcademicYear, normalizeAcademicYear, isCurrentYearPaid, getCurrentAcademicYear, isValidAcademicYear } from '../../lib/academicYear';
 import { toLatinDigits, toMyanmarDigits } from '../../lib/myanmarDigits';
+import { cloudinaryThumbUrl } from '../../lib/cloudinary';
 import { recordAnnualFeePayment, findAnnualFeeTransaction, ANNUAL_FEE_TYPE } from '../../lib/finance';
 import { recordAuditLog } from '../../lib/audit';
 import { School, SchoolLevelItem, TransactionRecord } from '../../types';
@@ -472,7 +473,7 @@ export default function AdminSchoolManager({
                       <div key={school.id} className="p-4 sm:px-5 hover:bg-slate-50/80 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div className="flex items-center gap-4 min-w-0">
                           {school.logoUrl ? (
-                            <img src={school.logoUrl} alt={school.name} loading="lazy" decoding="async" width={44} height={44} className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs" />
+                            <img src={cloudinaryThumbUrl(school.logoUrl, 112)} alt={school.name} loading="lazy" decoding="async" width={44} height={44} className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs" />
                           ) : (
                             <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0">
                               <SchoolIcon className="w-5 h-5" />

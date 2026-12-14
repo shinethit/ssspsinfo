@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useData } from '../context/DataContext';
 import { isCurrentYearPaid } from '../lib/academicYear';
+import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import {
   Search,
   School as SchoolIcon,
@@ -88,7 +89,7 @@ const ContactsGroupedRow = memo(function ContactsGroupedRow({
                             >
                               {school.logoUrl && !isLogoBroken ? (
                                 <img
-                                  src={school.logoUrl}
+                                  src={cloudinaryThumbUrl(school.logoUrl, 128)}
                                   alt={school.name}
                                   loading="lazy"
                                   decoding="async"
@@ -320,7 +321,7 @@ const ContactsListRow = memo(function ContactsListRow({
                   >
                     {school.logoUrl && !isLogoBroken ? (
                       <img
-                        src={school.logoUrl}
+                        src={cloudinaryThumbUrl(school.logoUrl, 128)}
                         alt={school.name}
                         loading="lazy"
                         decoding="async"
