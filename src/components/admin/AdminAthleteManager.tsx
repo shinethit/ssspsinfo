@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { stripEnParenthetical } from '../../lib/displayLabel';
 import { collection, getDocs, addDoc, deleteDoc, doc, writeBatch } from 'firebase/firestore';
 import { db, cleanFirestoreData } from '../../lib/firebase';
 import { Athlete, School } from '../../types';
@@ -151,7 +152,7 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
     <div className="space-y-4">
       {showManualAdd && (
         <form onSubmit={handleManualAdd} className="bg-amber-50 p-5 rounded-2xl border border-amber-200 shadow-sm space-y-3 animate-in fade-in">
-          <h4 className="font-bold text-amber-900 border-b border-amber-200 pb-2">အားကစားသမား အသစ်ထည့်ရန် ({activeSport})</h4>
+          <h4 className="font-bold text-amber-900 border-b border-amber-200 pb-2">အားကစားသမား အသစ်ထည့်ရန် ({stripEnParenthetical(activeSport)})</h4>
           {/* v24.18: was grid-cols-2 sm:grid-cols-4 — the dob date input
               overflowed its ~140px cell on a phone, the same collision as
               the event form, and 4-across was still only ~129px/cell at
@@ -182,7 +183,7 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div className="p-4 bg-slate-50 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-slate-800">{activeSport} - အားကစားသမားများ</h3>
+          <h3 className="font-bold text-slate-800">{stripEnParenthetical(activeSport)} - အားကစားသမားများ</h3>
           <p className="text-xs text-slate-500 mt-0.5">စုစုပေါင်း {filteredAthletes.length} ဦး</p>
         </div>
         {/* v24.18: flex-wrap — the three buttons together are ~400px+ and
@@ -192,7 +193,7 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
             <Plus className="w-4 h-4"/> လက်ဖြင့်ထည့်မည်
           </button>
           <button onClick={() => downloadAthleteTemplate().catch(() => toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။'))} className="min-h-[40px] text-xs font-bold text-sky-700 bg-sky-100 px-3 py-2 rounded-lg hover:bg-sky-200 flex items-center gap-1.5">
-            <Download className="w-4 h-4"/> Excel Template
+            <Download className="w-4 h-4"/> Excel နမူနာပုံစံ
           </button>
           <label className="min-h-[40px] text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-2 rounded-lg hover:bg-emerald-200 flex items-center gap-1.5 cursor-pointer">
             <Upload className="w-4 h-4"/> {isUploading ? 'တင်နေပါသည်...' : 'Excel ဖြင့် အစုလိုက်တင်မည်'}
@@ -244,7 +245,7 @@ export default function AdminAthleteManager({ activeSport, schools }: { activeSp
                   <td className="p-3">
                     <div className="flex flex-wrap gap-1">
                       {a.sports.map(s => (
-                        <span key={s} className="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border">{s}</span>
+                        <span key={s} className="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border">{stripEnParenthetical(s)}</span>
                       ))}
                     </div>
                   </td>

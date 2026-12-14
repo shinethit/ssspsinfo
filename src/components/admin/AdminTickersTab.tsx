@@ -112,9 +112,9 @@ export default function AdminTickersTab({ tickers, onRefresh }: AdminTickersTabP
             <div className="min-w-0">
               <label className="block text-xs font-bold text-slate-700 mb-1">အရေးကြီးမှု အဆင့်</label>
               <select value={tickerPriority} onChange={e => setTickerPriority(e.target.value as any)} className="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
-                <option value="info">🔵 သာမန် (Info)</option>
-                <option value="warning">🟡 သတိပေးချက် (Warning)</option>
-                <option value="urgent">🔴 အရေးပေါ် (Urgent)</option>
+                <option value="info">🔵 သာမန်</option>
+                <option value="warning">🟡 သတိပေးချက်</option>
+                <option value="urgent">🔴 အရေးပေါ်</option>
               </select>
             </div>
             <div className="min-w-0">
@@ -124,7 +124,7 @@ export default function AdminTickersTab({ tickers, onRefresh }: AdminTickersTabP
           </div>
           <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
             <input type="checkbox" checked={tickerIsActive} onChange={e => setTickerIsActive(e.target.checked)} className="w-4 h-4 rounded" />
-            ချက်ချင်း ထုတ်လွှင့်မည် (Active)
+            ချက်ချင်း ထုတ်လွှင့်မည်
           </label>
           {/* v24.16 (C-9.1): the auto/custom date state existed but had NO
               form field — the date was always "now". New tickers can now

@@ -85,7 +85,7 @@ export default function Associations() {
   }, [filteredAssociations, searchParams]);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6 max-w-5xl mx-auto xl:max-w-none">
       {/* Top Action Bar with Back Button */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button
@@ -110,7 +110,7 @@ export default function Associations() {
       <div className="border-b border-slate-200 pb-4">
         <h2 className="text-3xl font-extrabold text-sky-950 flex items-center gap-3">
           <Building2 className="w-8 h-8 text-sky-600" />
-          အသင်းများနှင့် အမှုဆောင်အဖွဲ့ဝင်များ <span className="text-lg font-normal text-slate-500">(Associations & EC Members)</span>
+          အသင်းများနှင့် အမှုဆောင်အဖွဲ့ဝင်များ
         </h2>
         <p className="text-slate-600 mt-2 text-sm sm:text-base">
           ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း ဗဟိုနှင့် မြို့နယ်အသင်းများ၏ အမှုဆောင်အဖွဲ့ဝင်များ အချက်အလက်
@@ -190,7 +190,7 @@ export default function Associations() {
       ) : filteredAssociations.length === 0 ? (
         <div className="p-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <Building2 className="w-12 h-12 text-slate-300 mx-auto" />
-          <p className="text-slate-600 font-semibold text-lg">ဒေတာ မရှိသေးပါ (No associations found)</p>
+          <p className="text-slate-600 font-semibold text-lg">ဒေတာ မရှိသေးပါ</p>
           <p className="text-slate-500 text-sm">
             {searchQuery || selectedTownship !== 'all'
               ? 'ရှာဖွေမှုနှင့် ကိုက်ညီသော အသင်း သို့မဟုတ် အမှုဆောင် မတွေ့ရှိပါ။'
@@ -272,7 +272,7 @@ export default function Associations() {
               <div className="p-5 sm:p-8 space-y-4">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-base sm:text-lg border-b border-slate-100 pb-3">
                   <Award className="w-5 h-5 text-amber-600 shrink-0" />
-                  <span className="break-words">အမှုဆောင်အဖွဲ့ဝင်များ (Executive Committee)</span>
+                  <span className="break-words">အမှုဆောင်အဖွဲ့ဝင်များ</span>
                   <span className="text-xs font-normal text-slate-500 shrink-0 ml-1">
                     ({assoc.members ? assoc.members.length : 0} ဦး)
                   </span>
@@ -283,7 +283,7 @@ export default function Associations() {
                     အမှုဆောင်အဖွဲ့ဝင် စာရင်း ထည့်သွင်းထားခြင်း မရှိသေးပါ။
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pt-1">
                     {assoc.members.map((member: CommitteeMember, mIdx: number) => (
                       <div
                         key={mIdx}

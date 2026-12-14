@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { stripEnParenthetical } from '../../lib/displayLabel';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { SportInfo, SportOfficial } from '../../types';
@@ -44,7 +45,7 @@ export default function AdminSportInfoManager({ activeSport }: { activeSport: st
       });
       // v24.16 (C-6.1): sport-info saves had no audit log.
       await recordAuditLog({ action: 'update', entityType: 'sport_info', entityId: activeSport, entityName: activeSport, details: 'အားကစား စည်းမျဉ်း / ဒိုင် အချက်အလက် သိမ်းခြင်း' });
-      toast.success(`${activeSport} ၏ အချက်အလက်များ သိမ်းဆည်းပြီးပါပြီ`);
+      toast.success(`${stripEnParenthetical(activeSport)} ၏ အချက်အလက်များ သိမ်းဆည်းပြီးပါပြီ`);
     } catch (err) { toast.error('သိမ်းဆည်းရာတွင် အမှားဖြစ်ပွားပါသည်'); } 
     finally { setSaving(false); }
   };
@@ -63,7 +64,7 @@ export default function AdminSportInfoManager({ activeSport }: { activeSport: st
           shrinks — the long sport title + button squeezed past the card
           edge on a phone. */}
       <div className="p-4 bg-slate-50 border-b flex items-center justify-between gap-2">
-        <h3 className="font-bold text-slate-800 min-w-0">{activeSport} စည်းမျဉ်းနှင့် ဒိုင်များ</h3>
+        <h3 className="font-bold text-slate-800 min-w-0">{stripEnParenthetical(activeSport)} စည်းမျဉ်းနှင့် ဒိုင်များ</h3>
         <button onClick={handleSave} disabled={saving} className="min-h-[40px] shrink-0 bg-sky-900 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:bg-sky-800 transition">
           <Save className="w-4 h-4" /> {saving ? 'သိမ်းနေပါသည်...' : 'သိမ်းဆည်းမည်'}
         </button>

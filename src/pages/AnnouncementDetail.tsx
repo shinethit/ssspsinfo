@@ -122,7 +122,7 @@ export default function AnnouncementDetail() {
         {announcement.attachments && announcement.attachments.length > 0 && (
           <div className="border-t border-slate-100 pt-6 space-y-3">
             <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-              <Paperclip className="w-4 h-4 text-sky-600" /> ပူးတွဲဖိုင်များ (Attachments)
+              <Paperclip className="w-4 h-4 text-sky-600" /> ပူးတွဲဖိုင်များ
             </h4>
             <div className="space-y-2">
               {/* v24.16 (AD4): show the real file name (last URL segment,

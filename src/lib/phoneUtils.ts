@@ -84,7 +84,7 @@ export const getCategorizedSchoolPhones = (school: School): CategorizedSchoolPho
   founderNums.forEach((num, idx) => {
     results.push({
       key: `founder-${idx}-${num}`, category: 'founder', fullLabel: getPhoneLabel('တည်ထောင်သူ', idx),
-      personName: school.founderName?.trim() || undefined, personRole: 'တည်ထောင်သူ (Founder)',
+      personName: school.founderName?.trim() || undefined, personRole: 'တည်ထောင်သူ',
       number: num, cleanDial: cleanDialNumber(num),
     });
   });
@@ -94,7 +94,7 @@ export const getCategorizedSchoolPhones = (school: School): CategorizedSchoolPho
   adminNums.forEach((num, idx) => {
     results.push({
       key: `admin-${idx}-${num}`, category: 'admin', fullLabel: getPhoneLabel('စီမံအုပ်ချုပ်သူ', idx),
-      personName: school.adminName?.trim() || undefined, personRole: 'စီမံအုပ်ချုပ်သူ (Admin/Principal)',
+      personName: school.adminName?.trim() || undefined, personRole: 'စီမံအုပ်ချုပ်သူ',
       number: num, cleanDial: cleanDialNumber(num),
     });
   });
@@ -128,7 +128,7 @@ export const getCategorizedSchoolPhones = (school: School): CategorizedSchoolPho
   schoolNums.forEach((num, idx) => {
     results.push({
       key: `school-${idx}-${num}`, category: 'school', fullLabel: getPhoneLabel('ကျောင်း', idx),
-      personRole: 'ကျောင်း ရုံးခန်း (School Office)',
+      personRole: 'ကျောင်း ရုံးခန်း',
       number: num, cleanDial: cleanDialNumber(num),
     });
   });

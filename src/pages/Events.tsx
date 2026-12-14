@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import InfoTip from '../components/ui/InfoTip';
 import { collection, getDocs, addDoc, query, where, doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { EventItem } from '../types';
@@ -204,7 +205,7 @@ export default function Events() {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-10">
+    <div className="space-y-6 max-w-4xl mx-auto pb-10 xl:max-w-none">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer">
           <ArrowLeft className="w-4 h-4 text-sky-800" /> နောက်သို့
@@ -298,9 +299,8 @@ export default function Events() {
                 <input id="reg-phone" type="tel" value={contactPhone} onChange={e => setContactPhone(e.target.value)} required className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
               <div>
-                <label htmlFor="reg-attendees" className="block text-xs font-bold text-slate-700 mb-1">တက်ရောက်မည့် ဦးရေ</label>
+                <div className="flex items-center gap-1 mb-1"><label htmlFor="reg-attendees" className="block text-xs font-bold text-slate-700">တက်ရောက်မည့် ဦးရေ</label> <InfoTip text="အများဆုံး ၂၀၀ ဦးအထိသာ စာရင်းသွင်းနိုင်ပါသည်" /></div>
                 <input id="reg-attendees" type="number" min="1" max="200" step="1" value={attendeesCount} onChange={e => setAttendeesCount(Number(e.target.value))} required className="w-full p-2.5 border rounded-xl text-sm" />
-                <p className="text-xs text-slate-400 mt-1">အများဆုံး ၂၀၀ ဦးအထိသာ စာရင်းသွင်းနိုင်ပါသည်</p>
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-sm">မလုပ်တော့ပါ</button>

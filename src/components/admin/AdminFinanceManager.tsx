@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useDeferredValue, useMemo } from 'react';
+import InfoTip from '../ui/InfoTip';
 import { collection, getDocs, addDoc, updateDoc, query, orderBy, deleteField, doc, writeBatch } from 'firebase/firestore';
 import { db, auth } from '../../lib/firebase';
 import { School, TransactionRecord } from '../../types';
@@ -7,6 +8,7 @@ import { confirmDialog } from '../../components/ConfirmModal';
 import { getGlobalAcademicYear, normalizeAcademicYear, isValidAcademicYear, isCurrentYearPaid, getCurrentAcademicYear, hasUnknownFeeYear } from '../../lib/academicYear';
 import { parseStoredDate, formatMyanmarDate } from '../../lib/myanmarDate';
 import { recordAnnualFeePayment, findAnnualFeeTransaction, generateUniqueVoucherNo, ANNUAL_FEE_TYPE } from '../../lib/finance';
+import { stripEnParenthetical } from '../../lib/displayLabel';
 import { recordAuditLog } from '../../lib/audit';
 import { toLatinDigits, toMyanmarDigits } from '../../lib/myanmarDigits';
 import { Coins, Plus, Search, Printer, Trash2, ArrowRightLeft, History, MapPin, Download, Settings, Save } from 'lucide-react';
@@ -617,8 +619,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
             <Settings className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-800">ဗဟို ပညာသင်နှစ် သတ်မှတ်ချက် (Global Setting)</h3>
-            <p className="text-xs text-slate-500">Form များတွင် ဤပညာသင်နှစ်ကို Default အဖြစ် အသုံးပြုမည်</p>
+            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1">ဗဟို ပညာသင်နှစ် သတ်မှတ်ချက် <InfoTip text="Form များတွင် ဤပညာသင်နှစ်ကို Default အဖြစ် အသုံးပြုမည်" /></h3>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -651,10 +652,10 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
         <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-amber-800 text-sm font-semibold">
             <ArrowRightLeft className="w-5 h-5" />
-            <span>ငွေသွင်းမှတ်တမ်းဟောင်းများ (Array) ကို တွေ့ရှိပါသည်။ စနစ်အသစ်သို့ ရွှေ့ပြောင်းပါ။</span>
+            <span>ငွေသွင်းမှတ်တမ်းဟောင်းများကို တွေ့ရှိပါသည်။ စနစ်အသစ်သို့ ရွှေ့ပြောင်းပါ။</span>
           </div>
           <button onClick={handleMigrateData} disabled={isMigrating} className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 min-h-[40px] rounded-lg text-xs font-bold shadow-sm transition">
-            {isMigrating ? 'ရွှေ့ပြောင်းနေပါသည်...' : 'ယခု ရွှေ့ပြောင်းမည် (Migrate)'}
+            {isMigrating ? 'ရွှေ့ပြောင်းနေပါသည်...' : 'ယခု ရွှေ့ပြောင်းမည်'}
           </button>
         </div>
       )}
@@ -714,15 +715,15 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">ကြေးအမျိုးအစား</label>
                   <select value={feeType} onChange={e => setFeeType(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white">
-                    <option value="နှစ်စဉ်ကြေး (Annual Fee)">နှစ်စဉ်ကြေး (Annual Fee)</option>
-                    <option value="အားကစားကြေး (Sports Fee)">အားကစားကြေး (Sports Fee)</option>
-                    <option value="သင်တန်းကြေး (Training Fee)">သင်တန်းကြေး (Training Fee)</option>
-                    <option value="အခြားကြေး (Other Fee)">အခြားကြေး (Other Fee)</option>
+                    <option value="နှစ်စဉ်ကြေး (Annual Fee)">နှစ်စဉ်ကြေး</option>
+                    <option value="အားကစားကြေး (Sports Fee)">အားကစားကြေး</option>
+                    <option value="သင်တန်းကြေး (Training Fee)">သင်တန်းကြေး</option>
+                    <option value="အခြားကြေး (Other Fee)">အခြားကြေး</option>
                   </select>
                 </div>
                 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">ပညာသင်နှစ် (Academic Year)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">ပညာသင်နှစ်</label>
                   <input type="text" value={formAcademicYear} onChange={e => setFormAcademicYear(e.target.value)} placeholder="ဥပမာ - ၂၀၂၄-၂၀၂၅" className="w-full p-2.5 border rounded-xl text-sm bg-white font-bold" />
                 </div>
 
@@ -735,12 +736,12 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                 </div>
                 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">ငွေသွင်းသည့် ရက်စွဲ (Payment Date) *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">ငွေသွင်းသည့် ရက်စွဲ *</label>
                   <input type="date" required value={paidDate} onChange={e => setPaidDate(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white font-bold" />
                 </div>
                 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">မှတ်ချက် (Note)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">မှတ်ချက်</label>
                   <input value={note} onChange={e => setNote(e.target.value)} placeholder="(Optional)" className="w-full p-2.5 border rounded-xl text-sm bg-white" />
                 </div>
                 
@@ -785,7 +786,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                 {selectedSchool.isAnnualFeePaid && !annualFeeTx && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between items-center group shadow-sm animate-in fade-in">
                     <div>
-                      <p className="font-bold text-sm text-emerald-900">နှစ်စဉ်ကြေး (Annual Fee){selectedSchool.feeAcademicYear ? ` - ${selectedSchool.feeAcademicYear}` : ''}</p>
+                      <p className="font-bold text-sm text-emerald-900">နှစ်စဉ်ကြေး{selectedSchool.feeAcademicYear ? ` - ${selectedSchool.feeAcademicYear}` : ''}</p>
                       <div className="flex items-center gap-2 text-xs text-emerald-700 mt-1">
                         {/* v24.15 re-audit (G4): hardcoded Myanmar date — the
                             old Intl 'my-MM' render fell back to English on
@@ -816,7 +817,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
                 {schoolTransactions.map(t => (
                   <div key={t.id} className="p-3 bg-white border border-slate-200 rounded-xl hover:shadow-sm transition flex justify-between items-center group">
                     <div>
-                      <p className="font-bold text-sm text-slate-900">{t.feeType} {t.academicYear && <span className="text-xs text-slate-500 font-normal">({t.academicYear})</span>}</p>
+                      <p className="font-bold text-sm text-slate-900">{stripEnParenthetical(t.feeType)} {t.academicYear && <span className="text-xs text-slate-500 font-normal">({t.academicYear})</span>}</p>
                       <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
                         <span>{formatMyanmarDate(parseStoredDate(t.paidDate))}</span>
                         <span>•</span>

@@ -141,7 +141,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                 onClick={() => setShowIOSGuide(false)}
                 className="w-full py-2.5 rounded-xl bg-sky-900 text-white text-xs sm:text-sm font-bold hover:bg-sky-800 transition shadow-xs cursor-pointer"
               >
-                နားလည်ပါပြီ (Close)
+                နားလည်ပါပြီ
               </button>
             </div>
           </div>

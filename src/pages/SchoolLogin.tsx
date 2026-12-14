@@ -134,19 +134,18 @@ export default function SchoolLogin() {
             <School className="w-8 h-8" />
           </div>
           <h1 className="text-2xl font-black text-slate-900">ကျောင်း အကောင့်ဝင်ရန်</h1>
-          <p className="text-sm text-slate-500">Member Portal (School Login)</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">အီးမေးလ် (Email)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">အီးမေးလ်</label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full pl-10 pr-3 py-2.5 border rounded-xl text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">စကားဝှက် (Password)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">စကားဝှက်</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input type={showPassword ? 'text' : 'password'} required value={password} onChange={e => setPassword(e.target.value)} className="w-full pl-10 pr-10 py-2.5 border rounded-xl text-sm" />

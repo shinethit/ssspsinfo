@@ -8,9 +8,33 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.23',
+    version: 'v24.24',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၄ ရက်',
     isLatest: true,
+    title: 'v24.24 — မျက်နှာပြင်ကြီးများတွင် ကော်လံခွဲပြခြင်းနှင့် စာသားရှင်းလင်းခြင်း',
+    changes: [
+      { type: 'improve', text: 'မျက်နှာပြင်ကြီးများတွင် စာမျက်နှာကို ကော်လံများဖြင့် ခွဲပြထားသည် — ဖုန်းတွင် ယခင်အတိုင်း တစ်ကော်လံတည်း ဖြစ်သည်။' },
+      { type: 'improve', text: 'ကွန်ပျူတာ မျက်နှာပြင်ကျယ်တွင် ညာဘက်ဘား ပါလာပြီး လာမည့် ပွဲများ၊ အမြန်လင့်ခ်များနှင့် ဆုတံဆိပ် ထိပ်ဆုံးစာရင်းကို ပင်မစာမျက်နှာတွင် ကြည့်နိုင်သည်။' },
+      { type: 'improve', text: 'ကျောင်းစာရင်းတွင် ဇုန်အလိုက် စစ်ထုတ်မှုကို ညာဘက်ဘားမှာပါ အရေအတွက်နှင့်တကွ သုံးနိုင်သည်။' },
+      { type: 'improve', text: 'ကြေညာချက်များတွင် ကဏ္ဍအလိုက် စစ်ထုတ်မှုနှင့် နောက်ဆုံးရ ကြေညာချက်များကို ညာဘက်ဘားတွင် ပြထားသည်။' },
+      { type: 'improve', text: 'ဆွေးနွေးခန်းတွင် ခန်းစာရင်းကို ညာဘက်ဘားသို့ ရွှေ့ထားပြီး စကားပြောနေရာကို ပိုကျယ်ပြထားသည်။' },
+      { type: 'improve', text: 'ဇယားနှင့် စာရင်းစာမျက်နှာများတွင် မျက်နှာပြင်ကျယ်လျှင် အကြောင်းအရာကို ပိုကျယ်ကျယ် ပြထားသည်။' },
+      { type: 'improve', text: 'ခေါင်းစဉ်နှင့် ခလုတ်စာသားများကို မြန်မာလို တစ်ကြောင်းတည်း ပြထားပါပြီ။' },
+      { type: 'improve', text: 'ရှင်းလင်းချက် အသေးလေးများကို ⓘ ခလုတ်နှိပ်မှ ကြည့်နိုင်အောင် စုထားပါပြီ။' },
+      { type: 'improve', text: 'Big screens now split pages into columns — phones keep the exact same single column as before.' },
+      { type: 'improve', text: 'On wide computer screens a right-hand bar appears; the home page shows upcoming events, quick links and the top medal schools there.' },
+      { type: 'improve', text: 'The school list can be filtered by zone from the right-hand bar too, with counts.' },
+      { type: 'improve', text: 'Announcements show category filtering and the latest announcements in the right-hand bar.' },
+      { type: 'improve', text: 'In the chat room the room list moves to the right-hand bar and the message area is taller.' },
+      { type: 'improve', text: 'Table and list pages use the extra width on wide screens.' },
+      { type: 'improve', text: 'Headings and button labels now show in Burmese only, on a single line.' },
+      { type: 'improve', text: 'Small explanations are collected behind the ⓘ button — tap it to read them.' },
+    ],
+  },
+  {
+    version: 'v24.23',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၄ ရက်',
+    isLatest: false,
     title: 'v24.23 — ဖုန်းအပေါ်ဘား ပိုရှင်းလာခြင်း',
     changes: [
       { type: 'fix', text: 'ဖုန်းအသေးမှာ အပေါ်ဘားက အသင်းအမည်ကို ပိုပြီး အပြည့်အဝ မြင်ရပါပြီ — ရှာဖွေတဲ့ ခလုတ်က မှန်ဘီလူး ပုံလေးပဲ ပြတော့ပြီး နေရာပိုရလာပါတယ်။' },

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import InfoTip from '../ui/InfoTip';
 import { toast } from 'sonner';
 import { confirmDialog } from '../../components/ConfirmModal';
 import { UnifiedSchoolLevel } from '../../lib/schoolLevels';
@@ -61,7 +62,7 @@ export default function AdminLevelsTab({ unifiedLevels }: AdminLevelsTabProps) {
             <input required value={levelNameInput} onChange={e => setLevelNameInput(e.target.value)} placeholder="ဥပမာ - အထက်တန်းကျောင်း (Grade 1 to 12)" className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">စဉ် (Order Number)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">စဉ်</label>
             <input type="number" value={levelOrderInput} onChange={e => setLevelOrderInput(e.target.value ? Number(e.target.value) : '')} placeholder="1, 2, 3..." className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
           </div>
           <div>
@@ -94,11 +95,11 @@ export default function AdminLevelsTab({ unifiedLevels }: AdminLevelsTabProps) {
                   {isDerivedLevel(l) && (
                     <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-bold">ကျောင်းအချက်အလက်မှ အလိုအလျောက်</span>
                   )}
+                  {isDerivedLevel(l) && (
+                    <InfoTip text="ဤအဆင့်သည် ကျောင်းအချက်အလက်မှ အလိုအလျောက် ဖြစ်ပေါ်လာသဖြင့် သီးသန့် ပြင်/ဖျက်၍မရပါ — ကျောင်းများ၏ အဆင့်ကို ပြင်လိုက်လျှင် သူ့အလိုလို ပျောက်သွားပါမည်။" />
+                  )}
                 </h4>
                 {l.description && <p className="text-xs text-slate-500 mt-0.5">{l.description}</p>}
-                {isDerivedLevel(l) && (
-                  <p className="text-xs text-slate-400 mt-0.5">ဤအဆင့်သည် ကျောင်းအချက်အလက်မှ အလိုအလျောက် ဖြစ်ပေါ်လာသဖြင့် သီးသန့် ပြင်/ဖျက်၍မရပါ — ကျောင်းများ၏ အဆင့်ကို ပြင်လိုက်လျှင် သူ့အလိုလို ပျောက်သွားပါမည်။</p>
-                )}
               </div>
               <div className="flex items-center gap-1.5">
                 <button

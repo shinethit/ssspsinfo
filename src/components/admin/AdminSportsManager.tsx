@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import InfoTip from '../ui/InfoTip';
+import { stripEnParenthetical } from '../../lib/displayLabel';
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, getDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { SportsEvent, SportsMatchResult, School, Athlete } from '../../types';
@@ -345,8 +347,7 @@ export default function AdminSportsManager({ schools }: { schools: School[] }) {
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200"><MapPin className="w-3.5 h-3.5" /></div>
           <div>
-            <h4 className="font-bold text-xs sm:text-sm text-slate-900">ဇုန်အလိုက် ကျောင်း စစ်ထုတ်ခြင်း (Zone Filter)</h4>
-            <p className="text-xs text-slate-500">ပြိုင်ပွဲအတွက် ကျောင်း ရွေးချယ်ရာတွင် ဤဇုန်ကို စစ်ထုတ်ပါမည်</p>
+            <h4 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-1">ဇုန်အလိုက် ကျောင်း စစ်ထုတ်ခြင်း <InfoTip text="ပြိုင်ပွဲအတွက် ကျောင်း ရွေးချယ်ရာတွင် ဤဇုန်ကို စစ်ထုတ်ပါမည်" /></h4>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -368,7 +369,7 @@ export default function AdminSportsManager({ schools }: { schools: School[] }) {
       <div className="flex overflow-x-auto bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm gap-1 snap-x mb-2">
         {DEFAULT_SPORTS_TYPES.map(sport => (
           <button key={sport} onClick={() => { setActiveSport(sport); setSelectedEventId(null); clearResultForm(); cancelEditEvent(); }} className={`min-h-[40px] px-4 py-2.5 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap transition shrink-0 snap-start ${activeSport === sport ? 'bg-sky-900 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}`}>
-            {sport}
+            {stripEnParenthetical(sport)}
           </button>
         ))}
       </div>
@@ -384,7 +385,7 @@ export default function AdminSportsManager({ schools }: { schools: School[] }) {
           <div className="space-y-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <h3 className="font-bold text-slate-900 flex items-center gap-2 border-b pb-2">
-                <Plus className="w-5 h-5 text-emerald-600" /> {editingEventId ? `${activeSport} ပွဲစဉ် ပြင်ဆင်ရန်` : `${activeSport} ပွဲစဉ်အသစ်`}
+                <Plus className="w-5 h-5 text-emerald-600" /> {editingEventId ? `${stripEnParenthetical(activeSport)} ပွဲစဉ် ပြင်ဆင်ရန်` : `${stripEnParenthetical(activeSport)} ပွဲစဉ်အသစ်`}
               </h3>
               <form onSubmit={handleCreateEvent} className="space-y-3">
                 <input required value={title} onChange={e => setTitle(e.target.value)} placeholder="ပြိုင်ပွဲ ခေါင်းစဉ်" className="w-full min-w-0 p-2.5 border rounded-xl text-sm" />

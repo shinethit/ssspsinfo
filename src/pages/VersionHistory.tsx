@@ -49,7 +49,7 @@ export default function VersionHistory() {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-sky-950">
-              ဗားရှင်းမှတ်တမ်း <span className="text-lg font-normal text-slate-500">(Version History & Changelog)</span>
+              ဗားရှင်းမှတ်တမ်း
             </h1>
             <p className="text-slate-600 text-sm mt-1">
               ဝဘ်အက်ပလီကေးရှင်း၏ ဗားရှင်းအလိုက် ပြုပြင်မွမ်းမံမှုများနှင့် အသစ်ထည့်သွင်းထားသော လုပ်ဆောင်ချက်များ
@@ -77,7 +77,7 @@ export default function VersionHistory() {
                 </span>
                 {item.isLatest && (
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-sky-900 text-white shadow-xs">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-sky-300" /> လက်ရှိဗားရှင်း (Latest Version)
+                    <CheckCircle2 className="w-3.5 h-3.5 text-sky-300" /> လက်ရှိဗားရှင်း
                   </span>
                 )}
               </div>

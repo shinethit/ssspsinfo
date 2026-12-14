@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import InfoTip from '../ui/InfoTip';
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { EventItem, EventRegistration } from '../../types';
@@ -188,8 +189,7 @@ export default function AdminEventManager() {
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200"><MapPin className="w-3.5 h-3.5" /></div>
           <div>
-            <h4 className="font-bold text-xs sm:text-sm text-slate-900">ဇုန်အလိုက် စစ်ထုတ်ခြင်း (Zone Filter)</h4>
-            <p className="text-xs text-slate-500">ပွဲ/အခမ်းအနားများကို ဇုန်အလိုက် စစ်ထုတ်နိုင်ပါသည်</p>
+            <h4 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-1">ဇုန်အလိုက် စစ်ထုတ်ခြင်း <InfoTip text="ပွဲ/အခမ်းအနားများကို ဇုန်အလိုက် စစ်ထုတ်နိုင်ပါသည်" /></h4>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">

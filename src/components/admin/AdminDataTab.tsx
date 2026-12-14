@@ -11,6 +11,7 @@
 // country, no IP, no email-per-visit, no per-visitor detail anywhere —
 // visits are counted per session per day with no personal data.
 import { useEffect, useMemo, useState } from 'react';
+import InfoTip from '../ui/InfoTip';
 import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { AdminUser, School } from '../../types';
@@ -259,15 +260,15 @@ export default function AdminDataTab({
           <BarChart3 className="w-6 h-6 text-sky-600" /> ဒေတာ
         </h2>
         <p className="text-sm text-slate-500 mt-1">
-          လာရောက်ကြည့်ရှုမှု စာရင်းအင်း၊ အကောင့်အားလုံးနှင့် အော့ဖ်လိုင်း သိမ်းဆည်းမှု (Offline Cache)။
+          လာရောက်ကြည့်ရှုမှု စာရင်းအင်း၊ အကောင့်အားလုံးနှင့် အော့ဖ်လိုင်း သိမ်းဆည်းမှု။
         </p>
       </div>
 
       {/* ---- (a) Visitor stats ---- */}
       <section className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-extrabold text-base text-slate-900">
-            လာရောက်ကြည့်ရှုမှု (Visitor Stats)
+          <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-1">
+            လာရောက်ကြည့်ရှုမှု <InfoTip text="လာရောက်မှုကို session တစ်ခုလျှင် တစ်နေ့တစ်ကြိမ်သာ ရေတွက်ပါသည် — ကိုယ်ရေးအချက်အလက် (IP၊ အီးမေးလ်၊ နာမည်) လုံးဝမသိမ်းပါ။ နိုင်ငံ၊ IP သို့မဟုတ် တစ်ဦးချင်းအသေးစိတ် မပြပါ။" />
           </h3>
           <button
             onClick={exportDailyCsv}
@@ -277,11 +278,6 @@ export default function AdminDataTab({
             <Download className="w-4 h-4" /> နေ့စဉ် CSV ထုတ်ယူမည်
           </button>
         </div>
-        <p className="text-xs text-slate-500">
-          လာရောက်မှုကို session တစ်ခုလျှင် တစ်နေ့တစ်ကြိမ်သာ ရေတွက်ပါသည် —
-          ကိုယ်ရေးအချက်အလက် (IP၊ အီးမေးလ်၊ နာမည်) လုံးဝမသိမ်းပါ။ နိုင်ငံ၊ IP
-          သို့မဟုတ် တစ်ဦးချင်းအသေးစိတ် မပြပါ။
-        </p>
 
         {loadingViews && (
           <p className="text-sm font-semibold text-slate-500 py-6 text-center">
@@ -329,7 +325,7 @@ export default function AdminDataTab({
                 </p>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3">
-                <p className="text-xs font-bold text-slate-500">အများဆုံး လာချိန် (Peak Hour)</p>
+                <p className="text-xs font-bold text-slate-500">အများဆုံး လာချိန်</p>
                 <p className="text-sm font-bold text-slate-900 mt-2">
                   {stats.peakHour !== null
                     ? `${String(stats.peakHour).padStart(2, '0')}:00 – ${String(stats.peakHour).padStart(2, '0')}:59 (${stats.peakCount} ကြိမ်)`
@@ -376,7 +372,7 @@ export default function AdminDataTab({
       <section className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-            <Users className="w-5 h-5 text-sky-600" /> အကောင့်များ ({accountRows.length})
+            <Users className="w-5 h-5 text-sky-600" /> အကောင့်များ ({accountRows.length}) <InfoTip text="Admin / Moderator များနှင့် ကျောင်းအကောင့်များ (အကောင့်ရှိသော ကျောင်းများ) ကို တစ်နေရာတည်းတွင် စုပြထားပါသည်။ ဤစာရင်းအတွက် Firestore ဖတ်ရှုမှု အသစ် မရှိပါ — Admin စာမျက်နှာ ဆွဲယူပြီးသား ဒေတာကိုသာ သုံးပါသည်။" />
           </h3>
           <button
             onClick={exportAccountsCsv}
@@ -385,12 +381,6 @@ export default function AdminDataTab({
             <Download className="w-4 h-4" /> CSV ထုတ်ယူမည်
           </button>
         </div>
-        <p className="text-xs text-slate-500">
-          Admin / Moderator များနှင့် ကျောင်းအကောင့်များ (အကောင့်ရှိသော
-          ကျောင်းများ) ကို တစ်နေရာတည်းတွင် စုပြထားပါသည်။ ဤစာရင်းအတွက်
-          Firestore ဖတ်ရှုမှု အသစ် မရှိပါ — Admin စာမျက်နှာ ဆွဲယူပြီးသား
-          ဒေတာကိုသာ သုံးပါသည်။
-        </p>
         {accountRows.length === 0 ? (
           <p className="text-sm font-semibold text-slate-500 py-4 text-center">
             အကောင့် မရှိသေးပါ
@@ -427,7 +417,6 @@ export default function AdminDataTab({
       <section className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
         <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
           <HardDrive className="w-5 h-5 text-sky-600" /> အော့ဖ်လိုင်း သိမ်းဆည်းမှု
-          (Offline Cache)
         </h3>
         <OfflineCachePanel />
       </section>

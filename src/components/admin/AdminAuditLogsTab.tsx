@@ -69,12 +69,12 @@ export default function AdminAuditLogsTab() {
           <input value={auditSearch} onChange={e => setAuditSearch(e.target.value)} placeholder="မှတ်တမ်း ရှာဖွေရန်..." className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none" />
           <select value={auditActionFilter} onChange={e => setAuditActionFilter(e.target.value as any)} className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none">
             <option value="all">လုပ်ဆောင်ချက် အားလုံး</option>
-            <option value="create">အသစ်ထည့်သွင်းမှု (Create)</option>
-            <option value="update">ပြင်ဆင်မှု (Update)</option>
-            <option value="delete">ဖျက်ပစ်မှု (Delete)</option>
+            <option value="create">အသစ်ထည့်သွင်းမှု</option>
+            <option value="update">ပြင်ဆင်မှု</option>
+            <option value="delete">ဖျက်ပစ်မှု</option>
             {/* v24.16 (C-6.2): bulk_delete existed as a type but had no
                 filter option, so bulk-delete logs could not be filtered. */}
-            <option value="bulk_delete">အစုလိုက် ဖျက်မှု (Bulk Delete)</option>
+            <option value="bulk_delete">အစုလိုက် ဖျက်မှု</option>
           </select>
         </div>
       </div>

@@ -62,7 +62,7 @@ export default function AdminNavigation({ navItems, activeTab, onSelectTab, role
               which is suppressed on /admin since the v24.22 docking — so
               it was unreachable here. Same action, admin sidebar footer. */}
           <button onClick={() => { void openForceUpdate(); }} className="min-h-[40px] w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200/80 transition flex items-center gap-2 cursor-pointer">
-            <History className="w-4 h-4 text-slate-500" /> Update စစ်ဆေးရန် (Force Update)
+            <History className="w-4 h-4 text-slate-500" /> Update စစ်ဆေးရန်
           </button>
           <button onClick={onChangePassword} className="min-h-[40px] w-full text-left px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200/80 transition flex items-center gap-2 cursor-pointer">
             <KeyRound className="w-4 h-4 text-slate-500" /> စကားဝှက် ပြောင်းမည်
@@ -95,8 +95,8 @@ export default function AdminNavigation({ navItems, activeTab, onSelectTab, role
             </select>
             <button
               onClick={() => { void openForceUpdate(); }}
-              title="Update စစ်ဆေးရန် (Force Update)"
-              aria-label="Update စစ်ဆေးရန် (Force Update)"
+              title="Update စစ်ဆေးရန်"
+              aria-label="Update စစ်ဆေးရန်"
               className="p-2.5 rounded-xl bg-sky-900 border border-sky-700 text-sky-200 hover:bg-sky-800 transition cursor-pointer"
             >
               <History className="w-4 h-4" />

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import InfoTip from '../ui/InfoTip';
 import { toast } from 'sonner';
 import { collection, getDocs, doc, setDoc, writeBatch, query, orderBy, limit, startAfter, deleteField, type Query, type QueryDocumentSnapshot, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -368,12 +369,11 @@ export default function AdminBackupTab({ schools, announcements, associations, t
   return (
     <div className="grid md:grid-cols-2 gap-6 animate-in fade-in">
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-        <h3 className="font-extrabold text-lg text-slate-900 flex items-center gap-2"><Database className="w-5 h-5 text-sky-600" /> Database Backup & Cache Recovery</h3>
-        <p className="text-xs text-slate-500">စနစ်တစ်ခုလုံးရှိ ကျောင်းများ၊ ကြေညာချက်များနှင့် အသင်းအဖွဲ့ ဒေတာအားလုံးကို JSON ဖိုင်အဖြစ် သိမ်းဆည်းထားနိုင်ပါသည်။</p>
+        <h3 className="font-extrabold text-lg text-slate-900 flex items-center gap-2"><Database className="w-5 h-5 text-sky-600" /> အချက်အလက် အရန်သိမ်းခြင်းနှင့် ပြန်ရယူခြင်း <InfoTip text="စနစ်တစ်ခုလုံးရှိ ကျောင်းများ၊ ကြေညာချက်များနှင့် အသင်းအဖွဲ့ ဒေတာအားလုံးကို JSON ဖိုင်အဖြစ် သိမ်းဆည်းထားနိုင်ပါသည်။" /></h3>
         <div className="flex flex-wrap gap-3 pt-2">
           {/* v24.16 (C-9.3): these were text-xs (~34px targets). */}
           <button onClick={handleExportFullBackup} disabled={isExportingBackup} className="bg-sky-900 hover:bg-sky-800 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50">
-            <Download className="w-4 h-4" /> {isExportingBackup ? 'ထုတ်ယူနေပါသည်...' : 'Full Backup (JSON) ဒေါင်းလုဒ်ဆွဲမည်'}
+            <Download className="w-4 h-4" /> {isExportingBackup ? 'ထုတ်ယူနေပါသည်...' : 'အချက်အလက်အားလုံး (JSON) ဒေါင်းလုဒ်ဆွဲမည်'}
           </button>
           <button onClick={() => restoreFileRef.current?.click()} disabled={isRestoringBackup} className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50">
             <Upload className="w-4 h-4" /> {isRestoringBackup ? 'ပြန်သွင်းနေပါသည်...' : 'Backup JSON ဖြင့် ပြန်သွင်းမည်'}
@@ -433,8 +433,7 @@ export default function AdminBackupTab({ schools, announcements, associations, t
           chat badges. This tab is admin-only already — do NOT move this
           action to another admin tab. */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 md:col-span-2">
-        <h3 className="font-extrabold text-lg text-slate-900 flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-sky-600" /> Chat Badge ပြင်ဆင်ခြင်း (Admin Role Repair)</h3>
-        <p className="text-xs text-slate-500">v24.16 မတိုင်မီက ရေးသားခဲ့သော မက်ဆေ့ခ်ျများတွင် Admin/Moderator badge အတု (senderRole) ပါဝင်နေနိုင်ပါသည် — ထိုအချိန်က Rules တွင် စစ်ဆေးမှု မရှိသေးပါ။ ဤလုပ်ဆောင်ချက်က မက်ဆေ့ခ်ျတိုင်းကို Admin စာရင်းနှင့် ပြန်လည်တိုက်ဆိုင်စစ်ဆေးပြီး မှားနေသော badge ကို ပြင်ဆင်ခြင်း သို့မဟုတ် ဖယ်ရှားခြင်းပြုလုပ်ပါမည်။ မက်ဆေ့ခ်ျ စာသား သို့မဟုတ် အခန်း (room) ကို လုံးဝ မထိပါ။ ထပ်မံလုပ်ဆောင်နိုင်ပါသည်။</p>
+        <h3 className="font-extrabold text-lg text-slate-900 flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-sky-600" /> Chat Badge ပြင်ဆင်ခြင်း <InfoTip text="v24.16 မတိုင်မီက ရေးသားခဲ့သော မက်ဆေ့ခ်ျများတွင် Admin/Moderator badge အတု (senderRole) ပါဝင်နေနိုင်ပါသည် — ထိုအချိန်က Rules တွင် စစ်ဆေးမှု မရှိသေးပါ။ ဤလုပ်ဆောင်ချက်က မက်ဆေ့ခ်ျတိုင်းကို Admin စာရင်းနှင့် ပြန်လည်တိုက်ဆိုင်စစ်ဆေးပြီး မှားနေသော badge ကို ပြင်ဆင်ခြင်း သို့မဟုတ် ဖယ်ရှားခြင်းပြုလုပ်ပါမည်။ မက်ဆေ့ခ်ျ စာသား သို့မဟုတ် အခန်း (room) ကို လုံးဝ မထိပါ။ ထပ်မံလုပ်ဆောင်နိုင်ပါသည်။" /></h3>
         <p className="text-xs text-slate-500">မှတ်ချက် — Firestore Rules တွင် admin senderRole ပြင်ဆင်ခွင့် ထည့်ပြီး Publish လုပ်ပြီးမှ အလုပ်လုပ်ပါမည်။ ခွင့်ပြုချက် မပါသေးပါက ပြင်ဆင်မှု ငြင်းပယ်ခံရမည်ဖြစ်ပြီး အမှားအဖြစ် ပြသပါမည်။</p>
         <div className="flex flex-wrap gap-3 pt-2">
           <button onClick={handleRepairChatRoles} disabled={isRepairingChatRoles} className="bg-sky-900 hover:bg-sky-800 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50">

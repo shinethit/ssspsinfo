@@ -350,7 +350,7 @@ export default function AdminSchoolManager({
         <div className="bg-gradient-to-r from-sky-50 to-indigo-50/50 p-5 rounded-2xl border border-sky-200/80 animate-in fade-in">
           <div className="flex flex-wrap items-center gap-3">
             <button onClick={() => downloadSchoolTemplate().catch(() => toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။'))} className="bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition flex items-center gap-2 shadow-xs cursor-pointer">
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> နမူနာပုံစံ (Template) ရယူရန်
+              <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> နမူနာပုံစံ ရယူရန်
             </button>
             <button onClick={onExportExcel} className="bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-50 transition flex items-center gap-2 shadow-xs cursor-pointer">
               <Download className="w-4 h-4 text-sky-600" /> စာရင်းအားလုံး Excel ထုတ်မည်
@@ -411,9 +411,9 @@ export default function AdminSchoolManager({
         </select>
         <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as any); setCurrentPage(1); }} className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-sky-500">
           <option value="all">အခြေအနေအားလုံး</option>
-          <option value="active">🟢 လည်ပတ်ဆဲ (Active)</option>
-          <option value="under_review">🟡 စိစစ်ဆဲ (Review)</option>
-          <option value="inactive">⚪ ရပ်နား (Inactive)</option>
+          <option value="active">🟢 လည်ပတ်ဆဲ</option>
+          <option value="under_review">🟡 စိစစ်ဆဲ</option>
+          <option value="inactive">⚪ ရပ်နား</option>
         </select>
         <div className="relative">
           <ArrowUpDown className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

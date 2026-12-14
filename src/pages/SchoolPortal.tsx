@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import InfoTip from '../components/ui/InfoTip';
+import { stripEnParenthetical } from '../lib/displayLabel';
 import { Link, useNavigate } from 'react-router-dom';
 import { auth, db } from '../lib/firebase';
 import { collection, query, where, getDocs, getDoc, updateDoc, doc, addDoc, deleteDoc } from 'firebase/firestore';
@@ -624,7 +626,7 @@ export default function SchoolPortal() {
                 <input type="text" value={township} onChange={e => setTownship(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><MapPin className="w-3 h-3 text-indigo-600"/> ဇုန် (Zone)</label>
+                <label className="block text-sm font-bold text-slate-700 mb-1 flex items-center gap-1"><MapPin className="w-3 h-3 text-indigo-600"/> ဇုန်</label>
                 <select value={zone} onChange={e => setZone(e.target.value)} className="w-full p-2.5 border rounded-xl text-sm bg-white">
                   <option value="">- ဇုန် မသတ်မှတ်ရသေး -</option>
                   {/* v24.15 (P17): the ORIGINAL zone (captured at load) stays
@@ -676,7 +678,7 @@ export default function SchoolPortal() {
                       <p className="text-xs text-slate-500">အတန်း: {a.grade} | အသက်: {a.age}</p>
                       <div className="flex gap-1 mt-1">
                         {a.sports.map(s => (
-                          <span key={s} className="text-xs bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded border border-sky-200">{s}</span>
+                          <span key={s} className="text-xs bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded border border-sky-200">{stripEnParenthetical(s)}</span>
                         ))}
                       </div>
                     </div>
@@ -691,12 +693,11 @@ export default function SchoolPortal() {
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b pb-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-amber-600" /> အခြား အချက်အလက် ပြောင်းလဲရန် တောင်းဆိုမည်
+              <FileText className="w-5 h-5 text-amber-600" /> အခြား အချက်အလက် ပြောင်းလဲရန် တောင်းဆိုမည် <InfoTip text="ကျောင်းအမည်၊ အဆင့်နှင့် ကျောင်းသားဦးရေ Range တို့ကိုသာ ကိုယ်တိုင် ပြင်၍မရပါ — Admin ထံ တောင်းဆိုနိုင်ပါသည်။ ဖုန်း ၅ ခု (ကျောင်းဖုန်း၊ တည်ထောင်သူ၊ စီမံအုပ်ချုပ်သူ၊ တာဝန်ခံ ၁/၂)၊ လိပ်စာ၊ မြို့နယ်၊ ဇုန်၊ ကျောင်းသားဦးရေတို့ကိုတော့ အပေါ်က form မှာပဲ တိုက်ရိုက် ပြင်နိုင်ပါသည်။" />
             </h2>
           </div>
           {/* v24.16 (D-M4): only name / level / studentRange still need a
               request — all five phones are directly editable above now. */}
-          <p className="text-xs text-slate-500">ကျောင်းအမည်၊ အဆင့်နှင့် ကျောင်းသားဦးရေ Range တို့ကိုသာ ကိုယ်တိုင် ပြင်၍မရပါ — Admin ထံ တောင်းဆိုနိုင်ပါသည်။ ဖုန်း ၅ ခု (ကျောင်းဖုန်း၊ တည်ထောင်သူ၊ စီမံအုပ်ချုပ်သူ၊ တာဝန်ခံ ၁/၂)၊ လိပ်စာ၊ မြို့နယ်၊ ဇုန်၊ ကျောင်းသားဦးရေတို့ကိုတော့ အပေါ်က form မှာပဲ တိုက်ရိုက် ပြင်နိုင်ပါသည်။</p>
           <form onSubmit={handleSubmitRequest} className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">ပြောင်းလိုသော အချက်</label>
@@ -767,7 +768,7 @@ export default function SchoolPortal() {
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b pb-3">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-indigo-600" /> ကျောင်း၏ လှုပ်ရှားမှုများ (Activities)
+              <Calendar className="w-5 h-5 text-indigo-600" /> ကျောင်း၏ လှုပ်ရှားမှုများ
             </h2>
           </div>
           <div className="grid md:grid-cols-2 gap-6">
@@ -800,7 +801,7 @@ export default function SchoolPortal() {
               <ImageUploadDropzone
                 value={actImage}
                 onChange={setActImage}
-                label="ဓာတ်ပုံ (Optional)"
+                label="ဓာတ်ပုံ (မထည့်လည်းရ)"
                 folder="school-activities"
               />
               <button type="submit" disabled={isSubmittingAct} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-bold shadow-sm disabled:opacity-50 cursor-pointer">

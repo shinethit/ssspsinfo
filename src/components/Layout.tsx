@@ -91,6 +91,17 @@ export default function Layout() {
   useEffect(() => {
     if (isAdminRoute) setSidebarOpen(false);
   }, [isAdminRoute]);
+  // Big-screen layout: at lg+ the rail is docked and the hamburger is
+  // hidden, so a drawer left open while resizing up from tablet would
+  // keep the body-scroll lock engaged with no button to close it.
+  // Clear the drawer state whenever the viewport reaches lg.
+  useEffect(() => {
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => { if (mql.matches) setSidebarOpen(false); };
+    onChange();
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
   // v24.15 (P15): back goes -1 only when in-app navigation happened since
   // load, else '/' — window.history.length counts the whole tab session.
   const goBack = useInAppBack();
@@ -112,29 +123,29 @@ export default function Layout() {
   };
 
   const navLinks = [
-    { to: '/', label: 'ပင်မစာမျက်နှာ', labelEn: 'Home', icon: Home, exact: true },
-    { to: '/dashboard', label: 'ဒက်ရှ်ဘုတ် (စာရင်းအင်း)', labelEn: 'Dashboard', icon: BarChart3 },
-    { to: '/announcements', label: 'ကြေညာချက်များ', labelEn: 'Announcements', icon: BookOpen },
-    { to: '/events', label: 'ပွဲနှင့် အခမ်းအနားများ', labelEn: 'Events', icon: Ticket },
-    { to: '/calendar', label: 'ပြက္ခဒိန်', labelEn: 'Calendar', icon: Calendar },
-    { to: '/sports', label: 'အားကစား', labelEn: 'Sports', icon: Trophy },
-    { to: '/medals', label: 'ဆုတံဆိပ်ဇယား', labelEn: 'Medal Tally', icon: Award },
-    { to: '/documents', label: 'စာရွက်စာတမ်းများ', labelEn: 'Documents', icon: FolderOpen },
-    { to: '/gallery', label: 'ဓာတ်ပုံများ', labelEn: 'Gallery', icon: Images },
-    { to: '/associations', label: 'အသင်းများ', labelEn: 'Associations', icon: Building2 },
-    { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ', labelEn: 'Member Schools', icon: Users },
-    { to: '/chat', label: 'Chat ဆွေးနွေးခန်း', labelEn: 'Chat Room', icon: MessageSquare },
+    { to: '/', label: 'ပင်မစာမျက်နှာ', icon: Home, exact: true },
+    { to: '/dashboard', label: 'ဒက်ရှ်ဘုတ် (စာရင်းအင်း)', icon: BarChart3 },
+    { to: '/announcements', label: 'ကြေညာချက်များ', icon: BookOpen },
+    { to: '/events', label: 'ပွဲနှင့် အခမ်းအနားများ', icon: Ticket },
+    { to: '/calendar', label: 'ပြက္ခဒိန်', icon: Calendar },
+    { to: '/sports', label: 'အားကစား', icon: Trophy },
+    { to: '/medals', label: 'ဆုတံဆိပ်ဇယား', icon: Award },
+    { to: '/documents', label: 'စာရွက်စာတမ်းများ', icon: FolderOpen },
+    { to: '/gallery', label: 'ဓာတ်ပုံများ', icon: Images },
+    { to: '/associations', label: 'အသင်းများ', icon: Building2 },
+    { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ', icon: Users },
+    { to: '/chat', label: 'Chat ဆွေးနွေးခန်း', icon: MessageSquare },
     // v24.7: School Login / Portal was only linked from inside the Help
     // page, so schools had to know the URL. It now has a menu item.
     // v24.13: signed-in schools see "School Portal" instead of "School Login".
     // Admins are excluded (they have a Firebase user too, but no school).
-    { to: schoolMenuPending ? '/school-login' : (schoolUser && !isAdminUser ? '/school-portal' : '/school-login'), label: schoolMenuPending ? 'စစ်ဆေးနေသည်…' : (schoolUser && !isAdminUser ? 'ကျောင်း Portal' : 'ကျောင်းအကောင့်ဝင်ရန်'), labelEn: schoolMenuPending ? 'Checking…' : (schoolUser && !isAdminUser ? 'School Portal' : 'School Login'), icon: SchoolIcon },
-    { to: '/help', label: 'အသုံးပြုနည်း', labelEn: 'How to Use', icon: HelpCircle },
+    { to: schoolMenuPending ? '/school-login' : (schoolUser && !isAdminUser ? '/school-portal' : '/school-login'), label: schoolMenuPending ? 'စစ်ဆေးနေသည်…' : (schoolUser && !isAdminUser ? 'ကျောင်း Portal' : 'ကျောင်းအကောင့်ဝင်ရန်'), icon: SchoolIcon },
+    { to: '/help', label: 'အသုံးပြုနည်း', icon: HelpCircle },
   ];
 
   const utilityLinks = [
-    { to: '/admin', label: 'အက်ဒမင် ဧရိယာ', labelEn: 'Admin Portal', icon: ShieldCheck, badge: 'Admin' },
-    { to: '/versions', label: 'ဗားရှင်းမှတ်တမ်း', labelEn: 'Version History', icon: History },
+    { to: '/admin', label: 'အက်ဒမင် ဧရိယာ', icon: ShieldCheck, badge: 'Admin' },
+    { to: '/versions', label: 'ဗားရှင်းမှတ်တမ်း', icon: History },
   ];
 
   const closeSidebar = () => setSidebarOpen(false);
@@ -164,13 +175,16 @@ export default function Layout() {
             {/* v24.22: hidden on the admin route — the site drawer is
                 suppressed there, so the button would open nothing. The
                 admin page's own tab/logout controls live in its header
-                (phones) and sidebar (desktop). */}
+                (phones) and sidebar (desktop).
+                Big-screen layout: also hidden at lg+ — the rail is docked
+                there, so the button toggled nothing visible. Phone and
+                tablet (<lg) keep the button exactly as before. */}
             {!isAdminRoute && (
               <button
                 type="button"
                 onClick={() => setSidebarOpen(prev => !prev)}
                 aria-label="Toggle Sidebar Navigation"
-                className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-sky-900 transition focus:outline-hidden focus:ring-2 focus:ring-sky-500 cursor-pointer shrink-0"
+                className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-sky-900 transition focus:outline-hidden focus:ring-2 focus:ring-sky-500 cursor-pointer shrink-0 lg:hidden"
               >
                 {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
@@ -238,7 +252,7 @@ export default function Layout() {
           {/* Main Navigation Section */}
           <div className="space-y-1">
             <p className="px-3 text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">
-              ပင်မကဏ္ဍများ (Menu)
+              ပင်မကဏ္ဍများ
             </p>
             {navLinks.map(link => {
               const Icon = link.icon;
@@ -273,7 +287,7 @@ export default function Layout() {
           {/* Tools & Management Section */}
           <div className="space-y-1 pt-4 border-t border-slate-100">
             <p className="px-3 text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">
-              စီမံခန့်ခွဲမှုနှင့် မှတ်တမ်း (System)
+              စီမံခန့်ခွဲမှုနှင့် မှတ်တမ်း
             </p>
 
             {utilityLinks.map(link => {
@@ -346,12 +360,12 @@ export default function Layout() {
             className="w-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
           >
             <History className="w-4 h-4 text-sky-600" />
-            <span>Update စစ်ဆေးရန် (Force Update)</span>
+            <span>Update စစ်ဆေးရန်</span>
           </button>
 
           <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1 shadow-2xs">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-sky-950">System Version</span>
+              <span className="font-bold text-sky-950">စနစ်ဗားရှင်း</span>
               <span className="text-xs font-mono font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
                 {CURRENT_VERSION}
               </span>
@@ -384,14 +398,21 @@ export default function Layout() {
             with no horizontal padding — Admin.tsx supplies its own
             padding and its lg:pl-72 offset, so admin content starts
             exactly past the docked 288px sidebar. Public routes keep
-            the centered max-w-5xl column. */}
-        <main className={isAdminRoute ? 'w-full py-6 sm:py-10 flex-1 overflow-x-clip' : 'w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 overflow-x-clip'}>
+            the centered max-w-5xl column on phones (<768, unchanged).
+            Big-screen layout caps, all breakpoint-gated: tablet
+            (768-1023) centre capped 880; lg (1024-1279) docked 256
+            rail + centre capped 800; xl (>=1280) the column widens to
+            1144 so rail(256) + column = the 1400 container cap, and
+            pages that opt in split it into centre + 320 right rail
+            (see RightRail). Non-opt-in pages keep their own centred
+            caps inside it. */}
+        <main className={isAdminRoute ? 'w-full py-6 sm:py-10 flex-1 overflow-x-clip' : 'w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 overflow-x-clip md:max-w-[880px] lg:max-w-[800px] xl:max-w-[1144px]'}>
           <Outlet />
         </main>
 
         {/* Global Footer */}
         <footer className="bg-slate-100 border-t border-slate-200 py-6 px-4 text-center text-slate-500 text-xs sm:text-sm mt-auto w-full overflow-x-hidden print:hidden">
-          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-600">
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-600 xl:max-w-[1144px]">
             <p className="font-medium text-slate-700">
               ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း — သတင်းနှင့် ပြန်ကြားရေးဌာန
             </p>

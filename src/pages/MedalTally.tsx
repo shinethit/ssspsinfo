@@ -5,15 +5,7 @@ import { db } from '../lib/firebase';
 import { SportsEvent } from '../types';
 import { Trophy, ArrowLeft, Loader2, Award, Medal } from 'lucide-react';
 import { useInAppBack } from '../hooks/useInAppBack';
-import { toLatinDigits } from '../lib/myanmarDigits';
-
-interface MedalCount {
-  schoolName: string;
-  gold: number;
-  silver: number;
-  bronze: number;
-  total: number;
-}
+import { calculateMedalTally, MedalCount } from '../lib/medalTally';
 
 export default function MedalTally() {
   const goBack = useInAppBack();
@@ -34,88 +26,13 @@ export default function MedalTally() {
     return () => unsubscribe();
   }, []);
 
-  // v24.16 follow-up (E-M5): group by NORMALISED team name — the exact
-  // string key split one school into two rows on a spelling variant
-  // (case / extra spacing / Myanmar digits). The displayed name stays
-  // the first-seen original spelling.
-  const normalizeTeamName = (name: string) => toLatinDigits(name.trim().toLowerCase());
-
-  // Calculate Medal Tally
-  // v24.16 (E-M3/E-M4): also counts finished matches and finished matches
-  // with a winner but no medal set, so the empty state and the header can
-  // say what was actually counted instead of "no matches".
-  const calculateTally = (): { tally: MedalCount[]; finishedMatches: number; unmedaledMatches: number } => {
-    const tallyMap = new Map<string, MedalCount>();
-    let finishedMatches = 0;
-    let unmedaledMatches = 0;
-
-    events.forEach(event => {
-      if (event.status !== 'finished') return;
-      const matches = event.results ?? [];
-      finishedMatches += matches.length;
-      matches.forEach(match => {
-        // v24.15 P8: medals are DERIVED from places when 2nd/3rd places
-        // exist (winner = gold, 2nd = silver, 3rd = bronze) and the stored
-        // medal field is IGNORED — so a match can never double-count
-        // (winner's silver + 2nd's silver). With no places, the stored
-        // medal counts as before (legacy data). A Draw never counts
-        // anything — the admin form refuses 2nd/3rd places on a Draw, and
-        // any legacy Draw carrying places is ignored here.
-        // v24.6: only an explicitly recorded winner counts — never guess
-        // from scores (a tie/blank used to credit teamB).
-        const winningTeam = match.winner;
-        if (!winningTeam || winningTeam === 'သရေ' || winningTeam === 'Draw') return;
-
-        const addMedal = (school: string | undefined, medal: 'gold' | 'silver' | 'bronze') => {
-          if (!school) return;
-          const key = normalizeTeamName(school);
-          if (!tallyMap.has(key)) {
-            tallyMap.set(key, { schoolName: school, gold: 0, silver: 0, bronze: 0, total: 0 });
-          }
-          const record = tallyMap.get(key)!;
-          if (medal === 'gold') record.gold += 1;
-          else if (medal === 'silver') record.silver += 1;
-          else record.bronze += 1;
-          record.total = record.gold + record.silver + record.bronze;
-        };
-
-        // secondPlace/thirdPlace are declared fields on SportsMatchResult
-        // (since v24.13) — read them directly, no cast needed.
-        if (match.secondPlace || match.thirdPlace) {
-          addMedal(winningTeam, 'gold');
-          if (match.secondPlace && normalizeTeamName(match.secondPlace) !== normalizeTeamName(winningTeam)) {
-            addMedal(match.secondPlace, 'silver');
-          }
-          if (match.thirdPlace && normalizeTeamName(match.thirdPlace) !== normalizeTeamName(winningTeam) && (!match.secondPlace || normalizeTeamName(match.thirdPlace) !== normalizeTeamName(match.secondPlace))) {
-            addMedal(match.thirdPlace, 'bronze');
-          }
-          return;
-        }
-
-        // No places — count the stored medal as before.
-        if (match.medal !== 'gold' && match.medal !== 'silver' && match.medal !== 'bronze') {
-          // v24.16 (E-M3): a finished match with a winner but no medal set
-          // is counted, not silently skipped.
-          unmedaledMatches += 1;
-          return;
-        }
-        addMedal(winningTeam, match.medal);
-      });
-    });
-
-    // Convert to array and sort by Gold, then Silver, then Bronze
-    const tally = Array.from(tallyMap.values()).sort((a, b) => {
-      if (b.gold !== a.gold) return b.gold - a.gold;
-      if (b.silver !== a.silver) return b.silver - a.silver;
-      return b.bronze - a.bronze;
-    });
-    return { tally, finishedMatches, unmedaledMatches };
-  };
-
-  // v24.19 (F6): calculateTally is recomputed only when `events` changes
-  // (it used to run on every render). The function body is unchanged;
-  // the memo reads the current `events` closure whenever it recomputes.
-  const { tally, finishedMatches, unmedaledMatches } = useMemo(() => calculateTally(), [events]);
+  // Big-screen layout: the tally calculation lives in lib/medalTally,
+  // shared verbatim with the Home right rail so both surfaces agree.
+  // v24.19 (F6): recomputed only when `events` changes.
+  const { tally, finishedMatches, unmedaledMatches } = useMemo(
+    () => calculateMedalTally(events),
+    [events],
+  );
 
   // v24.16 (E-M1): tied schools share a rank and the next rank is skipped
   // (1, 2, 2, 4) instead of idx + 1.
@@ -133,7 +50,7 @@ export default function MedalTally() {
   }, [tally]);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-10">
+    <div className="space-y-6 max-w-5xl mx-auto pb-10 xl:max-w-none">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
           <ArrowLeft className="w-4 h-4 text-sky-800" /> နောက်သို့

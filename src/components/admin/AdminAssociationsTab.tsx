@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import InfoTip from '../ui/InfoTip';
 import { collection, addDoc, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -136,8 +137,7 @@ export default function AdminAssociationsTab({ associations, onRefresh }: AdminA
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-extrabold text-slate-800">အမှုဆောင် အဖွဲ့ဝင်များ ({memberFields.length})</h4>
-              <p className="text-xs text-slate-500 mt-0.5">အဖွဲ့ဝင်အနည်းဆုံး ၁ ဦး၏ အမည်နှင့် ရာထူး ဖြည့်ရပါမည် — မဖြည့်လျှင် သိမ်း၍မရပါ။</p>
+              <h4 className="text-sm font-extrabold text-slate-800 flex items-center gap-1">အမှုဆောင် အဖွဲ့ဝင်များ ({memberFields.length}) <InfoTip text="အဖွဲ့ဝင်အနည်းဆုံး ၁ ဦး၏ အမည်နှင့် ရာထူး ဖြည့်ရပါမည် — မဖြည့်လျှင် သိမ်း၍မရပါ။" /></h4>
             </div>
             <button type="button" onClick={() => appendMember({ name: '', role: 'အဖွဲ့ဝင်', school: '', phone: '', viber: '', telegram: '', photoUrl: '' })} className="min-h-[40px] text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1.5 rounded-xl hover:bg-sky-100 transition cursor-pointer">
               + အဖွဲ့ဝင် ထပ်ထည့်ရန်

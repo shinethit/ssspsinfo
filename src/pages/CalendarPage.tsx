@@ -123,7 +123,7 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-10">
+    <div className="space-y-6 max-w-5xl mx-auto pb-10 xl:max-w-none">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-2">
         <h2 className="text-xl font-extrabold text-sky-950 flex items-center gap-2">
           <CalendarIcon className="w-6 h-6 text-sky-600" /> ပွဲနှင့် အခမ်းအနား ပြက္ခဒိန်

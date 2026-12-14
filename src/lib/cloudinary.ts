@@ -135,7 +135,7 @@ export async function uploadImageToCloudinary(
 
   const data = await response.json();
   if (!data.secure_url) {
-    throw new Error('Cloudinary မှ ပုံလိပ်စာ (URL) မရရှိပါ');
+    throw new Error('Cloudinary မှ ပုံလိပ်စာ မရရှိပါ');
   }
 
   return data.secure_url;

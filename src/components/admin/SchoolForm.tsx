@@ -178,9 +178,9 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
             <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-600 mb-1">ကျောင်း အခြေအနေ</label>
               <select {...schoolForm.register('status')} className="w-full p-2.5 border rounded-lg text-sm bg-white focus:border-sky-500 outline-none">
-                <option value="active">🟢 လည်ပတ်ဆဲ (Active)</option>
-                <option value="under_review">🟡 စိစစ်ဆဲ (Under Review)</option>
-                <option value="inactive">⚪ ရပ်နား (Inactive)</option>
+                <option value="active">🟢 လည်ပတ်ဆဲ</option>
+                <option value="under_review">🟡 စိစစ်ဆဲ</option>
+                <option value="inactive">⚪ ရပ်နား</option>
               </select>
             </div>
             {/* v24.13 (F2a): the Paid checkbox is gone — ticking it used to
@@ -192,11 +192,11 @@ export default function SchoolForm({ initialData, isEditing, onCancel, onSubmit,
             <div className="min-w-0 space-y-3 p-3 border rounded-xl bg-slate-50">
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
-                  <label className="block text-sm font-semibold text-slate-600 mb-1">ပညာသင်နှစ် (Academic Year)</label>
+                  <label className="block text-sm font-semibold text-slate-600 mb-1">ပညာသင်နှစ်</label>
                   <input type="text" {...schoolForm.register('feeAcademicYear')} placeholder="ဥပမာ - ၂၀၂၄-၂၀၂၅" className="min-h-[40px] w-full min-w-0 p-2 border rounded-lg text-sm bg-white" />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-sm font-semibold text-slate-600 mb-1">သွင်းသည့် ရက်စွဲ (Payment Date)</label>
+                  <label className="block text-sm font-semibold text-slate-600 mb-1">သွင်းသည့် ရက်စွဲ</label>
                   <input type="date" {...schoolForm.register('feePaidDate')} className="min-h-[40px] w-full min-w-0 p-2 border rounded-lg text-sm bg-white" />
                 </div>
               </div>

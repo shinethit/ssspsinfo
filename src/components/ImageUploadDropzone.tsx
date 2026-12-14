@@ -15,7 +15,7 @@ interface ImageUploadDropzoneProps {
 export default function ImageUploadDropzone({
   value,
   onChange,
-  label = 'ကျောင်း တံဆိပ် / ဓာတ်ပုံ (Logo / Image)',
+  label = 'ကျောင်း တံဆိပ် / ဓာတ်ပုံ',
   helperText = 'ကွန်ပျူတာ/ဖုန်းထဲမှ ပုံဖိုင်ရွေးချယ်တင်သွင်းနိုင်သည် (သို့မဟုတ်) တိုက်ရိုက် URL ရိုက်ထည့်နိုင်သည်',
   folder,
   onOpenSettings,

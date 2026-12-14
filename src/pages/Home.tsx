@@ -29,6 +29,7 @@ import { fetchVisitCounts } from '../lib/pageViews';
 import ShareButton from '../components/ShareButton';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
+import HomeRightRail from '../components/HomeRightRail';
 
 export default function Home() {
   // v24.15 V4: loadError (from DataContext) — a failed Firestore read must
@@ -127,7 +128,13 @@ export default function Home() {
   }, [schools, deferredQuickSearch, selectedZone]);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-8">
+    // Big-screen layout: at xl the page splits into centre (max 680) +
+    // 320 right rail, gap 24, centred. Below xl this is exactly the old
+    // single column — the centre wrapper carries the space-y-6 the root
+    // used to (root space-y would add a margin under the centre),
+    // and the rail is hidden (see RightRail).
+    <div className="max-w-5xl mx-auto pb-8 xl:max-w-none xl:grid xl:grid-cols-[minmax(0,680px)_320px] xl:gap-6 xl:justify-center">
+      <div className="space-y-6 min-w-0">
       {/* 1. HERO & BANNER SECTION — v24.16 (Track A, H-S5): the section is
           NOT overflow-hidden any more (the decorative blobs are clipped by
           their own inner wrapper instead), so the absolute search dropdown
@@ -552,13 +559,15 @@ export default function Home() {
             <p className="text-xs text-emerald-100 leading-snug pt-0.5">
               အကောင့်ကို အသင်း Admin က ဖွင့်ပေးသည် —{' '}
               <Link to="/help" className="font-bold underline hover:text-white">
-                အသုံးပြုနည်း (Help)
+                အသုံးပြုနည်း
               </Link>{' '}
               တွင် ကြည့်ပါ။
             </p>
           )}
         </div>
       </section>
+      </div>
+      <HomeRightRail announcements={announcements} loading={loading} loadError={loadError} />
     </div>
   );
 }

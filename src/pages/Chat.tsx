@@ -11,6 +11,7 @@ import { getAdminSession } from '../lib/adminAuth';
 import { normalizeRole } from '../lib/roles';
 import { confirmDialog } from '../components/ConfirmModal';
 import { toast } from 'sonner';
+import { RightRail, RailCard } from '../components/RightRail';
 
 // v24.16 (E-C1): a few fixed rooms instead of one shared room. Messages are
 // still fetched from the single 'messages' collection and filtered
@@ -212,7 +213,7 @@ const ChatComposer = memo(function ChatComposer({
           <p>
             မက်ဆေ့ခ်ျ ပေးပို့ရန် ကျေးဇူးပြု၍{' '}
             <Link to="/school-login" className="text-sky-800 font-bold underline">
-              အကောင့်ဝင်ပါ (School Login)
+              အကောင့်ဝင်ပါ
             </Link>
           </p>
           <p className="text-xs text-slate-500">
@@ -427,7 +428,12 @@ export default function Chat() {
   }, [user]);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4 w-full">
+    // Big-screen layout: xl centre (max 680) + 320 right rail holding
+    // the room list; below xl exactly the old single column (centre
+    // wrapper carries the space-y-4 the root used to; root
+    // space-y would add a margin under the centre).
+    <div className="max-w-4xl mx-auto w-full xl:max-w-none xl:grid xl:grid-cols-[minmax(0,680px)_320px] xl:gap-6 xl:justify-center">
+      <div className="space-y-4 min-w-0">
       {/* Top Action Bar with Back Button */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button
@@ -458,8 +464,9 @@ export default function Chat() {
         </p>
       </div>
 
-      {/* Room switcher */}
-      <div className="flex gap-2 overflow-x-auto" role="tablist" aria-label="ဆွေးနွေးခန်း">
+      {/* Room switcher — big-screen layout: at xl the room list moves
+          to the right rail (same room state), so the centre tabs hide. */}
+      <div className="flex gap-2 overflow-x-auto xl:hidden" role="tablist" aria-label="ဆွေးနွေးခန်း">
         {CHAT_ROOMS.map(r => (
           <button
             key={r}
@@ -474,7 +481,11 @@ export default function Chat() {
         ))}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col h-[65vh] min-h-[420px] max-h-[700px] overflow-hidden w-full">
+      {/* Big-screen layout: at xl the pane fills the viewport height
+          below header/ticker/heading instead of the 65vh/700px cap;
+          phone/tablet keep h-[65vh] exactly. Input stays pinned by the
+          flex column (message log flex-1 scrolls). */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col h-[65vh] min-h-[420px] max-h-[700px] overflow-hidden w-full xl:h-[calc(100vh-220px)] xl:max-h-none">
         {/* Message Log */}
         <div ref={messagesBoxRef} onScroll={handleMessagesScroll} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 w-full">
           {chatLoading ? (
@@ -532,6 +543,39 @@ export default function Chat() {
             state, so keystrokes no longer re-render the message list. */}
         <ChatComposer user={user} room={room} />
       </div>
+      </div>
+
+      {/* Big-screen layout: xl right rail — room list (ONE room state
+          shared with the centre tabs) + plain-Burmese rules card. */}
+      <RightRail label="ဘေးဘား">
+        <RailCard title="ဆွေးနွေးခန်းများ">
+          <ul className="space-y-1">
+            {CHAT_ROOMS.map((r) => (
+              <li key={r}>
+                <button
+                  type="button"
+                  aria-pressed={room === r}
+                  onClick={() => { setRoom(r); setPageLimit(PAGE_SIZE); }}
+                  className={`w-full text-left px-2.5 py-2.5 rounded-lg text-sm font-bold transition cursor-pointer ${
+                    room === r
+                      ? 'bg-sky-900 text-white'
+                      : 'text-slate-700 hover:bg-sky-50 hover:text-sky-950'
+                  }`}
+                >
+                  {r}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </RailCard>
+        <RailCard title="စည်းကမ်းများ">
+          <ul className="space-y-2 text-sm text-slate-600 leading-relaxed list-disc pl-5">
+            <li>အချင်းချင်း ယဉ်ကျေးစွာ ရေးသား ပြောဆိုပါ။</li>
+            <li>ကိုယ်ရေးကိုယ်တာ အချက်အလက်များ (စကားဝှက် စသည်) မတင်ပါနှင့်။</li>
+            <li>အကြောင်းအရာနှင့် ကိုက်ညီသော ခန်းတွင် ရေးပါ။</li>
+          </ul>
+        </RailCard>
+      </RightRail>
     </div>
   );
 }

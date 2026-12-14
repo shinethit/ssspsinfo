@@ -106,7 +106,7 @@ export default function Gallery() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-10">
+    <div className="space-y-6 max-w-5xl mx-auto pb-10 xl:max-w-none">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
           <ArrowLeft className="w-4 h-4 text-sky-800" /> နောက်သို့
@@ -163,7 +163,7 @@ export default function Gallery() {
           <p className="font-semibold text-sm">ဤအယ်လ်ဘမ်တွင် ဓာတ်ပုံ မရှိသေးပါ</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
           {filteredPhotos.map(photo => {
             const tileDate = shortMyanmarDate(photo.createdAt);
             return (

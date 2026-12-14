@@ -5,6 +5,7 @@ import { db } from '../lib/firebase';
 import { SportsEvent, SportInfo, Athlete } from '../types';
 import { Trophy, Calendar, MapPin, ArrowLeft, Loader2, UserCheck, Shield, Info, Clock } from 'lucide-react';
 import { DEFAULT_SPORTS_TYPES } from '../data/sports';
+import { stripEnParenthetical } from '../lib/displayLabel';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { cleanDialNumber } from '../lib/phoneUtils';
 import { useInAppBack } from '../hooks/useInAppBack';
@@ -81,7 +82,7 @@ export default function Sports() {
     match.scoreA !== '' && match.scoreA != null && match.scoreB !== '' && match.scoreB != null;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-10">
+    <div className="space-y-6 max-w-5xl mx-auto pb-10 xl:max-w-none">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button onClick={goBack} className="inline-flex items-center gap-1.5 px-3 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-sky-950 font-bold text-xs sm:text-sm transition cursor-pointer">
           <ArrowLeft className="w-4 h-4 text-sky-800" /> နောက်သို့
@@ -104,7 +105,7 @@ export default function Sports() {
             onClick={() => setActiveSport(sport)}
             className={`px-4 py-3 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap transition shrink-0 snap-start ${activeSport === sport ? 'bg-sky-900 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}`}
           >
-            {sport}
+            {stripEnParenthetical(sport)}
           </button>
         ))}
       </div>
@@ -134,7 +135,7 @@ export default function Sports() {
             </div>
           ) : filteredEvents.length === 0 ? (
             <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 font-semibold">
-              {activeSport} အတွက် {activeStatus === 'finished' ? 'ပြီးဆုံးပြီး ပွဲစဉ်များ' : 'ပွဲစဉ်များ'} မရှိသေးပါ။
+              {stripEnParenthetical(activeSport)} အတွက် {activeStatus === 'finished' ? 'ပြီးဆုံးပြီး ပွဲစဉ်များ' : 'ပွဲစဉ်များ'} မရှိသေးပါ။
             </div>
           ) : (
             <div className="space-y-4">
@@ -256,7 +257,7 @@ export default function Sports() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-in fade-in">
           <h3 className="font-bold text-lg text-sky-950 border-b pb-2 flex items-center gap-2"><Shield className="w-5 h-5 text-sky-600"/> ဒိုင်နှင့် ကော်မတီဝင်များ</h3>
           {sportInfo?.officials && sportInfo.officials.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
               {sportInfo.officials.map(o => (
                 <div key={o.id} className="bg-slate-50 p-3 rounded-xl border text-sm">
                   <p className="font-bold text-slate-900">{o.name}</p>

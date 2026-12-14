@@ -145,7 +145,7 @@ export default function Help() {
         <div className="mt-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3">
           <Lock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
           <p className="text-sm text-amber-900 leading-relaxed">
-            <span className="font-bold">သတိပြုရန် —</span> ကျောင်းအနေဖြင့် ကြေးငွေနှင့် အခြေအနေ (status) တို့ကို
+            <span className="font-bold">သတိပြုရန် —</span> ကျောင်းအနေဖြင့် ကြေးငွေနှင့် အခြေအနေ တို့ကို
             ပြင်၍မရပါ။ ထိုအချက်အလက်များကို Admin ကသာ ပြင်ဆင်သည်။ တခြားကျောင်းရဲ့ အချက်အလက်ကိုလည်း
             ပြင်၍မရပါ — ကိုယ့်ကျောင်းကိုယ်သာ ပြင်နိုင်သည်။
           </p>
@@ -161,7 +161,7 @@ export default function Help() {
           </div>
           <div>
             <p className="font-bold text-slate-900 text-sm">၂။ User — အကောင့်ရှိသူ (ကျောင်းအကောင့်)</p>
-            <p className="text-sm text-slate-600 leading-relaxed mt-1">Admin က ဖွင့်ပေးသော ကျောင်းအကောင့်ဖြင့် School Login ဝင်ပြီးနောက် ကိုယ့်ကျောင်း၏ ဖုန်း၊ လိပ်စာ၊ မြို့နယ်၊ ဇုန်၊ ကျောင်းသားဦးရေတို့ကို ပြင်နိုင်ပြီး ကိုယ့်ပွဲများကို တင်နိုင်သည်။ တခြားကျောင်း၊ ကြေးငွေ၊ အခြေအနေ (status) တို့ကို ပြင်၍မရပါ။</p>
+            <p className="text-sm text-slate-600 leading-relaxed mt-1">Admin က ဖွင့်ပေးသော ကျောင်းအကောင့်ဖြင့် School Login ဝင်ပြီးနောက် ကိုယ့်ကျောင်း၏ ဖုန်း၊ လိပ်စာ၊ မြို့နယ်၊ ဇုန်၊ ကျောင်းသားဦးရေတို့ကို ပြင်နိုင်ပြီး ကိုယ့်ပွဲများကို တင်နိုင်သည်။ တခြားကျောင်း၊ ကြေးငွေ၊ အခြေအနေ တို့ကို ပြင်၍မရပါ။</p>
           </div>
           <div>
             <p className="font-bold text-slate-900 text-sm">၃။ Moderator</p>
@@ -187,7 +187,7 @@ export default function Help() {
           </div>
           <div>
             <p className="font-bold text-slate-900 text-sm flex gap-2"><LogIn className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" /> အကောင့်လိုချင်လျှင် (သို့) အချက်အလက်မှားနေလျှင် ဘယ်သူ့ကို ဆက်သွယ်ရမလဲ?</p>
-            <p className="text-sm text-slate-600 leading-relaxed mt-1 pl-6">အသင်း၏ Admin ကို ဆက်သွယ်ပါ။ ကျောင်းအကောင့် ဖွင့်ပေးခြင်း၊ အချက်အလက်ပြင်ဆင်ခြင်းတို့ကို Admin က ဆောင်ရွက်ပေးသည်။ အသင်း၏ အမှုဆောင်အဖွဲ့ဝင်များ (EC members) နှင့် ၎င်းတို့၏ ဖုန်းနံပါတ်များကို <Link to="/associations" className="text-sky-700 font-bold underline">အသင်းများ စာမျက်နှာ (Associations)</Link> တွင် ကြည့်နိုင်ပါသည်။</p>
+            <p className="text-sm text-slate-600 leading-relaxed mt-1 pl-6">အသင်း၏ Admin ကို ဆက်သွယ်ပါ။ ကျောင်းအကောင့် ဖွင့်ပေးခြင်း၊ အချက်အလက်ပြင်ဆင်ခြင်းတို့ကို Admin က ဆောင်ရွက်ပေးသည်။ အသင်း၏ အမှုဆောင်အဖွဲ့ဝင်များ နှင့် ၎င်းတို့၏ ဖုန်းနံပါတ်များကို <Link to="/associations" className="text-sky-700 font-bold underline">အသင်းများ စာမျက်နှာ</Link> တွင် ကြည့်နိုင်ပါသည်။</p>
           </div>
         </div>
       </SectionCard>

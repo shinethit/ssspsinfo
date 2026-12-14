@@ -222,7 +222,7 @@ export default function SchoolDetail() {
         <div className="bg-sky-50 border border-sky-200 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs animate-in fade-in">
           <div className="flex items-center gap-2 text-xs font-bold text-sky-950">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>အက်ဒမင် စီမံခန့်ခွဲမှု (Admin Controls):</span>
+            <span>အက်ဒမင် စီမံခန့်ခွဲမှု:</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -259,7 +259,7 @@ export default function SchoolDetail() {
               title="ဤကျောင်းအချက်အလက်ကို ပြင်ဆင်ရန်"
             >
               <Edit2 className="w-3.5 h-3.5" />
-              <span>ပြင်ဆင်ရန် (Edit)</span>
+              <span>ပြင်ဆင်ရန်</span>
             </button>
 
             {/* Delete School Button — ADMIN ONLY (v24.16, C-9.2).
@@ -277,7 +277,7 @@ export default function SchoolDetail() {
               title="ဤကျောင်းကို အပြီးပိုင် ဖျက်ရန်"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>ဖျက်ရန် (Delete)</span>
+              <span>ဖျက်ရန်</span>
             </button>
             </>
             )}
@@ -327,17 +327,17 @@ export default function SchoolDetail() {
               {school.status === 'under_review' ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs">
                   <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                  <span>စိစစ်ဆဲ (Under Review)</span>
+                  <span>စိစစ်ဆဲ</span>
                 </span>
               ) : school.status === 'inactive' ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-300">
                   <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  <span>ယာယီရပ်နား (Inactive)</span>
+                  <span>ယာယီရပ်နား</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>လည်ပတ်ဆဲ (Active)</span>
+                  <span>လည်ပတ်ဆဲ</span>
                 </span>
               )}
               {isCurrentYearPaid(school) ? (
@@ -498,7 +498,7 @@ export default function SchoolDetail() {
               )}
               {school.zone && (
                 <div className="bg-sky-50 p-3 rounded-xl border border-sky-100">
-                  <span className="text-sm text-sky-800 font-medium block">ဇုန် (Zone)</span>
+                  <span className="text-sm text-sky-800 font-medium block">ဇုန်</span>
                   <span className="font-extrabold text-sky-950 text-sm mt-0.5 block">{school.zone}</span>
                 </div>
               )}
@@ -511,7 +511,7 @@ export default function SchoolDetail() {
           {/* Founder */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
             <h3 className="font-bold text-sky-900 border-b border-slate-100 pb-2 text-sm flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-500"></span> တည်ထောင်သူ (Founder)
+              <span className="w-2 h-2 rounded-full bg-amber-500"></span> တည်ထောင်သူ
             </h3>
             <p className="text-base font-semibold text-slate-900">{school.founderName || 'မဖော်ပြထားပါ'}</p>
             {(() => {
@@ -532,7 +532,7 @@ export default function SchoolDetail() {
           {/* Administrator / Principal */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
             <h3 className="font-bold text-sky-900 border-b border-slate-100 pb-2 text-sm flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-indigo-500"></span> စီမံအုပ်ချုပ်သူ (Principal)
+              <span className="w-2 h-2 rounded-full bg-indigo-500"></span> စီမံအုပ်ချုပ်သူ
             </h3>
             <p className="text-base font-semibold text-slate-900">{school.adminName || 'မဖော်ပြထားပါ'}</p>
             {(() => {

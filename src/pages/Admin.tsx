@@ -195,7 +195,7 @@ export default function Admin() {
   // so a NEW account can then be created. The old Auth account itself
   // must still be removed in Firebase Console > Authentication.
   const handleUnlinkSchoolAccount = async (school: School) => {
-    if (!(await confirmDialog(`"${school.name}" ၏ အကောင့်ချိတ်ဆက်မှုကို ဖြုတ်မည်လား? ဖြုတ်ပြီးလျှင် အကောင့်အသစ် ထပ်ဖွင့်နိုင်ပါသည်။ သတိပြုရန် — အကောင့်အဟောင်း (Auth) ကိုယ်တိုင်ကိုတော့ Firebase Console > Authentication တွင် သီးခြား ဖျက်ရပါမည်။`))) return;
+    if (!(await confirmDialog(`"${school.name}" ၏ အကောင့်ချိတ်ဆက်မှုကို ဖြုတ်မည်လား? ဖြုတ်ပြီးလျှင် အကောင့်အသစ် ထပ်ဖွင့်နိုင်ပါသည်။ သတိပြုရန် — အကောင့်အဟောင်း ကိုယ်တိုင်ကိုတော့ Firebase Console > Authentication တွင် သီးခြား ဖျက်ရပါမည်။`))) return;
     try {
       await updateDoc(doc(db, 'schools', school.id), { authUid: deleteField(), accountEmail: deleteField(), updatedAt: new Date().toISOString() });
       await recordAuditLog({ action: 'update', entityType: 'school', entityId: school.id, entityName: school.name, details: `ကျောင်းအကောင့် ချိတ်ဆက်မှု ဖြုတ်ခြင်း (${school.accountEmail || school.authUid || ''}) — အကောင့်အသစ် ထပ်ဖွင့်နိုင်ပြီ` });
@@ -495,15 +495,15 @@ export default function Admin() {
     { id: 'announcements', label: 'ကြေညာချက်များ', icon: FileText, show: canAccess.announcements },
     { id: 'associations', label: 'အသင်းအဖွဲ့များ', icon: Building2, show: canAccess.associations },
     { id: 'levels', label: 'ကျောင်းအဆင့်များ', icon: Layers, show: canAccess.levels },
-    { id: 'tickers', label: 'စာတန်းပြေး (Ticker)', icon: Megaphone, show: canAccess.tickers },
-    { id: 'events', label: 'ပွဲစဉ်များ (Events)', icon: Calendar, show: canAccess.events },
+    { id: 'tickers', label: 'စာတန်းပြေး', icon: Megaphone, show: canAccess.tickers },
+    { id: 'events', label: 'ပွဲစဉ်များ', icon: Calendar, show: canAccess.events },
     { id: 'sports', label: 'အားကစားပြိုင်ပွဲ', icon: Trophy, show: canAccess.sports },
     { id: 'documents', label: 'စာရွက်စာတမ်းများ', icon: FolderOpen, show: canAccess.documents },
-    { id: 'gallery', label: 'ဓာတ်ပုံများ (Gallery)', icon: Images, show: canAccess.gallery },
-    { id: 'finance', label: 'ငွေစာရင်း (Finance)', icon: Coins, show: canAccess.finance },
+    { id: 'gallery', label: 'ဓာတ်ပုံများ', icon: Images, show: canAccess.gallery },
+    { id: 'finance', label: 'ငွေစာရင်း', icon: Coins, show: canAccess.finance },
     { id: 'requests', label: 'တောင်းဆိုမှုများ', icon: Mail, show: true },
     { id: 'accounts', label: 'အကောင့် စီမံခန့်ခွဲမှု', icon: UserCog, show: canAccess.accounts },
-    { id: 'audit_logs', label: 'မှတ်တမ်း (Audit Logs)', icon: History, show: canAccess.audit_logs },
+    { id: 'audit_logs', label: 'မှတ်တမ်း', icon: History, show: canAccess.audit_logs },
     { id: 'backup', label: 'အရန်သိမ်း / Cloud', icon: HardDriveDownload, show: canAccess.backup },
     { id: 'data', label: 'ဒေတာ', icon: BarChart3, show: canAccess.data },
   ];
@@ -527,7 +527,11 @@ export default function Admin() {
           instead of the bar sticking. The whole page scrolls as one now. */}
       <div className="flex-1 lg:pl-72 flex flex-col min-w-0">
         <main className="p-4 sm:p-6 lg:p-8 flex-1">
-          <div className="max-w-6xl mx-auto space-y-6">
+          {/* Big-screen layout: centre cap rises 1152 -> 1280 at xl so
+              tables breathe. NO right rail here — this page already has
+              its own docked 288px rail (lg:pl-72 above); phone/tablet
+              widths are unchanged. */}
+          <div className="max-w-6xl mx-auto space-y-6 xl:max-w-[1280px]">
 
             {/* v24.16 (C-1.5): a failed fetch shows this instead of an
                 empty list that looks like "no data". */}

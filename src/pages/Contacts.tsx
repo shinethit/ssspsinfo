@@ -41,7 +41,8 @@ import {
   UnifiedSchoolLevel,
   isSchoolInLevel,
 } from '../lib/schoolLevels';
-import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
+import { ZONE_FILTER_OPTIONS, isSchoolInZone, countSchoolsByZone } from '../constants';
+import { RightRail, RailCard } from '../components/RightRail';
 
 export type SortOption = 'category_name' | 'name_asc' | 'name_desc' | 'newest' | 'oldest';
 
@@ -928,8 +929,22 @@ export default function Contacts() {
     }
   }, [listTotalPages, currentPage]);
 
+  // Big-screen layout: xl right-rail zone counts (existing helper).
+  const railZoneCounts = useMemo(() => countSchoolsByZone(schools), [schools]);
+
   return (
-    <div className="space-y-6 max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-hidden">
+    // Big-screen layout: Contacts is a wide view — at xl the centre is
+    // fluid (1fr) beside the 320 right rail; below xl exactly the old
+    // single column (centre wrapper carries the space-y-6 the
+    // root used to; root space-y would add a margin under the
+    // centre). Note: the
+    // school list is full-width rows, not a card grid — the md:grid-
+    // cols-2 grids in this file are the per-row phone lists.
+    // overflow-x-hidden -> overflow-x-clip: 'hidden' makes this root a
+    // scroll container and traps the sticky rail (v24.11 lesson);
+    // 'clip' stops horizontal overflow identically on phones.
+    <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
+      <div className="space-y-6 min-w-0">
       {/* 1. Page Header & Actions (Compact with Back button) */}
       <div className="flex items-center justify-between gap-2.5 pb-2 border-b border-slate-200/80">
         <div className="flex items-center gap-2 min-w-0">
@@ -1473,6 +1488,63 @@ export default function Contacts() {
           </div>
         </div>
       )}
+      </div>
+
+      {/* Big-screen layout: xl right rail — zone filter with counts.
+          ONE state (selectedZone) shared with the centre filter: picking
+          a zone here filters the centre list, and the centre control
+          shows the same selection. */}
+      <RightRail label="ဘေးဘား">
+        <RailCard title="ဇုန်အလိုက် စစ်ထုတ်ရန်">
+          <ul className="space-y-1">
+            {ZONE_FILTER_OPTIONS.map((opt) => {
+              const isSelected = selectedZone === opt.value;
+              return (
+                <li key={opt.value}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectZone(opt.value)}
+                    aria-pressed={isSelected}
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-sky-900 text-white'
+                        : 'text-slate-700 hover:bg-sky-50 hover:text-sky-950'
+                    }`}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    <span
+                      className={`shrink-0 text-xs font-bold px-1.5 py-0.5 rounded-full ${
+                        isSelected ? 'bg-sky-700 text-sky-100' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {loading || loadError ? '—' : toBurmeseNumber(railZoneCounts[opt.value] ?? 0)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </RailCard>
+        <RailCard title="ဆက်စပ် စာမျက်နှာများ">
+          <ul className="space-y-1">
+            <li>
+              <Link to="/associations" className="block px-2.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-950 transition">
+                မြို့နယ်အသင်းများ
+              </Link>
+            </li>
+            <li>
+              <Link to="/dashboard" className="block px-2.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-950 transition">
+                ဒက်ရှ်ဘုတ် (စာရင်းအင်း)
+              </Link>
+            </li>
+            <li>
+              <Link to="/announcements" className="block px-2.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-950 transition">
+                ကြေညာချက်များ
+              </Link>
+            </li>
+          </ul>
+        </RailCard>
+      </RightRail>
     </div>
   );
 }

@@ -132,7 +132,7 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">ဇုန် သတ်မှတ်ချက် (Optional)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">ဇုန် သတ်မှတ်ချက် (မထည့်လည်းရ)</label>
             <select {...announcementForm.register('zone')} className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
               <option value="">ဇုန်အားလုံးနှင့် သက်ဆိုင်သည်</option>
               {ZONE_FILTER_OPTIONS.filter(z => z.value !== 'all').map(z => <option key={z.value} value={z.value}>{z.label}</option>)}
@@ -144,7 +144,7 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
             {formErrors.body && <p className="text-xs text-rose-600 font-semibold mt-1">{String(formErrors.body.message)}</p>}
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">ပူးတွဲဖိုင် / ပုံ (Image or Link)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">ပူးတွဲဖိုင် (ပုံ သို့မဟုတ် လင့်ခ်)</label>
             <ImageUploadDropzone value={announcementForm.watch('attachmentUrl') || ''} onChange={(url) => announcementForm.setValue('attachmentUrl', url)} onOpenSettings={handleOpenCloudinarySettings} />
             <input {...announcementForm.register('attachmentUrl')} placeholder="သို့မဟုတ် ပုံ/ဖိုင် Link တိုက်ရိုက်ထည့်ရန်..." className="min-h-[40px] w-full mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none" />
           </div>

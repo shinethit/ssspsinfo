@@ -120,12 +120,12 @@ export function mapFirebaseAuthError(errorCode: string): string {
       return 'ဤ email ကို အခြားအကောင့်က သုံးထားပြီးဖြစ်သည်';
     case 'permission-denied':
     case 'auth/permission-denied':
-      return 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ (Permission Denied)။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
+      return 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
     case 'auth/not-an-admin':
-      return 'ဤအကောင့်သည် စနစ်တွင် အက်ဒမင် (Admin) အဖြစ် ခွင့်ပြုချက် ရရှိထားခြင်း မရှိသေးပါ';
+      return 'ဤအကောင့်သည် စနစ်တွင် အက်ဒမင် အဖြစ် ခွင့်ပြုချက် ရရှိထားခြင်း မရှိသေးပါ';
     default:
       if (typeof errorCode === 'string' && errorCode.includes('permission-denied')) {
-        return 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ (Permission Denied)။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
+        return 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
       }
       return 'အကောင့်ဝင်ရောက်ရာတွင် အမှားဖြစ်ပွားပါသည် (' + errorCode + ')';
   }
@@ -148,7 +148,7 @@ export async function verifyAdminCredentials(
     return { success: false, error: 'Admin Email ဖြည့်သွင်းပေးပါ' };
   }
   if (!cleanPass) {
-    return { success: false, error: 'စကားဝှက် (Password) ထည့်သွင်းပေးပါ' };
+    return { success: false, error: 'စကားဝှက် ထည့်သွင်းပေးပါ' };
   }
 
   try {
@@ -204,7 +204,7 @@ export async function verifyAdminCredentials(
         errorCode: 'auth/not-an-admin',
         uid: user.uid,
         email: user.email || cleanEmail,
-        error: `ဤအကောင့် (${user.email || cleanEmail}) သည် စနစ်တွင် အက်ဒမင် (Admin) အဖြစ် ခွင့်ပြုချက် ရရှိထားခြင်း မရှိသေးပါ`,
+        error: `ဤအကောင့် (${user.email || cleanEmail}) သည် စနစ်တွင် အက်ဒမင် အဖြစ် ခွင့်ပြုချက် ရရှိထားခြင်း မရှိသေးပါ`,
       };
     }
 
@@ -230,7 +230,7 @@ export async function verifyAdminCredentials(
         errorCode: 'auth/not-an-admin',
         uid: user.uid,
         email: user.email || cleanEmail,
-        error: `ဤအကောင့် (${user.email || cleanEmail}) သည် စနစ်တွင် အက်ဒမင် (Admin) အဖြစ် ခွင့်ပြုချက် ရရှိထားခြင်း မရှိသေးပါ`,
+        error: `ဤအကောင့် (${user.email || cleanEmail}) သည် စနစ်တွင် အက်ဒမင် အဖြစ် ခွင့်ပြုချက် ရရှိထားခြင်း မရှိသေးပါ`,
       };
     }
 

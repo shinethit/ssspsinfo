@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useDeferredValue } from 'react';
+import InfoTip from '../ui/InfoTip';
 import { deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
 import { db, auth, firebaseConfig } from '../../lib/firebase';
 import { initializeApp, deleteApp } from 'firebase/app';
@@ -196,9 +197,7 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col max-h-[650px]">
         <div className="p-5 border-b border-slate-100">
-          <h3 className="font-extrabold text-lg text-slate-900">ကျောင်း (User) အကောင့်များ ({schools.length})</h3>
-          <p className="text-xs text-slate-500 mt-0.5">ကျောင်းကိုယ်စားပြု Login ဝင်ရောက်နိုင်မည့် အကောင့်များ</p>
-          <p className="text-xs text-slate-500 mt-1">အကောင့်ချိတ်ဆက်မှု ဖြုတ်လိုက်လျှင် အကောင့်အသစ် ထပ်ဖွင့်နိုင်ပါသည် — အကောင့်အဟောင်းကိုယ်တိုင်ကိုတော့ Firebase Console &gt; Authentication တွင် ဖျက်ရပါမည်။</p>
+          <h3 className="font-extrabold text-lg text-slate-900 flex items-center gap-1">ကျောင်းအကောင့်များ ({schools.length}) <InfoTip text="ကျောင်းကိုယ်စားပြု Login ဝင်ရောက်နိုင်မည့် အကောင့်များ။ အကောင့်ချိတ်ဆက်မှု ဖြုတ်လိုက်လျှင် အကောင့်အသစ် ထပ်ဖွင့်နိုင်ပါသည် — အကောင့်အဟောင်းကိုယ်တိုင်ကိုတော့ Firebase Console > Authentication တွင် ဖျက်ရပါမည်။" /></h3>
           <input
             type="text"
             value={schoolAccountSearch}

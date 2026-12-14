@@ -84,7 +84,7 @@ export default function Login() {
       return;
     }
     if (!cleanPass) {
-      setLoginError('စကားဝှက် (Password) ရိုက်ထည့်ပေးပါ');
+      setLoginError('စကားဝှက် ရိုက်ထည့်ပေးပါ');
       return;
     }
 
@@ -123,9 +123,9 @@ export default function Login() {
       if (err?.code === 'auth/invalid-credential' || err?.code === 'invalid-credential') {
         errMsg = 'အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်။ ပြန်လည်စစ်ဆေးပါ။';
       } else if (err?.code === 'permission-denied' || err?.code === 'auth/permission-denied' || err?.code?.includes('permission-denied')) {
-        errMsg = 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ (Permission Denied)။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
+        errMsg = 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
       } else if (err?.code === 'auth/not-an-admin') {
-        errMsg = 'ဤအကောင့်သည် စနစ်တွင် အက်ဒမင် (Admin) အဖြစ် ခွင့်ပြုချက် မရှိသေးပါ';
+        errMsg = 'ဤအကောင့်သည် စနစ်တွင် အက်ဒမင် အဖြစ် ခွင့်ပြုချက် မရှိသေးပါ';
       }
       setLoginError(errMsg);
       // v24.16 (F15): inline error only — no duplicate toast.
@@ -165,7 +165,7 @@ export default function Login() {
       if (err?.code === 'auth/invalid-credential' || err?.code === 'invalid-credential') {
         errMsg = 'အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်။ ပြန်လည်စစ်ဆေးပါ။';
       } else if (err?.code === 'permission-denied' || err?.code === 'auth/permission-denied' || err?.code?.includes('permission-denied')) {
-        errMsg = 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ (Permission Denied)။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
+        errMsg = 'အချက်အလက်များ ဖတ်ရှုခွင့် ခွင့်ပြုချက် မရှိပါ။ စနစ်စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။';
       }
       setSetupError(errMsg);
     } finally {
@@ -192,7 +192,7 @@ export default function Login() {
           <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl mx-auto flex items-center justify-center border border-white/20 shadow-inner mb-3">
             <ShieldCheck className="w-8 h-8 text-sky-200" />
           </div>
-          <h2 className="text-xl font-bold tracking-tight">Admin Portal Login</h2>
+          <h2 className="text-xl font-bold tracking-tight">အက်ဒမင် အကောင့်ဝင်ရန်</h2>
           <p className="text-xs text-sky-200/80 mt-1">
             ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း
           </p>
@@ -354,14 +354,14 @@ export default function Login() {
                 className="w-full bg-gradient-to-r from-sky-800 via-sky-900 to-indigo-950 hover:from-sky-900 hover:to-indigo-900 text-white font-bold py-3.5 px-4 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer text-sm disabled:opacity-60"
               >
                 <KeyRound className="w-4 h-4" />
-                <span>{isSubmitting ? 'စစ်ဆေးနေပါသည်...' : 'Admin ဝင်မည် (Login)'}</span>
+                <span>{isSubmitting ? 'စစ်ဆေးနေပါသည်...' : 'Admin ဝင်မည်'}</span>
               </button>
 
               {/* Password Assistance Box */}
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-sm text-slate-600">
                 <div className="flex items-center gap-1.5 font-bold text-slate-800">
                   <HelpCircle className="w-4 h-4 text-sky-700" />
-                  <span>စကားဝှက် အကူအညီ (Password Assistance)</span>
+                  <span>စကားဝှက် အကူအညီ</span>
                 </div>
                 <p className="leading-relaxed text-sm text-slate-600">
                   • စနစ်တွင် ခွင့်ပြုထားသော Admin အကောင့်၏ Email နှင့် စကားဝှက်ဖြင့် လုံခြုံစွာ Login ဝင်ရောက်နိုင်ပါသည်။
@@ -391,7 +391,7 @@ export default function Login() {
               <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-1">
                 <div className="flex items-center gap-2 font-bold text-sky-950 text-sm">
                   <KeyRound className="w-4 h-4 text-sky-700" />
-                  <span>စကားဝှက် ပြန်လည်ရယူခြင်း (Reset Password)</span>
+                  <span>စကားဝှက် ပြန်လည်ရယူခြင်း</span>
                 </div>
                 <p className="text-sm text-sky-800 leading-relaxed">
                   အောက်ပါ အကွက်တွင် အက်ဒမင် အီးမေးလ်လိပ်စာကို ထည့်သွင်းပေးပါ။ စကားဝှက် အသစ် ပြောင်းလဲသတ်မှတ်နိုင်သော လင့်ခ်ကို အီးမေးလ်သို့ ပေးပို့ပေးပါမည်။
@@ -428,7 +428,7 @@ export default function Login() {
                   onClick={() => setShowPasswordSetup(false)}
                   className="flex-1 py-3 px-4 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                 >
-                  မလုပ်တော့ပါ (Cancel)
+                  မလုပ်တော့ပါ
                 </button>
                 <button
                   type="submit"

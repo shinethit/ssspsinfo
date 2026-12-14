@@ -105,10 +105,10 @@ describe('residuals wiring (K2/R2/K3 + chat index)', () => {
   it('K3: Force Update is reachable from AdminNavigation and the site sidebar', () => {
     const admin = readRepoFile('src/components/admin/AdminNavigation.tsx');
     expect(admin).toContain('openForceUpdate');
-    expect(admin).toContain('Force Update');
+    expect(admin).toContain('Update စစ်ဆေးရန်');
     const layout = readRepoFile('src/components/Layout.tsx');
     expect(layout).toContain('openForceUpdate');
-    expect(layout).toContain('Force Update');
+    expect(layout).toContain('Update စစ်ဆေးရန်');
   });
 
   it('K2: phone search button is icon-only (no phone label span)', () => {
