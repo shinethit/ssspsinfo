@@ -8,9 +8,27 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.25',
+    version: 'v24.26',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
     isLatest: true,
+    title: 'v24.26 — နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း',
+    changes: [
+      { type: 'feat', text: 'နိုင်ငံတစ်ဝန်း တရားဝင် ခွင့်ပြုချက်ရ ကိုယ်ပိုင်ကျောင်းစာရင်း (၂၀၂၆–၂၀၂၇) ကို သီးသန့်စာမျက်နှာအဖြစ် ထည့်သွင်းထားပါသည် — အကောင့်မဝင်ဘဲ လူတိုင်း ကြည့်ရှုနိုင်ပြီး အသင်းဝင်ကျောင်းစာရင်းနှင့် မရောပါ။' },
+      { type: 'feat', text: 'အစိုးရသင်ရိုး ကျောင်း (၁,၇၄၉) နှင့် နိုင်ငံတကာသင်ရိုး ကျောင်း (၂၇၁) ကို သင်ရိုးအလိုက် သီးသန့် ခွဲခြား ကြည့်ရှုနိုင်ပါသည်။' },
+      { type: 'feat', text: 'ကျောင်းအမည်၊ လိပ်စာ၊ မြို့နယ်ဖြင့် ရှာဖွေနိုင်ပြီး တိုင်း/ပြည်နယ်၊ မြို့နယ်၊ ကျောင်းအဆင့်အလိုက် စစ်ထုတ်နိုင်ပါသည်။' },
+      { type: 'feat', text: 'ပိတ်သိမ်းနှင့် ပိတ်သိမ်းခွင့်ပြု ကျောင်းစာရင်းကို သီးသန့် တက်ဘ်ဖြင့် ဖော်ပြထားပြီး ခွင့်ပြုကျောင်းစာရင်းနှင့် မရောပါ။' },
+      { type: 'improve', text: 'သင်ရိုးအလိုက် စာရင်း၏ အရင်းအမြစ်နှင့် သတိပြုရန်အချက်များကို စာမျက်နှာပေါ်တွင် ဖော်ပြထားပါသည်။' },
+      { type: 'feat', text: 'The nationwide list of officially approved private schools (2026-2027) is now on its own page — everyone can view it without signing in, and it is kept separate from the member-school list.' },
+      { type: 'feat', text: 'Government-curriculum schools (1,749) and international-curriculum schools (271) can be viewed separately by curriculum.' },
+      { type: 'feat', text: 'Search by school name, address or township, and filter by region/state, township and school level.' },
+      { type: 'feat', text: 'Closed and closure-permitted schools are shown on a separate tab and never mixed into the approved list.' },
+      { type: 'improve', text: 'The source of each curriculum list and its caveats are shown on the page.' },
+    ],
+  },
+  {
+    version: 'v24.25',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
+    isLatest: false,
     title: 'v24.25 — Excel ဖိုင်ဖြင့် ရှိပြီးသားကျောင်းများ Update လုပ်နိုင်ခြင်း',
     changes: [
       { type: 'feat', text: 'Excel ဖိုင်တင်ပြီး ရှိပြီးသားကျောင်းများ၏ ကျောင်းအဆင့်၊ လိပ်စာ၊ မြို့နယ်၊ မြို့နှင့် ဇုန်ကို တစ်ခါတည်း Update လုပ်နိုင်ပါပြီ — ကျောင်းအမည်တူတဲ့ ကျောင်းကိုပဲ ပြင်ပြီး ကျောင်းအသစ် မထည့်ပါ။' },

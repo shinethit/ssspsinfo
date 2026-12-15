@@ -134,6 +134,7 @@ export default function Layout() {
     { to: '/gallery', label: 'ဓာတ်ပုံများ', icon: Images },
     { to: '/associations', label: 'အသင်းများ', icon: Building2 },
     { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ', icon: Users },
+    { to: '/nationwide-schools', label: 'နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း', icon: SchoolIcon },
     { to: '/chat', label: 'Chat ဆွေးနွေးခန်း', icon: MessageSquare },
     // v24.7: School Login / Portal was only linked from inside the Help
     // page, so schools had to know the URL. It now has a menu item.

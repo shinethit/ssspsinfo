@@ -34,6 +34,8 @@ interface AdminSchoolManagerProps {
   onCleanDuplicates: () => void;
   onExcelUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onExcelMergeUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onAddressFill?: () => void;
+  isFillingAddress?: boolean;
   isUploadingExcel: boolean;
   isMergingExcel: boolean;
   excelUploadState: any;
@@ -42,7 +44,7 @@ interface AdminSchoolManagerProps {
 
 export default function AdminSchoolManager({
   role, schools, schoolLevels, onEdit, onDelete, onToggleFee, onUpdateStatus, 
-  onCreateAccount, onOpenExcel, onExportExcel, onCleanDuplicates, onExcelUpload, onExcelMergeUpload,
+  onCreateAccount, onOpenExcel, onExportExcel, onCleanDuplicates, onExcelUpload, onExcelMergeUpload, onAddressFill, isFillingAddress,
   isUploadingExcel, isMergingExcel, excelUploadState, canDelete = true
 }: AdminSchoolManagerProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -365,12 +367,25 @@ export default function AdminSchoolManager({
               <Upload className="w-4 h-4" /> Excel ဖိုင်ဖြင့် အစုလိုက်တင်မည်
               <input type="file" accept=".xlsx, .xls" className="hidden" onChange={onExcelUpload} />
             </label>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex flex-wrap items-center gap-1 max-w-full">
               <label className={`bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-emerald-800 transition flex items-center gap-2 shadow-xs ${isMergingExcel ? 'opacity-60 pointer-events-none' : 'cursor-pointer'}`}>
                 <Upload className="w-4 h-4" /> ရှိပြီးသားကျောင်းများ Update လုပ်မည်
                 <input type="file" accept=".xlsx, .xls" className="hidden" onChange={onExcelMergeUpload} disabled={isMergingExcel} />
               </label>
               <InfoTip text="Excel ဖိုင်ထဲက ကျောင်းအမည်နှင့် တူတဲ့ ရှိပြီးသားကျောင်းကိုပဲ Update လုပ်ပါတယ် — ကျောင်းအသစ် မထည့်ပါ။ ကျောင်းအဆင့်၊ လိပ်စာ၊ မြို့နယ်၊ မြို့၊ ဇုန် ဆိုတဲ့ အချက် (၅) မျိုးပဲ ပြောင်းပြီး အကွက်လွတ်ထားရင် ရှိပြီးသားအတိုင်း ထားပါတယ်။ နှစ်စဉ်ကြေး အချက်အလက်တွေကို လုံးဝ မထိပါ။ မလုပ်ခင် ပြောင်းမယ့်စာရင်းကို အရင်ပြပြီး အတည်ပြုမှသာ သိမ်းပါတယ်။" />
+              {role === 'admin' && onAddressFill && (
+                <>
+                  <button
+                    type="button"
+                    onClick={onAddressFill}
+                    disabled={isFillingAddress}
+                    className="bg-sky-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-sky-800 transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-60"
+                  >
+                    <MapPin className="w-4 h-4" /> နိုင်ငံတစ်ဝန်း စာရင်းမှ လိပ်စာများ ဖြည့်မည်
+                  </button>
+                  <InfoTip text="နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း (၂၀၂၆–၂၀၂၇) မှ ရှမ်းတောင် ကျောင်းများ၏ လိပ်စာ၊ မြို့နယ်၊ မြို့ အကွက်လွတ်များကိုသာ ဖြည့်ပါတယ် — ရှိပြီးသား တန်ဖိုးကို လုံးဝ မပြောင်းဘဲ ကွဲလွဲရင် စာရင်းပြပြီး ထားခဲ့ပါတယ်။ ကျောင်းအသစ် မထည့်ပါ၊ နှစ်စဉ်ကြေးနှင့် အခြားအချက်တွေကို မထိပါ။ မလုပ်ခင် ဖြည့်မယ့်စာရင်းကို အရင်ပြပြီး အတည်ပြုမှသာ သိမ်းပါတယ်။" />
+                </>
+              )}
             </span>
           </div>
           {isUploadingExcel && (

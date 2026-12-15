@@ -26,6 +26,8 @@ import { planExcelMerge, buildMergePayload, type ExcelMergePlan } from '../lib/e
 import SchoolForm from '../components/admin/SchoolForm';
 import AdminSchoolManager from '../components/admin/AdminSchoolManager';
 import ExcelMergePreview from '../components/admin/ExcelMergePreview';
+import AddressUpdatePreview from '../components/admin/AddressUpdatePreview';
+import type { AddressUpdatePlan } from '../lib/addressUpdate';
 import AdminEventManager from '../components/admin/AdminEventManager';
 import AdminFinanceManager from '../components/admin/AdminFinanceManager';
 import AdminSportsManager from '../components/admin/AdminSportsManager';
@@ -133,6 +135,11 @@ export default function Admin() {
   const [mergePreview, setMergePreview] = useState<{ fileName: string; plan: ExcelMergePlan } | null>(null);
   const [isReadingMergeFile, setIsReadingMergeFile] = useState(false);
   const [isApplyingMerge, setIsApplyingMerge] = useState(false);
+  // v24.26: Admin address fill from the bundled nationwide-list match
+  // table. Admin-only (stricter than the moderator update rule): the
+  // button is hidden for moderators and the handler re-checks the role.
+  const [addressPreview, setAddressPreview] = useState<AddressUpdatePlan | null>(null);
+  const [isApplyingAddress, setIsApplyingAddress] = useState(false);
   const [excelUploadState, setExcelUploadState] = useState<any>({ status: 'idle', fileName: '', stageText: '', progressPercent: 0 });
 
   const [schoolAccountModal, setSchoolAccountModal] = useState<School | null>(null);
@@ -564,6 +571,58 @@ export default function Admin() {
     }
   };
 
+  // v24.26: address fill-empty-only from the bundled match table. The
+  // table + planning logic load on demand (dynamic import) so they stay
+  // out of the main/Admin chunks until the button is used. Preview
+  // first; writes only after confirmation, through updateSchool.
+  const handleOpenAddressFill = async () => {
+    if (role !== 'admin' || !sessionResolved || isApplyingAddress) return;
+    try {
+      const [{ ADDRESS_MATCH_ROWS }, { decodeAddressMatchRows, planAddressUpdate }] =
+        await Promise.all([
+          import('../data/addressMatchTable'),
+          import('../lib/addressUpdate'),
+        ]);
+      setAddressPreview(planAddressUpdate(decodeAddressMatchRows(ADDRESS_MATCH_ROWS), schools));
+    } catch (err) {
+      toast.error('လိပ်စာစာရင်း ဖတ်ရာတွင် အမှားဖြစ်ပွားပါသည်');
+    }
+  };
+
+  const handleConfirmAddressFill = async () => {
+    if (!addressPreview || isApplyingAddress || role !== 'admin') return;
+    const plan = addressPreview;
+    setIsApplyingAddress(true);
+    const { buildAddressPayload } = await import('../lib/addressUpdate');
+    let filledSchools = 0;
+    let filledFields = 0;
+    const failedNames: string[] = [];
+    for (const item of plan.willFill) {
+      try {
+        await updateSchool(item.schoolId, buildAddressPayload(item) as Partial<School>);
+        filledSchools++;
+        filledFields += item.fills.length;
+      } catch (err) {
+        failedNames.push(item.schoolName);
+      }
+    }
+    if (filledSchools > 0) {
+      await recordAuditLog({
+        action: 'update',
+        entityType: 'school',
+        details: `နိုင်ငံတစ်ဝန်း စာရင်းမှ လိပ်စာဖြည့်ခြင်း — ကျောင်း (${filledSchools}) ကျောင်း၊ အချက် (${filledFields}) ခု၊ ကျော်ထား (${plan.skipIdentical.length + plan.notFound.length})၊ ကွဲလွဲမှု (${plan.conflictOnly.length})၊ ကိုယ်တိုင်စစ်ဆေးရန် (${plan.manual.length})${failedNames.length > 0 ? ` — မအောင်မြင်သော ကျောင်း: ${failedNames.join(', ')}` : ''}`,
+      });
+    }
+    setIsApplyingAddress(false);
+    setAddressPreview(null);
+    fetchSchools();
+    if (failedNames.length > 0) {
+      toast.error(`လိပ်စာဖြည့်ခြင်း — (${filledSchools}) ကျောင်း အောင်မြင်ပြီး၊ (${failedNames.length}) ကျောင်း မအောင်မြင်ပါ: ${failedNames.slice(0, 5).join(', ')}${failedNames.length > 5 ? '…' : ''} — ပြန်နှိပ်ပြီး ထပ်စမ်းနိုင်ပါသည်`);
+    } else {
+      toast.success(`လိပ်စာဖြည့်ပြီးပါပြီ — ကျောင်း (${filledSchools}) ကျောင်း၊ အချက် (${filledFields}) ခု (ကျော်ထား ${plan.skipIdentical.length + plan.notFound.length}၊ ကွဲလွဲမှု ${plan.conflictOnly.length}၊ ကိုယ်တိုင်စစ်ဆေးရန် ${plan.manual.length})`);
+    }
+  };
+
   const navItems: AdminNavItem[] = [
     { id: 'dashboard', label: 'ဒက်ရှ်ဘုတ်', icon: LayoutDashboard, show: true },
     { id: 'schools', label: 'ကျောင်းများ', icon: SchoolIcon, show: canAccess.schools },
@@ -652,6 +711,8 @@ export default function Admin() {
                 onCleanDuplicates={handleCleanDuplicateSchools}
                 onExcelUpload={handleExcelUpload}
                 onExcelMergeUpload={handleExcelMergeUpload}
+                onAddressFill={role === 'admin' && sessionResolved ? handleOpenAddressFill : undefined}
+                isFillingAddress={isApplyingAddress}
                 isUploadingExcel={isUploadingExcel}
                 isMergingExcel={isReadingMergeFile || isApplyingMerge}
                 excelUploadState={excelUploadState}
@@ -745,6 +806,16 @@ export default function Admin() {
           applying={isApplyingMerge}
           onCancel={() => { if (!isApplyingMerge) setMergePreview(null); }}
           onConfirm={handleConfirmExcelMerge}
+        />
+      )}
+
+      {/* Modal: address fill preview (v24.26, Admin only) */}
+      {addressPreview && role === 'admin' && (
+        <AddressUpdatePreview
+          plan={addressPreview}
+          applying={isApplyingAddress}
+          onCancel={() => { if (!isApplyingAddress) setAddressPreview(null); }}
+          onConfirm={handleConfirmAddressFill}
         />
       )}
 
