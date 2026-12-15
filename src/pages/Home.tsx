@@ -18,8 +18,7 @@ import {
   GraduationCap,
   FileText,
   MapPin,
-  Trophy,
-  Medal,
+  School as SchoolIcon,
   Image as ImageIcon,
 } from 'lucide-react';
 import { PWAInstallButton } from '../components/PWAInstallButton';
@@ -255,9 +254,9 @@ export default function Home() {
           </div>
 
           {/* Quick Action Navigation Buttons — v24.16 (Track A, H-S1):
-              py-3 (min 44px tap targets). E-G1 adds Sports / Medals /
-              Documents / Gallery here — the phone sidebar is normally
-              closed, so these pages had no link from Home. */}
+              py-3 (min 44px tap targets). v24.27: the nationwide school
+              list button sits here; the Sports / Medals shortcuts were
+              removed from the hero (both pages stay in the menu). */}
           <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold">
             <Link
               to="/dashboard"
@@ -274,6 +273,13 @@ export default function Home() {
               <span>ကျောင်းစာရင်း</span>
             </Link>
             <Link
+              to="/nationwide-schools"
+              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20 font-bold"
+            >
+              <SchoolIcon className="w-3.5 h-3.5" />
+              <span>နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း</span>
+            </Link>
+            <Link
               to="/announcements"
               className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
             >
@@ -286,20 +292,6 @@ export default function Home() {
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>အသင်းများ</span>
-            </Link>
-            <Link
-              to="/sports"
-              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              <span>အားကစား</span>
-            </Link>
-            <Link
-              to="/medals"
-              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20"
-            >
-              <Medal className="w-3.5 h-3.5" />
-              <span>ဆုတံဆိပ်</span>
             </Link>
             <Link
               to="/documents"

@@ -8,9 +8,21 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.26',
+    version: 'v24.27',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
     isLatest: true,
+    title: 'v24.27 — ပင်မစာမျက်နှာတွင် နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း ခလုတ်',
+    changes: [
+      { type: 'feat', text: 'ပင်မစာမျက်နှာ ထိပ်ပိုင်းတွင် "နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း" ခလုတ် ထည့်ထားပါသည် — နှိပ်လိုက်ရင် နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း စာမျက်နှာကို တန်းရောက်ပါမယ်။' },
+      { type: 'improve', text: 'ထိပ်ပိုင်းက အားကစားနှင့် ဆုတံဆိပ် ခလုတ်များကို ဖယ်ထားပါသည် — အဲဒီစာမျက်နှာများကို မီနူးကနေ ဆက်လက် ကြည့်ရှုနိုင်ပါသည်။' },
+      { type: 'feat', text: 'A "Nationwide school list" button now sits at the top of the home page — tap it to go straight to the nationwide school list.' },
+      { type: 'improve', text: 'The Sports and Medals shortcuts were removed from the top of the home page — both pages are still available from the menu.' },
+    ],
+  },
+  {
+    version: 'v24.26',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
+    isLatest: false,
     title: 'v24.26 — နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း',
     changes: [
       { type: 'feat', text: 'နိုင်ငံတစ်ဝန်း တရားဝင် ခွင့်ပြုချက်ရ ကိုယ်ပိုင်ကျောင်းစာရင်း (၂၀၂၆–၂၀၂၇) ကို သီးသန့်စာမျက်နှာအဖြစ် ထည့်သွင်းထားပါသည် — အကောင့်မဝင်ဘဲ လူတိုင်း ကြည့်ရှုနိုင်ပြီး အသင်းဝင်ကျောင်းစာရင်းနှင့် မရောပါ။' },
