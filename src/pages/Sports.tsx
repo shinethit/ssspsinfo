@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { collection, onSnapshot, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { SportsEvent, SportInfo, Athlete } from '../types';
-import { Trophy, Calendar, MapPin, ArrowLeft, Loader2, UserCheck, Shield, Info, Clock } from 'lucide-react';
+import { Trophy, Calendar, MapPin, ArrowLeft, Loader2, UserCheck, Shield, Info, Clock, Award } from 'lucide-react';
 import { DEFAULT_SPORTS_TYPES } from '../data/sports';
 import { stripEnParenthetical } from '../lib/displayLabel';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
@@ -96,6 +96,11 @@ export default function Sports() {
           <h1 className="text-2xl sm:text-3xl font-black">အားကစားပြိုင်ပွဲများ</h1>
         </div>
         <p className="text-emerald-100 text-sm">အားကစားအမျိုးအစားအလိုက် ရလဒ်များ၊ စည်းမျဉ်းများနှင့် အားကစားသမားများ</p>
+        {/* v24.28: menu merged အားကစား + ဆုတံဆိပ် into one entry —
+            the medal tally stays reachable from here. */}
+        <Link to="/medals" className="mt-4 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/30 rounded-xl px-4 py-2.5 text-sm font-bold transition">
+          <Award className="w-4 h-4" /> ဆုတံဆိပ်ဇယား ကြည့်ရန်
+        </Link>
       </div>
 
       <div className="flex overflow-x-auto bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm gap-1 snap-x">

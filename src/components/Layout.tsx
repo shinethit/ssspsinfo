@@ -20,9 +20,7 @@ import {
   ArrowLeft,
   Trophy,
   FolderOpen,
-  Award,
   Ticket,
-  Calendar,
   Images,
   HelpCircle,
   School as SchoolIcon,
@@ -122,26 +120,60 @@ export default function Layout() {
     navigate(isAdminUser ? '/login' : '/school-login');
   };
 
-  const navLinks = [
-    { to: '/', label: 'ပင်မစာမျက်နှာ', icon: Home, exact: true },
-    { to: '/dashboard', label: 'ဒက်ရှ်ဘုတ် (စာရင်းအင်း)', icon: BarChart3 },
-    { to: '/announcements', label: 'ကြေညာချက်များ', icon: BookOpen },
-    { to: '/events', label: 'ပွဲနှင့် အခမ်းအနားများ', icon: Ticket },
-    { to: '/calendar', label: 'ပြက္ခဒိန်', icon: Calendar },
-    { to: '/sports', label: 'အားကစား', icon: Trophy },
-    { to: '/medals', label: 'ဆုတံဆိပ်ဇယား', icon: Award },
-    { to: '/documents', label: 'စာရွက်စာတမ်းများ', icon: FolderOpen },
-    { to: '/gallery', label: 'ဓာတ်ပုံများ', icon: Images },
-    { to: '/associations', label: 'အသင်းများ', icon: Building2 },
-    { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ', icon: Users },
-    { to: '/nationwide-schools', label: 'နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း', icon: SchoolIcon },
-    { to: '/chat', label: 'Chat ဆွေးနွေးခန်း', icon: MessageSquare },
-    // v24.7: School Login / Portal was only linked from inside the Help
-    // page, so schools had to know the URL. It now has a menu item.
-    // v24.13: signed-in schools see "School Portal" instead of "School Login".
-    // Admins are excluded (they have a Firebase user too, but no school).
-    { to: schoolMenuPending ? '/school-login' : (schoolUser && !isAdminUser ? '/school-portal' : '/school-login'), label: schoolMenuPending ? 'စစ်ဆေးနေသည်…' : (schoolUser && !isAdminUser ? 'ကျောင်း Portal' : 'ကျောင်းအကောင့်ဝင်ရန်'), icon: SchoolIcon },
-    { to: '/help', label: 'အသုံးပြုနည်း', icon: HelpCircle },
+  // v24.28: the side menu had grown too long — items are grouped under
+  // small section headers and two pairs are merged into one entry each
+  // (ပွဲနှင့် ပြက္ခဒိန်, အားကစားနှင့် ဆုတံဆိပ်). The /calendar and
+  // /medals routes stay fully working and are linked from the merged
+  // pages' headers; alsoActiveFor keeps the merged entry highlighted
+  // while on those routes.
+  type NavLinkItem = {
+    to: string;
+    label: string;
+    icon: typeof Home;
+    exact?: boolean;
+    alsoActiveFor?: string[];
+  };
+  const navSections: { header?: string; links: NavLinkItem[] }[] = [
+    {
+      links: [
+        { to: '/', label: 'ပင်မစာမျက်နှာ', icon: Home, exact: true },
+      ],
+    },
+    {
+      header: 'ကျောင်းများ',
+      links: [
+        { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ', icon: Users },
+        { to: '/nationwide-schools', label: 'နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း', icon: SchoolIcon },
+        { to: '/associations', label: 'အသင်းများ', icon: Building2 },
+      ],
+    },
+    {
+      header: 'သတင်းနှင့် ပွဲများ',
+      links: [
+        { to: '/announcements', label: 'ကြေညာချက်များ', icon: BookOpen },
+        { to: '/events', label: 'ပွဲနှင့် ပြက္ခဒိန်', icon: Ticket, alsoActiveFor: ['/calendar'] },
+        { to: '/sports', label: 'အားကစားနှင့် ဆုတံဆိပ်', icon: Trophy, alsoActiveFor: ['/medals'] },
+      ],
+    },
+    {
+      header: 'မှတ်တမ်းများ',
+      links: [
+        { to: '/dashboard', label: 'ဒက်ရှ်ဘုတ် (စာရင်းအင်း)', icon: BarChart3 },
+        { to: '/documents', label: 'စာရွက်စာတမ်းများ', icon: FolderOpen },
+        { to: '/gallery', label: 'ဓာတ်ပုံများ', icon: Images },
+      ],
+    },
+    {
+      links: [
+        { to: '/chat', label: 'Chat ဆွေးနွေးခန်း', icon: MessageSquare },
+        // v24.7: School Login / Portal was only linked from inside the Help
+        // page, so schools had to know the URL. It now has a menu item.
+        // v24.13: signed-in schools see "School Portal" instead of "School Login".
+        // Admins are excluded (they have a Firebase user too, but no school).
+        { to: schoolMenuPending ? '/school-login' : (schoolUser && !isAdminUser ? '/school-portal' : '/school-login'), label: schoolMenuPending ? 'စစ်ဆေးနေသည်…' : (schoolUser && !isAdminUser ? 'ကျောင်း Portal' : 'ကျောင်းအကောင့်ဝင်ရန်'), icon: SchoolIcon },
+        { to: '/help', label: 'အသုံးပြုနည်း', icon: HelpCircle },
+      ],
+    },
   ];
 
   const utilityLinks = [
@@ -250,39 +282,48 @@ export default function Layout() {
         }`}
       >
         <div className="p-4 space-y-6">
-          {/* Main Navigation Section */}
+          {/* Main Navigation Section — v24.28 grouped under small
+              section headers; the same list renders in the docked
+              sidebar (lg+) and the phone drawer. */}
           <div className="space-y-1">
-            <p className="px-3 text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">
-              ပင်မကဏ္ဍများ
-            </p>
-            {navLinks.map(link => {
-              const Icon = link.icon;
-              const isActive = link.exact
-                ? location.pathname === link.to
-                : location.pathname.startsWith(link.to);
+            {navSections.map((section, sectionIdx) => (
+              <div key={section.header ?? `section-${sectionIdx}`} className="space-y-1">
+                {section.header && (
+                  <p className="px-3 pt-3 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    {section.header}
+                  </p>
+                )}
+                {section.links.map(link => {
+                  const Icon = link.icon;
+                  const isActive = link.exact
+                    ? location.pathname === link.to
+                    : location.pathname.startsWith(link.to) ||
+                      (link.alsoActiveFor?.some(p => location.pathname.startsWith(p)) ?? false);
 
-              return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  onClick={closeSidebar}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition group ${
-                    isActive
-                      ? 'bg-sky-50 text-sky-900 font-bold border-l-4 border-sky-600'
-                      : 'text-slate-700 hover:bg-sky-50 hover:text-sky-950'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 truncate">
-                    <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-sky-700' : 'text-sky-600 group-hover:text-sky-900'
+                  return (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={closeSidebar}
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition group ${
+                        isActive
+                          ? 'bg-sky-50 text-sky-900 font-bold border-l-4 border-sky-600'
+                          : 'text-slate-700 hover:bg-sky-50 hover:text-sky-950'
                       }`}
-                    />
-                    <span className="truncate">{link.label}</span>
-                  </div>
-                </Link>
-              );
-            })}
+                    >
+                      <div className="flex items-center gap-3 truncate">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? 'text-sky-700' : 'text-sky-600 group-hover:text-sky-900'
+                          }`}
+                        />
+                        <span className="truncate">{link.label}</span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
           {/* Tools & Management Section */}

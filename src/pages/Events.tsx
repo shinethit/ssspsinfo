@@ -219,6 +219,11 @@ export default function Events() {
           <h1 className="text-2xl sm:text-3xl font-black">ပွဲနှင့် အခမ်းအနားများ</h1>
         </div>
         <p className="text-sky-100 text-sm max-w-2xl">လာမည့် အစည်းအဝေးများ၊ သင်တန်းများနှင့် အားကစားပွဲစဉ်များအတွက် စာရင်းသွင်းနိုင်ပါသည်</p>
+        {/* v24.28: menu merged ပွဲ + ပြက္ခဒိန် into one entry — the
+            calendar stays reachable from here. */}
+        <Link to="/calendar" className="mt-4 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/30 rounded-xl px-4 py-2.5 text-sm font-bold transition">
+          <Calendar className="w-4 h-4" /> ပြက္ခဒိန် ကြည့်ရန်
+        </Link>
       </div>
 
       {loading ? (

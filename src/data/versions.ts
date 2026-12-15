@@ -8,9 +8,21 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.27',
+    version: 'v24.28',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
     isLatest: true,
+    title: 'v24.28 — ဘေးမီနူးကို အုပ်စုခွဲပြီး ပေါင်းစည်းခြင်း',
+    changes: [
+      { type: 'improve', text: 'ဘေးမီနူးကို "ကျောင်းများ"၊ "သတင်းနှင့် ပွဲများ"၊ "မှတ်တမ်းများ" အုပ်စုများဖြင့် စနစ်တကျ ခွဲထားပါသည် — လိုချင်တာကို ပိုလွယ်လွယ် ရှာနိုင်ပါမယ်။' },
+      { type: 'improve', text: '"ပွဲနှင့် ပြက္ခဒိန်" နှင့် "အားကစားနှင့် ဆုတံဆိပ်" ဟု ပေါင်းထားပါသည် — ပြက္ခဒိန်ကို ပွဲစာမျက်နှာထိပ်က "ပြက္ခဒိန် ကြည့်ရန်" ခလုတ်မှ၊ ဆုတံဆိပ်ဇယားကို အားကစားစာမျက်နှာထိပ်က "ဆုတံဆိပ်ဇယား ကြည့်ရန်" ခလုတ်မှ ဆက်လက် ကြည့်ရှုနိုင်ပါသည်။' },
+      { type: 'improve', text: 'The side menu is now grouped under "Schools", "News & Events" and "Records" — easier to find what you need.' },
+      { type: 'improve', text: '"Events & Calendar" and "Sports & Medals" are merged into single entries — the calendar is still reachable from the "View calendar" button at the top of the Events page, and the medal tally from the "View medal tally" button at the top of the Sports page.' },
+    ],
+  },
+  {
+    version: 'v24.27',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
+    isLatest: false,
     title: 'v24.27 — ပင်မစာမျက်နှာတွင် နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း ခလုတ်',
     changes: [
       { type: 'feat', text: 'ပင်မစာမျက်နှာ ထိပ်ပိုင်းတွင် "နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း" ခလုတ် ထည့်ထားပါသည် — နှိပ်လိုက်ရင် နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း စာမျက်နှာကို တန်းရောက်ပါမယ်။' },
