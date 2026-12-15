@@ -18,6 +18,7 @@ import { getUnifiedSchoolLevels } from '../../lib/schoolLevels';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../../constants';
 import { downloadSchoolTemplate } from '../../lib/excel';
 import AnnualFeeReceipt from './AnnualFeeReceipt';
+import InfoTip from '../ui/InfoTip';
 
 interface AdminSchoolManagerProps {
   role?: string;
@@ -32,15 +33,17 @@ interface AdminSchoolManagerProps {
   onExportExcel: () => void;
   onCleanDuplicates: () => void;
   onExcelUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onExcelMergeUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   isUploadingExcel: boolean;
+  isMergingExcel: boolean;
   excelUploadState: any;
   canDelete?: boolean;
 }
 
 export default function AdminSchoolManager({
   role, schools, schoolLevels, onEdit, onDelete, onToggleFee, onUpdateStatus, 
-  onCreateAccount, onOpenExcel, onExportExcel, onCleanDuplicates, onExcelUpload, 
-  isUploadingExcel, excelUploadState, canDelete = true
+  onCreateAccount, onOpenExcel, onExportExcel, onCleanDuplicates, onExcelUpload, onExcelMergeUpload,
+  isUploadingExcel, isMergingExcel, excelUploadState, canDelete = true
 }: AdminSchoolManagerProps) {
   const [searchQuery, setSearchQuery] = useState('');
   // v24.19 (F14): the filter below runs on the deferred query; the input
@@ -362,6 +365,13 @@ export default function AdminSchoolManager({
               <Upload className="w-4 h-4" /> Excel ဖိုင်ဖြင့် အစုလိုက်တင်မည်
               <input type="file" accept=".xlsx, .xls" className="hidden" onChange={onExcelUpload} />
             </label>
+            <span className="inline-flex items-center gap-1">
+              <label className={`bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-emerald-800 transition flex items-center gap-2 shadow-xs ${isMergingExcel ? 'opacity-60 pointer-events-none' : 'cursor-pointer'}`}>
+                <Upload className="w-4 h-4" /> ရှိပြီးသားကျောင်းများ Update လုပ်မည်
+                <input type="file" accept=".xlsx, .xls" className="hidden" onChange={onExcelMergeUpload} disabled={isMergingExcel} />
+              </label>
+              <InfoTip text="Excel ဖိုင်ထဲက ကျောင်းအမည်နှင့် တူတဲ့ ရှိပြီးသားကျောင်းကိုပဲ Update လုပ်ပါတယ် — ကျောင်းအသစ် မထည့်ပါ။ ကျောင်းအဆင့်၊ လိပ်စာ၊ မြို့နယ်၊ မြို့၊ ဇုန် ဆိုတဲ့ အချက် (၅) မျိုးပဲ ပြောင်းပြီး အကွက်လွတ်ထားရင် ရှိပြီးသားအတိုင်း ထားပါတယ်။ နှစ်စဉ်ကြေး အချက်အလက်တွေကို လုံးဝ မထိပါ။ မလုပ်ခင် ပြောင်းမယ့်စာရင်းကို အရင်ပြပြီး အတည်ပြုမှသာ သိမ်းပါတယ်။" />
+            </span>
           </div>
           {isUploadingExcel && (
             <div className="mt-4 bg-white p-4 rounded-xl border border-sky-200 flex items-center gap-3 shadow-xs">

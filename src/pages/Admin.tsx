@@ -22,8 +22,10 @@ import { recordAnnualFeePayment } from '../lib/finance';
 import { recordAuditLog } from '../lib/audit';
 import { canAccessTab } from '../lib/roles';
 import { normalizeSchoolRow, exportSchoolsToExcel } from '../lib/excel';
+import { planExcelMerge, buildMergePayload, type ExcelMergePlan } from '../lib/excelMerge';
 import SchoolForm from '../components/admin/SchoolForm';
 import AdminSchoolManager from '../components/admin/AdminSchoolManager';
+import ExcelMergePreview from '../components/admin/ExcelMergePreview';
 import AdminEventManager from '../components/admin/AdminEventManager';
 import AdminFinanceManager from '../components/admin/AdminFinanceManager';
 import AdminSportsManager from '../components/admin/AdminSportsManager';
@@ -126,6 +128,11 @@ export default function Admin() {
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [isSchoolFormOpen, setIsSchoolFormOpen] = useState(false);
   const [isUploadingExcel, setIsUploadingExcel] = useState(false);
+  // v24.25: Excel merge-update preview state. The plan is computed from
+  // the chosen file and shown for confirmation before anything is written.
+  const [mergePreview, setMergePreview] = useState<{ fileName: string; plan: ExcelMergePlan } | null>(null);
+  const [isReadingMergeFile, setIsReadingMergeFile] = useState(false);
+  const [isApplyingMerge, setIsApplyingMerge] = useState(false);
   const [excelUploadState, setExcelUploadState] = useState<any>({ status: 'idle', fileName: '', stageText: '', progressPercent: 0 });
 
   const [schoolAccountModal, setSchoolAccountModal] = useState<School | null>(null);
@@ -489,6 +496,74 @@ export default function Admin() {
     }
   };
 
+
+  // v24.25: Excel merge-update for EXISTING schools. The import above
+  // only creates schools (duplicates are skipped), so it can never
+  // backfill township/zone/level onto a school that already exists.
+  // This reads the same template file, plans the changes with
+  // planExcelMerge (name match, five safe fields only, empty cell =
+  // untouched, fee columns ignored), shows a preview, and writes only
+  // after confirmation through the normal updateSchool path.
+  const handleExcelMergeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsReadingMergeFile(true);
+      const XLSX = await import('xlsx');
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data);
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows: any[] = XLSX.utils.sheet_to_json(sheet);
+      if (rows.length === 0) {
+        toast.error('Excel ဖိုင်ထဲမှာ အချက်အလက် အတန်း မရှိပါ');
+        return;
+      }
+      const plan = planExcelMerge(rows, schools);
+      setMergePreview({ fileName: file.name, plan });
+    } catch (err) {
+      toast.error('Excel ဖိုင် ဖတ်ရာတွင် အမှားဖြစ်ပွားပါသည်');
+    } finally {
+      setIsReadingMergeFile(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleConfirmExcelMerge = async () => {
+    if (!mergePreview || isApplyingMerge) return;
+    const { fileName, plan } = mergePreview;
+    setIsApplyingMerge(true);
+    let updatedSchools = 0;
+    let updatedFields = 0;
+    const failedNames: string[] = [];
+    for (const update of plan.updates) {
+      try {
+        await updateSchool(update.schoolId, buildMergePayload(update) as Partial<School>);
+        updatedSchools++;
+        updatedFields += update.changes.length;
+      } catch (err) {
+        // Per-school capture: one failed write must not stop the rest,
+        // and the failed school is named in the result — never silent.
+        failedNames.push(update.schoolName);
+      }
+    }
+    if (updatedSchools > 0) {
+      await recordAuditLog({
+        action: 'update',
+        entityType: 'school',
+        details: `Excel Update — ကျောင်း (${updatedSchools}) ကျောင်း၊ အချက် (${updatedFields}) ခု ပြောင်းလဲခြင်း (${fileName})${failedNames.length > 0 ? ` — မအောင်မြင်သော ကျောင်း: ${failedNames.join(', ')}` : ''}`,
+      });
+    }
+    setIsApplyingMerge(false);
+    setMergePreview(null);
+    fetchSchools();
+    const skippedCount = plan.noMatch.length + plan.ambiguous.length;
+    if (failedNames.length > 0) {
+      toast.error(`Excel Update — (${updatedSchools}) ကျောင်း အောင်မြင်ပြီး၊ (${failedNames.length}) ကျောင်း မအောင်မြင်ပါ: ${failedNames.slice(0, 5).join(', ')}${failedNames.length > 5 ? '…' : ''} — ဖိုင်ကို ပြန်တင်ပြီး ထပ်စမ်းနိုင်ပါသည်`);
+    } else {
+      toast.success(`Excel Update ပြီးပါပြီ — ကျောင်း (${updatedSchools}) ကျောင်း၊ အချက် (${updatedFields}) ခု ပြောင်းလဲပြီးပါပြီ${skippedCount > 0 ? ` (ကျော်ထားသော အတန်း ${skippedCount} ခု)` : ''}`);
+    }
+  };
+
   const navItems: AdminNavItem[] = [
     { id: 'dashboard', label: 'ဒက်ရှ်ဘုတ်', icon: LayoutDashboard, show: true },
     { id: 'schools', label: 'ကျောင်းများ', icon: SchoolIcon, show: canAccess.schools },
@@ -576,7 +651,9 @@ export default function Admin() {
                 onExportExcel={() => { exportSchoolsToExcel(schools).catch(() => toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။')); }}
                 onCleanDuplicates={handleCleanDuplicateSchools}
                 onExcelUpload={handleExcelUpload}
+                onExcelMergeUpload={handleExcelMergeUpload}
                 isUploadingExcel={isUploadingExcel}
+                isMergingExcel={isReadingMergeFile || isApplyingMerge}
                 excelUploadState={excelUploadState}
               />
               </div>
@@ -659,6 +736,17 @@ export default function Admin() {
           </div>
         </main>
       </div>
+
+      {/* Modal: Excel merge-update preview (v24.25) */}
+      {mergePreview && (
+        <ExcelMergePreview
+          fileName={mergePreview.fileName}
+          plan={mergePreview.plan}
+          applying={isApplyingMerge}
+          onCancel={() => { if (!isApplyingMerge) setMergePreview(null); }}
+          onConfirm={handleConfirmExcelMerge}
+        />
+      )}
 
       {/* Modal: Create School Account */}
       {schoolAccountModal && (

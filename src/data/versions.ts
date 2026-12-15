@@ -8,9 +8,25 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
+    version: 'v24.25',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
+    isLatest: true,
+    title: 'v24.25 — Excel ဖိုင်ဖြင့် ရှိပြီးသားကျောင်းများ Update လုပ်နိုင်ခြင်း',
+    changes: [
+      { type: 'feat', text: 'Excel ဖိုင်တင်ပြီး ရှိပြီးသားကျောင်းများ၏ ကျောင်းအဆင့်၊ လိပ်စာ၊ မြို့နယ်၊ မြို့နှင့် ဇုန်ကို တစ်ခါတည်း Update လုပ်နိုင်ပါပြီ — ကျောင်းအမည်တူတဲ့ ကျောင်းကိုပဲ ပြင်ပြီး ကျောင်းအသစ် မထည့်ပါ။' },
+      { type: 'feat', text: 'မသိမ်းခင် ပြောင်းလဲမည့် အချက်အလက်စာရင်းကို အဟောင်း → အသစ် ပုံစံဖြင့် အရင်ပြပြီး အတည်ပြုမှသာ သိမ်းပါသည်။' },
+      { type: 'improve', text: 'Excel အကွက်လွတ်ထားရင် ရှိပြီးသား အချက်အလက်ကို မပြောင်းဘဲ ထားပြီး နှစ်စဉ်ကြေး အချက်အလက်တွေကို လုံးဝ မထိပါ။' },
+      { type: 'improve', text: 'ကျောင်းရှာမတွေ့တဲ့ အတန်းနဲ့ အမည်တူ ကျောင်းများနေတဲ့ အတန်းတွေကို ကျော်ထားပြီး ဘယ်အတန်းတွေလဲဆိုတာ ပြပေးပါသည်။' },
+      { type: 'feat', text: 'An Excel file can now update the level, address, township, city and zone of schools that already exist — it only changes the school with the matching name and never adds a new school.' },
+      { type: 'feat', text: 'Before saving, every change is listed old → new for confirmation.' },
+      { type: 'improve', text: 'Empty Excel cells leave the stored value untouched, and annual-fee information is never changed by this update.' },
+      { type: 'improve', text: 'Rows whose school cannot be found, or whose name matches several schools, are skipped and listed by row.' },
+    ],
+  },
+  {
     version: 'v24.24',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၄ ရက်',
-    isLatest: true,
+    isLatest: false,
     title: 'v24.24 — မျက်နှာပြင်ကြီးများတွင် ကော်လံခွဲပြခြင်းနှင့် စာသားရှင်းလင်းခြင်း',
     changes: [
       { type: 'improve', text: 'မျက်နှာပြင်ကြီးများတွင် စာမျက်နှာကို ကော်လံများဖြင့် ခွဲပြထားသည် — ဖုန်းတွင် ယခင်အတိုင်း တစ်ကော်လံတည်း ဖြစ်သည်။' },
