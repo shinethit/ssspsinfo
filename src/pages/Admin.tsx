@@ -22,7 +22,7 @@ import { recordAnnualFeePayment } from '../lib/finance';
 import { recordAuditLog } from '../lib/audit';
 import { canAccessTab } from '../lib/roles';
 import { normalizeSchoolRow, exportSchoolsToExcel } from '../lib/excel';
-import { planExcelMerge, buildMergePayload, type ExcelMergePlan } from '../lib/excelMerge';
+import { planExcelMerge, applyExcelMergeUpdate, type ExcelMergePlan } from '../lib/excelMerge';
 import SchoolForm from '../components/admin/SchoolForm';
 import AdminSchoolManager from '../components/admin/AdminSchoolManager';
 import ExcelMergePreview from '../components/admin/ExcelMergePreview';
@@ -508,9 +508,13 @@ export default function Admin() {
   // only creates schools (duplicates are skipped), so it can never
   // backfill township/zone/level onto a school that already exists.
   // This reads the same template file, plans the changes with
-  // planExcelMerge (name match, five safe fields only, empty cell =
-  // untouched, fee columns ignored), shows a preview, and writes only
-  // after confirmation through the normal updateSchool path.
+  // planExcelMerge (name match, allowed fields only, empty cell =
+  // untouched), shows a preview, and writes only after confirmation.
+  // v24.32: the allowed fields now include student range / exact count /
+  // annual-fee amount / paid status / fee year, so fee data for the
+  // existing schools can be backfilled in one upload. A paid mark is
+  // never a bare flag — it goes through recordAnnualFeePayment, the
+  // same transaction+voucher path as the fee modal and the plain import.
   const handleExcelMergeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -542,9 +546,44 @@ export default function Admin() {
     let updatedSchools = 0;
     let updatedFields = 0;
     const failedNames: string[] = [];
+    const reusedNames: string[] = [];
     for (const update of plan.updates) {
       try {
-        await updateSchool(update.schoolId, buildMergePayload(update) as Partial<School>);
+        // v24.32: one tested write order (applyExcelMergeUpdate) over
+        // the three real paths — updateSchool for plain fields,
+        // recordAnnualFeePayment for a paid mark (transaction + voucher
+        // + flag together, never a bare flag), and the exact toggle-OFF
+        // clear from handleToggleSchoolFee for an explicit
+        // 'မသွင်းရသေး' (transaction history stays in Finance).
+        const { payment } = await applyExcelMergeUpdate(update, {
+          updateSchool: (id, payload) => updateSchool(id, payload as Partial<School>),
+          recordPayment: async ({ schoolId, schoolName, amount, academicYear, paidDate }) => {
+            const school = schools.find((x) => x.id === schoolId) ?? ({ id: schoolId, name: schoolName } as School);
+            const result = await recordAnnualFeePayment({
+              school,
+              amount,
+              paidDate: paidDate || new Date().toISOString().split('T')[0],
+              academicYear,
+            });
+            await recordAuditLog({
+              action: result.reused ? 'update' : 'create',
+              entityType: 'transaction',
+              entityId: schoolId,
+              entityName: schoolName,
+              details: result.reused
+                ? `Excel Update — နှစ်စဉ်ကြေး (${academicYear}) ရှိပြီးသား မှတ်တမ်း ပြန်သုံးခြင်း (${result.voucherNo || 'voucher မရှိ'})၊ ပမာဏ ${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ် — ငွေအသစ် မသွင်းပါ`
+                : `Excel Update — နှစ်စဉ်ကြေး ${toMyanmarDigits(result.amount.toLocaleString('en-US'))} ကျပ် (${academicYear}, ${result.voucherNo})`,
+            });
+            return result;
+          },
+          clearFeeFlag: async (id) => {
+            await updateDoc(doc(db, 'schools', id), { isAnnualFeePaid: false, feeAmount: deleteField(), feePaidDate: deleteField(), feeAcademicYear: deleteField(), feeVoucherNo: deleteField(), feeTransactionId: deleteField(), updatedAt: new Date().toISOString() });
+          },
+        });
+        // A reused transaction mirrors ITS amount, which may differ from
+        // the file — name those schools instead of claiming the file
+        // amount was recorded.
+        if (payment?.reused) reusedNames.push(update.schoolName);
         updatedSchools++;
         updatedFields += update.changes.length;
       } catch (err) {
@@ -563,11 +602,14 @@ export default function Admin() {
     setIsApplyingMerge(false);
     setMergePreview(null);
     fetchSchools();
-    const skippedCount = plan.noMatch.length + plan.ambiguous.length;
+    const skippedCount = plan.noMatch.length + plan.ambiguous.length + plan.invalid.length + plan.duplicates.length;
+    const reusedText = reusedNames.length > 0
+      ? ` — နှစ်စဉ်ကြေး မှတ်တမ်း ရှိပြီးသားမို့ အဟောင်းကိုပဲ ပြန်သုံးသော (${reusedNames.length}) ကျောင်း: ${reusedNames.slice(0, 5).join(', ')}${reusedNames.length > 5 ? '…' : ''}`
+      : '';
     if (failedNames.length > 0) {
-      toast.error(`Excel Update — (${updatedSchools}) ကျောင်း အောင်မြင်ပြီး၊ (${failedNames.length}) ကျောင်း မအောင်မြင်ပါ: ${failedNames.slice(0, 5).join(', ')}${failedNames.length > 5 ? '…' : ''} — ဖိုင်ကို ပြန်တင်ပြီး ထပ်စမ်းနိုင်ပါသည်`);
+      toast.error(`Excel Update — (${updatedSchools}) ကျောင်း အောင်မြင်ပြီး၊ (${failedNames.length}) ကျောင်း မအောင်မြင်ပါ: ${failedNames.slice(0, 5).join(', ')}${failedNames.length > 5 ? '…' : ''} — ဖိုင်ကို ပြန်တင်ပြီး ထပ်စမ်းနိုင်ပါသည်${reusedText}`);
     } else {
-      toast.success(`Excel Update ပြီးပါပြီ — ကျောင်း (${updatedSchools}) ကျောင်း၊ အချက် (${updatedFields}) ခု ပြောင်းလဲပြီးပါပြီ${skippedCount > 0 ? ` (ကျော်ထားသော အတန်း ${skippedCount} ခု)` : ''}`);
+      toast.success(`Excel Update ပြီးပါပြီ — ကျောင်း (${updatedSchools}) ကျောင်း၊ အချက် (${updatedFields}) ခု ပြောင်းလဲပြီးပါပြီ${skippedCount > 0 ? ` (ကျော်ထားသော အတန်း ${skippedCount} ခု)` : ''}${reusedText}`);
     }
   };
 

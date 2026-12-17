@@ -8,9 +8,23 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.31',
+    version: 'v24.32',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
     isLatest: true,
+    title: 'v24.32 — Excel ဖိုင်ဖြင့် ကျောင်းသားဦးရေနှင့် နှစ်စဉ်ကြေး Update လုပ်နိုင်ခြင်း',
+    changes: [
+      { type: 'feat', text: 'Excel ဖိုင်တင်ပြီး ရှိပြီးသားကျောင်းများ၏ ကျောင်းသားဦးရေ Range၊ တိကျသော ဦးရေ၊ နှစ်စဉ်ကြေး ပမာဏ၊ သွင်းပြီး/မသွင်းရသေး နှင့် ပညာသင်နှစ်ကိုပါ တစ်ခါတည်း Update လုပ်နိုင်ပါပြီ — ကျောင်းအမည်တူတဲ့ ကျောင်းကိုပဲ ပြင်ပြီး ကျောင်းအသစ် မထည့်ပါ။' },
+      { type: 'improve', text: 'Excel အကွက်လွတ်ထားရင် ရှိပြီးသား အချက်အလက်ကို မပြောင်းဘဲ ထားပါတယ် — သွင်းပြီးလို့ ပါရင် ငွေသွင်းမှတ်တမ်း (voucher) ပါ တစ်ခါတည်း ရေးပြီး သွင်းပြီးသား ကျောင်းအတွက် မှတ်တမ်း ထပ်မရေးပါ။' },
+      { type: 'improve', text: 'မသိမ်းခင် ပြောင်းလဲမည့် အချက်အားလုံးကို အဟောင်း → အသစ် ပြပြီး ကျောင်းရှာမတွေ့တဲ့၊ အမည်တူတဲ့၊ အချက်အလက် မမှန်တဲ့၊ ဖိုင်ထဲမှာ ထပ်ပါနေတဲ့ အတန်းတွေနှင့် သတိပြုရန်အချက်တွေကိုပါ ပြပေးပါသည်။' },
+      { type: 'feat', text: 'An Excel file can now also update the student range, exact student count, annual-fee amount, paid status and academic year of schools that already exist — it only changes the school with the matching name and never adds a new school.' },
+      { type: 'improve', text: 'Empty Excel cells leave the stored value untouched — a paid mark records the payment and its voucher together, and a school that already paid never gets a duplicate record.' },
+      { type: 'improve', text: 'Before saving, every change is listed old → new, together with the rows that will be skipped (not found, same name, invalid, or repeated in the file) and every warning.' },
+    ],
+  },
+  {
+    version: 'v24.31',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
+    isLatest: false,
     title: 'v24.31 — အသင်းအဖွဲ့ နည်းဥပဒေများ (၂၀၂၆ နောက်ဆုံး)',
     changes: [
       { type: 'feat', text: 'အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ နည်းဥပဒေများ (၂၀၂၆ နောက်ဆုံး၊ ပြည်ထဲရေးဝန်ကြီးဌာန အမိန့်ကြော်ငြာစာ ၂၄၁/၂၀၂၆) ကို ထိပ်ဆုံးတွင် ထည့်ထားပါသည် — PDF စာသား အပြည့်အစုံကို တန်းဖတ်နိုင်ပါသည်။' },

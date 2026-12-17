@@ -5,8 +5,10 @@ import { toMyanmarDigits } from '../../lib/myanmarDigits';
 
 // v24.25: preview for the Excel merge-update. Nothing is written until
 // the admin confirms here — the plan (src/lib/excelMerge.ts) lists every
-// field change old → new, plus the rows that will be skipped (no match /
-// ambiguous) by name and spreadsheet row. Phone-first: single column,
+// field change old → new (v24.32: student count / range / annual fee /
+// paid status / year included), plus every skipped row (no match /
+// ambiguous / invalid / duplicate in file) and every warning, by name
+// and spreadsheet row. Phone-first: single column,
 // no horizontal scroll, long names wrap instead of overflowing.
 interface ExcelMergePreviewProps {
   fileName: string;
@@ -67,11 +69,16 @@ export default function ExcelMergePreview({
             </div>
             <div className="rounded-xl bg-amber-50 border border-amber-200 px-2 py-3">
               <p className="text-lg font-extrabold text-amber-900">
-                {num(plan.noMatch.length + plan.ambiguous.length)}
+                {num(plan.noMatch.length + plan.ambiguous.length + plan.invalid.length + plan.duplicates.length)}
               </p>
               <p className="text-xs font-bold text-amber-700">ကျော်ထားမည်</p>
             </div>
           </div>
+
+          <p className="text-xs sm:text-sm font-bold text-slate-500 break-words">
+            ဖိုင်ထဲက အတန်း {num(plan.totalRows)} ခုအနက် ကျောင်းနှင့် ကိုက်ညီသော အတန်း {num(plan.matchedRowCount)} ခု
+            {plan.warnings.length > 0 ? ` · သတိပြုရန် ${num(plan.warnings.length)} ချက်` : ''}
+          </p>
 
           {plan.updates.length > 0 ? (
             <div className="space-y-2">
@@ -141,6 +148,53 @@ export default function ExcelMergePreview({
               </ul>
             </div>
           )}
+          {plan.invalid.length > 0 && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+              <p className="text-sm font-extrabold text-rose-900">
+                အချက်အလက် မမှန်လို့ ကျော်ထားမည့် အတန်းများ ({num(plan.invalid.length)})
+              </p>
+              <ul className="mt-1.5 space-y-1 text-sm text-rose-800">
+                {plan.invalid.map((issue) => (
+                  <li key={`invalid-${issue.rowNumber}`} className="break-words">
+                    အတန်း {num(issue.rowNumber)} — {issue.name}
+                    {issue.reason && <span className="block text-xs text-rose-700 mt-0.5">{issue.reason}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {plan.duplicates.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="text-sm font-extrabold text-amber-900">
+                ဖိုင်ထဲမှာ ကျောင်းထပ်ပါနေလို့ ကျော်ထားမည့် အတန်းများ ({num(plan.duplicates.length)})
+              </p>
+              <ul className="mt-1.5 space-y-1 text-sm text-amber-800">
+                {plan.duplicates.map((issue) => (
+                  <li key={`dup-${issue.rowNumber}`} className="break-words">
+                    အတန်း {num(issue.rowNumber)} — {issue.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {plan.warnings.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="text-sm font-extrabold text-amber-900">
+                သတိပြုရန် ({num(plan.warnings.length)})
+              </p>
+              <ul className="mt-1.5 space-y-2 text-sm text-amber-800">
+                {plan.warnings.map((warning, idx) => (
+                  <li key={`warn-${warning.rowNumber}-${idx}`} className="break-words">
+                    အတန်း {num(warning.rowNumber)} — {warning.name}
+                    <span className="block text-xs text-amber-700 mt-0.5">{warning.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 px-4 sm:px-6 py-4 border-t border-slate-200">

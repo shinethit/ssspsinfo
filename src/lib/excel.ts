@@ -62,50 +62,60 @@ export const downloadSchoolTemplate = async () => {
   XLSX.writeFile(wb, 'School_Import_Template.xlsx');
 };
 
+// v24.32: the three cell parsers below moved out of normalizeSchoolRow
+// unchanged so the Excel merge-update (src/lib/excelMerge.ts) accepts
+// exactly the same paid tokens, student-range bands and numbers as the
+// plain import. Creation behaviour is identical — normalizeSchoolRow
+// calls these same functions.
+const cleanCellStr = (val: any) => (val !== undefined && val !== null ? String(val).trim() : '');
+
+export const parseSchoolFeePaid = (val: any): boolean => {
+  if (val === undefined || val === null) return false;
+  if (typeof val === 'boolean') return val;
+  const s = String(val).trim().toLowerCase();
+  return s === 'သွင်းပြီး' || s === 'ပေးသွင်းပြီး' || s === 'ပေးပြီး' || s === 'ဟုတ်' || s === 'yes' || s === 'true' || s === '1' || s === 'paid' || s === '✓' || s === '✔';
+};
+
+export const parseSchoolStudentRange = (val: any): string => {
+  if (!val) return '0-100';
+  const s = String(val).trim().toLowerCase();
+  if (s.includes('601') || s.includes('၆၀၁') || s.includes('1000') || s.includes('၁၀၀၀') || s.includes('600+')) return '601+';
+  if (s.includes('401') || s.includes('၄၀၁') || s.includes('600') || s.includes('၆၀၀') || s.includes('501') || s.includes('၅၀၁')) return '401-600';
+  if (s.includes('301') || s.includes('၃၀၁') || s.includes('400') || s.includes('၄၀၀') || s.includes('500') || s.includes('၅၀၀')) return '301-400';
+  if (s.includes('251') || s.includes('၂၅၁') || s.includes('300') || s.includes('၃၀၀')) return '251-300';
+  if (s.includes('201') || s.includes('၂၀၁') || s.includes('250') || s.includes('၂၅၀')) return '201-250';
+  if (s.includes('151') || s.includes('၁၅၁') || s.includes('200') || s.includes('၂၀၀')) return '151-200';
+  if (s.includes('101') || s.includes('၁၀၁') || s.includes('150') || s.includes('၁၅၀')) return '101-150';
+  if (s.includes('100') || s.includes('၁၀၀') || s.includes('0-100') || s.includes('၀-၁၀၀')) return '0-100';
+  return cleanCellStr(val) || '0-100';
+};
+
+// v24.15 (V21): convert Myanmar digits FIRST, then preserve the sign
+// and decimals — '-5000' stays -5000 (was +5000), '250000.5' stays
+// 250000.5 (was 2500005), and a Myanmar-digit amount no longer strips
+// to '' → Number('') = 0 (a paid row importing as UNPAID).
+export const parseSchoolNumber = (val: any): number | undefined => {
+  if (val === undefined || val === null || val === '') return undefined;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : undefined;
+  const cleaned = toLatinDigits(String(val)).replace(/[,\s]/g, '');
+  const m = cleaned.match(/-?\d+(\.\d+)?/);
+  if (!m) return undefined;
+  const num = Number(m[0]);
+  // v24.16 follow-up (N2): a NEGATIVE fee / student count is invalid, not
+  // a value to store — '-5000' used to be written onto the school doc and
+  // drag expected totals down (and add a negative bucket). Reject the
+  // value (feeAmount -> null, studentCount -> undefined): a paid row with
+  // no usable amount then imports unpaid with a warning in Admin.tsx
+  // instead of storing a negative fee.
+  if (!Number.isFinite(num) || num < 0) return undefined;
+  return num;
+};
+
 export const normalizeSchoolRow = (row: Record<string, any>) => {
-  const cleanStr = (val: any) => (val !== undefined && val !== null ? String(val).trim() : '');
-
-  const parseFeePaid = (val: any): boolean => {
-    if (val === undefined || val === null) return false;
-    if (typeof val === 'boolean') return val;
-    const s = String(val).trim().toLowerCase();
-    return s === 'သွင်းပြီး' || s === 'ပေးသွင်းပြီး' || s === 'ပေးပြီး' || s === 'ဟုတ်' || s === 'yes' || s === 'true' || s === '1' || s === 'paid' || s === '✓' || s === '✔';
-  };
-
-  const parseStudentRange = (val: any): string => {
-    if (!val) return '0-100';
-    const s = String(val).trim().toLowerCase();
-    if (s.includes('601') || s.includes('၆၀၁') || s.includes('1000') || s.includes('၁၀၀၀') || s.includes('600+')) return '601+';
-    if (s.includes('401') || s.includes('၄၀၁') || s.includes('600') || s.includes('၆၀၀') || s.includes('501') || s.includes('၅၀၁')) return '401-600';
-    if (s.includes('301') || s.includes('၃၀၁') || s.includes('400') || s.includes('၄၀၀') || s.includes('500') || s.includes('၅၀၀')) return '301-400';
-    if (s.includes('251') || s.includes('၂၅၁') || s.includes('300') || s.includes('၃၀၀')) return '251-300';
-    if (s.includes('201') || s.includes('၂၀၁') || s.includes('250') || s.includes('၂၅၀')) return '201-250';
-    if (s.includes('151') || s.includes('၁၅၁') || s.includes('200') || s.includes('၂၀၀')) return '151-200';
-    if (s.includes('101') || s.includes('၁၀၁') || s.includes('150') || s.includes('၁၅၀')) return '101-150';
-    if (s.includes('100') || s.includes('၁၀၀') || s.includes('0-100') || s.includes('၀-၁၀၀')) return '0-100';
-    return cleanStr(val) || '0-100';
-  };
-
-  // v24.15 (V21): convert Myanmar digits FIRST, then preserve the sign
-  // and decimals — '-5000' stays -5000 (was +5000), '250000.5' stays
-  // 250000.5 (was 2500005), and a Myanmar-digit amount no longer strips
-  // to '' → Number('') = 0 (a paid row importing as UNPAID).
-  const parseNumber = (val: any): number | undefined => {
-    if (val === undefined || val === null || val === '') return undefined;
-    if (typeof val === 'number') return Number.isFinite(val) ? val : undefined;
-    const cleaned = toLatinDigits(String(val)).replace(/[,\s]/g, '');
-    const m = cleaned.match(/-?\d+(\.\d+)?/);
-    if (!m) return undefined;
-    const num = Number(m[0]);
-    // v24.16 follow-up (N2): a NEGATIVE fee / student count is invalid, not
-    // a value to store — '-5000' used to be written onto the school doc and
-    // drag expected totals down (and add a negative bucket). Reject the
-    // value (feeAmount -> null, studentCount -> undefined): a paid row with
-    // no usable amount then imports unpaid with a warning in Admin.tsx
-    // instead of storing a negative fee.
-    if (!Number.isFinite(num) || num < 0) return undefined;
-    return num;
-  };
+  const cleanStr = cleanCellStr;
+  const parseFeePaid = parseSchoolFeePaid;
+  const parseStudentRange = parseSchoolStudentRange;
+  const parseNumber = parseSchoolNumber;
 
   const rawRange = cleanStr(row['studentRange'] ?? row['ကျောင်းသားဦးရေ Range'] ?? row['Range'] ?? row['ကျောင်းသား Range']);
   const stdRange = parseStudentRange(rawRange);

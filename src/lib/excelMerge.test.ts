@@ -53,7 +53,7 @@ describe('planExcelMerge matching', () => {
     expect(plan.updateFieldCount).toBe(1);
     expect(plan.updates[0].schoolId).toBe('s1');
     expect(plan.updates[0].changes).toEqual([
-      { field: 'township', label: 'မြို့နယ်', oldValue: '', newValue: 'တောင်ကြီး' },
+      { field: 'township', label: 'မြို့နယ်', oldValue: '', newValue: 'တောင်ကြီး', value: 'တောင်ကြီး' },
     ]);
     expect(plan.noMatch).toEqual([]);
     expect(plan.ambiguous).toEqual([]);
@@ -77,7 +77,7 @@ describe('planExcelMerge matching', () => {
     expect(plan.updateSchoolCount).toBe(1);
     expect(plan.updates[0].schoolId).toBe('tg');
     expect(plan.updates[0].changes).toEqual([
-      { field: 'township', label: 'မြို့နယ်', oldValue: '', newValue: 'တောင်ကြီး' },
+      { field: 'township', label: 'မြို့နယ်', oldValue: '', newValue: 'တောင်ကြီး', value: 'တောင်ကြီး' },
     ]);
   });
 
@@ -140,17 +140,15 @@ describe('planExcelMerge diff rules', () => {
     expect(plan.updates[0].changes.map((c) => c.field)).toEqual(['township']);
   });
 
-  it('fee and other non-allowed columns are ignored completely', () => {
+  it('non-allowed columns are ignored completely (v24.32: fee columns now apply — see excelMergeFee.test.ts)', () => {
     const schools = [school({ id: 's1', name: 'ကောင်းစံ', township: 'တောင်ကြီး' })];
     const plan = planExcelMerge(
       [{
         'ကျောင်းအမည် *': 'ကောင်းစံ',
-        'နှစ်စဉ်ကြေး ပမာဏ (ကျပ်)': '250000',
-        'နှစ်စဉ်ကြေး (သွင်းပြီး / မသွင်းရသေး)': 'သွင်းပြီး',
-        'ပညာသင်နှစ်': '၂၀၂၆-၂၀၂၇',
-        'ကျောင်းသားဦးရေ Range': '101-150',
         'ကျောင်းဖုန်း (၁)': '09123456789',
+        'တည်ထောင်သူအမည်': 'ဦးစံရှား',
         'မှတ်စုတို': 'note',
+        'အခြေအနေ': 'ရပ်နား',
       }],
       schools,
     );
@@ -165,8 +163,8 @@ describe('planExcelMerge diff rules', () => {
       schools,
     );
     expect(plan.updates[0].changes).toEqual([
-      { field: 'township', label: 'မြို့နယ်', oldValue: '', newValue: 'ကလော' },
-      { field: 'zone', label: 'ဇုန်', oldValue: 'တောင်ကြီးဇုန်', newValue: 'ကလောဇုန်' },
+      { field: 'township', label: 'မြို့နယ်', oldValue: '', newValue: 'ကလော', value: 'ကလော' },
+      { field: 'zone', label: 'ဇုန်', oldValue: 'တောင်ကြီးဇုန်', newValue: 'ကလောဇုန်', value: 'ကလောဇုန်' },
     ]);
     const same = planExcelMerge(
       [{ 'ကျောင်းအမည် *': 'ဖြူစင်မေတ္တာ', 'ဇုန်': 'တောင်ကြီးဇုန်' }],
@@ -184,11 +182,11 @@ describe('planExcelMerge diff rules', () => {
     );
     expect(plan.updateFieldCount).toBe(2);
     expect(plan.updates[0].changes[0]).toEqual({
-      field: 'level', label: 'ကျောင်းအဆင့်', oldValue: '၁။ အထက်တန်း', newValue: '၃။ အထက်တန်းဆင့်',
+      field: 'level', label: 'ကျောင်းအဆင့်', oldValue: '၁။ အထက်တန်း', newValue: '၃။ အထက်တန်းဆင့်', value: '၃။ အထက်တန်းဆင့်',
     });
   });
 
-  it('two rows for the same school fold into one net update', () => {
+  it('v24.32: two rows for the same school — only the first applies, the rest are skipped', () => {
     const schools = [school({ id: 's1', name: 'ကောင်းစံ', township: '', city: '' })];
     const plan = planExcelMerge(
       [
@@ -198,8 +196,10 @@ describe('planExcelMerge diff rules', () => {
       schools,
     );
     expect(plan.updateSchoolCount).toBe(1);
-    expect(plan.updates[0].rowNumbers).toEqual([2, 3]);
-    expect(plan.updates[0].changes.map((c) => c.field).sort()).toEqual(['city', 'township']);
+    expect(plan.updates[0].rowNumbers).toEqual([2]);
+    expect(plan.updates[0].changes.map((c) => c.field)).toEqual(['township']);
+    expect(plan.duplicates).toEqual([{ rowNumber: 3, name: 'ကောင်းစံ' }]);
+    expect(plan.warnings).toHaveLength(1);
   });
 
   it('buildMergePayload carries allowed fields only', () => {
@@ -212,8 +212,10 @@ describe('planExcelMerge diff rules', () => {
       schools,
     );
     const payload = buildMergePayload(plan.updates[0]);
-    expect(payload).toEqual({ township: 'တောင်ကြီး' });
-    const allowed = new Set(MERGE_FIELDS.map((f) => f.field));
+    // v24.32: a fee amount with a blank paid cell is a plain edit; the
+    // phone column is still ignored.
+    expect(payload).toEqual({ township: 'တောင်ကြီး', feeAmount: 999999 });
+    const allowed = new Set<string>([...MERGE_FIELDS.map((f) => f.field), 'studentRange', 'studentCount', 'feeAmount', 'isAnnualFeePaid', 'feeAcademicYear']);
     for (const key of Object.keys(payload)) expect(allowed.has(key as any)).toBe(true);
   });
 });
@@ -224,12 +226,12 @@ describe('merge wiring (Admin page) + Windows paths', () => {
     expect(normalizePath('src\\lib\\excelMerge.ts')).toBe('src/lib/excelMerge.ts');
   });
 
-  it('Admin page plans via planExcelMerge and writes via updateSchool + buildMergePayload', () => {
+  it('Admin page plans via planExcelMerge and writes via applyExcelMergeUpdate', () => {
     const adminPath = normalizePath(join('src', 'pages', 'Admin.tsx'));
     expect(adminPath).toBe('src/pages/Admin.tsx');
     const text = readFileSync(join(process.cwd(), 'src', 'pages', 'Admin.tsx'), 'utf-8');
     expect(text).toContain('planExcelMerge');
-    expect(text).toContain('buildMergePayload');
+    expect(text).toContain('applyExcelMergeUpdate');
     expect(text).toContain('handleExcelMergeUpload');
     expect(text).toContain('handleConfirmExcelMerge');
   });
