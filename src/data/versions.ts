@@ -8,9 +8,21 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
+    version: 'v24.29',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
+    isLatest: true,
+    title: 'v24.29 — ပညာရေးဥပဒေများ စာမျက်နှာ',
+    changes: [
+      { type: 'feat', text: '"ပညာရေးဥပဒေများ" စာမျက်နှာ အသစ် ထည့်ထားပါသည် — မြန်မာနိုင်ငံ ပညာရေးဆိုင်ရာ ဥပဒေများကို အမျိုးအစားအလိုက် ရှာဖွေကြည့်ရှုနိုင်ပြီး ဥပဒေမူရင်းကို တရားဝင် website တွင် ဖတ်ရှုနိုင်ပါသည်။' },
+      { type: 'feat', text: 'ဘေးမီနူး "မှတ်တမ်းများ" အုပ်စုထဲတွင် "ပညာရေးဥပဒေများ" ဝင်ရောက်ရန် လင့်ခ် ထည့်ထားပါသည်။' },
+      { type: 'feat', text: 'A new "Education Laws" page lists Myanmar education laws by category, with links to read the original text on official websites.' },
+      { type: 'feat', text: 'An "Education Laws" link was added under the "Records" group in the side menu.' },
+    ],
+  },
+  {
     version: 'v24.28',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၅ ရက်',
-    isLatest: true,
+    isLatest: false,
     title: 'v24.28 — ဘေးမီနူးကို အုပ်စုခွဲပြီး ပေါင်းစည်းခြင်း',
     changes: [
       { type: 'improve', text: 'ဘေးမီနူးကို "ကျောင်းများ"၊ "သတင်းနှင့် ပွဲများ"၊ "မှတ်တမ်းများ" အုပ်စုများဖြင့် စနစ်တကျ ခွဲထားပါသည် — လိုချင်တာကို ပိုလွယ်လွယ် ရှာနိုင်ပါမယ်။' },

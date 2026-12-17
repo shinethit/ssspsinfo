@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { EDUCATION_LAWS, EDUCATION_LAW_CATEGORIES } from '../data/educationLaws';
+import { educationLawCategoryCounts, filterEducationLaws } from './educationLaws';
+
+describe('education laws dataset integrity', () => {
+  it('has at least one law and no duplicate ids or titles', () => {
+    expect(EDUCATION_LAWS.length).toBeGreaterThan(0);
+    const ids = EDUCATION_LAWS.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const titles = EDUCATION_LAWS.map((l) => l.titleMy);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('every law has title, year, category, summary and a well-formed official URL', () => {
+    for (const law of EDUCATION_LAWS) {
+      expect(law.titleMy.trim().length).toBeGreaterThan(0);
+      expect(law.year).toBeGreaterThan(1900);
+      expect(law.year).toBeLessThan(2100);
+      expect(EDUCATION_LAW_CATEGORIES).toContain(law.category);
+      expect(law.summaryMy.trim().length).toBeGreaterThan(20);
+      expect(law.enactedMy.trim().length).toBeGreaterThan(0);
+      const url = new URL(law.sourceUrl);
+      expect(['http:', 'https:']).toContain(url.protocol);
+      // Official sources only: .gov.mm or the state newspaper.
+      expect(
+        url.hostname.endsWith('.gov.mm') || url.hostname === 'www.gnlm.com.mm',
+      ).toBe(true);
+      expect(law.sourceLabelMy.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('category counts add up to the total', () => {
+    const counts = educationLawCategoryCounts();
+    const sum = Object.values(counts).reduce((a, b) => a + b, 0);
+    expect(sum).toBe(EDUCATION_LAWS.length);
+  });
+});
+
+describe('filterEducationLaws', () => {
+  it('returns all laws for empty query and all categories', () => {
+    expect(filterEducationLaws(EDUCATION_LAWS, '', 'all')).toHaveLength(
+      EDUCATION_LAWS.length,
+    );
+  });
+
+  it('filters by category', () => {
+    const result = filterEducationLaws(EDUCATION_LAWS, '', 'ကိုယ်ပိုင်ကျောင်း');
+    expect(result.length).toBeGreaterThan(0);
+    expect(result.every((l) => l.category === 'ကိုယ်ပိုင်ကျောင်း')).toBe(true);
+  });
+
+  it('searches Burmese title, English title and year', () => {
+    expect(
+      filterEducationLaws(EDUCATION_LAWS, 'အခြေခံပညာ', 'all').some(
+        (l) => l.id === 'basic-education-law',
+      ),
+    ).toBe(true);
+    expect(
+      filterEducationLaws(EDUCATION_LAWS, 'national education', 'all').some(
+        (l) => l.id === 'national-education-law',
+      ),
+    ).toBe(true);
+    expect(
+      filterEducationLaws(EDUCATION_LAWS, '2023', 'all').every((l) => l.year === 2023),
+    ).toBe(true);
+  });
+
+  it('returns nothing for a nonsense query', () => {
+    expect(filterEducationLaws(EDUCATION_LAWS, 'zzzz-not-a-law', 'all')).toHaveLength(0);
+  });
+});

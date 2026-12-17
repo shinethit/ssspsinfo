@@ -23,6 +23,7 @@ import {
   Ticket,
   Images,
   HelpCircle,
+  Scale,
   School as SchoolIcon,
   LogOut,
 } from 'lucide-react';
@@ -160,6 +161,7 @@ export default function Layout() {
       links: [
         { to: '/dashboard', label: 'ဒက်ရှ်ဘုတ် (စာရင်းအင်း)', icon: BarChart3 },
         { to: '/documents', label: 'စာရွက်စာတမ်းများ', icon: FolderOpen },
+        { to: '/education-laws', label: 'ပညာရေးဥပဒေများ', icon: Scale },
         { to: '/gallery', label: 'ဓာတ်ပုံများ', icon: Images },
       ],
     },

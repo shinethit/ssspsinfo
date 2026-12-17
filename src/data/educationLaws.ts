@@ -1,0 +1,118 @@
+// v24.29: Myanmar education laws — static dataset compiled 2026-12-17
+// from official sources only (see build record RESEARCH-EDUCATION-LAWS.md).
+// Every entry's sourceUrl was fetched and verified at build time.
+// Unverified details (e.g. the 2023 Private Education Law number) are
+// deliberately omitted rather than guessed.
+export type EducationLawCategory =
+  | 'အထွေထွေ'
+  | 'အခြေခံပညာ'
+  | 'ကိုယ်ပိုင်ကျောင်း'
+  | 'အခြား';
+
+export interface EducationLaw {
+  id: string;
+  titleMy: string;
+  titleEn: string;
+  year: number;
+  /** Official law number as printed, or null when not officially verified. */
+  lawNumber: string | null;
+  enactedMy: string;
+  /** Amendment note, empty when none found. */
+  amendedMy: string;
+  category: EducationLawCategory;
+  summaryMy: string;
+  sourceUrl: string;
+  sourceLabelMy: string;
+  /** true when sourceUrl holds the law text; false for a listing/news item. */
+  fullText: boolean;
+}
+
+export const EDUCATION_LAW_CATEGORIES: EducationLawCategory[] = [
+  'အထွေထွေ',
+  'အခြေခံပညာ',
+  'ကိုယ်ပိုင်ကျောင်း',
+  'အခြား',
+];
+
+export const EDUCATION_LAWS: EducationLaw[] = [
+  {
+    id: 'national-education-law',
+    titleMy: 'အမျိုးသားပညာရေးဥပဒေ',
+    titleEn: 'National Education Law',
+    year: 2014,
+    lawNumber: 'ပြည်ထောင်စုလွှတ်တော် ဥပဒေအမှတ် ၄၁/၂၀၁၄',
+    enactedMy: '၂၀၁၄ ခုနှစ် စက်တင်ဘာလ ၃၀ ရက်',
+    amendedMy: '၂၀၁၅ ခုနှစ်နှင့် ၂၀၂၂ ခုနှစ်တွင် ပြင်ဆင်ထားသည်',
+    category: 'အထွေထွေ',
+    summaryMy:
+      'နိုင်ငံ့ပညာရေးစနစ်တစ်ခုလုံးအတွက် အခြေခံမူဘောင်ဥပဒေဖြစ်ပြီး အခြေခံပညာ၊ နည်းပညာနှင့်သက်မွေးပညာနှင့် အဆင့်မြင့်ပညာဟူသော အဆင့်များကို သတ်မှတ်ထားသည်။ အမျိုးသားပညာရေးကော်မရှင် ဖွဲ့စည်းခြင်း၊ သင်ရိုးညွှန်းတမ်း၊ ကျောင်းအမျိုးအစားများ၊ ပညာရေးအခွင့်အရေးနှင့် တာဝန်များကိုလည်း ပြဋ္ဌာန်းထားသည်။ အခမဲ့ မသင်မနေရပညာရေးကို မူလတန်းမှ စတင်ပြီး အဆင့်ဆင့်တိုးချဲ့ရန် ရည်ရွယ်ထားသည်။',
+    sourceUrl: 'https://servicetrade.gov.mm/service/law-detail/national-education-law',
+    sourceLabelMy: 'Services Trade Information Portal (အစိုးရ portal) — ဥပဒေစာသား အပြည့်အစုံ (အင်္ဂလိပ်)',
+    fullText: true,
+  },
+  {
+    id: 'basic-education-law',
+    titleMy: 'အခြေခံပညာရေးဥပဒေ',
+    titleEn: 'Basic Education Law',
+    year: 2019,
+    lawNumber: 'ပြည်ထောင်စုလွှတ်တော် ဥပဒေအမှတ် ၃၄/၂၀၁၉',
+    enactedMy: '၂၀၁၉ ခုနှစ် ဒီဇင်ဘာလ ၁၀ ရက်',
+    amendedMy: '',
+    category: 'အခြေခံပညာ',
+    summaryMy:
+      'သူငယ်တန်းပြီးနောက် ၁၂ နှစ် အခြေခံပညာရေးစနစ် (မူလတန်း၊ အလယ်တန်း၊ အထက်တန်း) ကို သတ်မှတ်ပြီး အစိုးရကျောင်း၊ ကိုယ်ပိုင်ကျောင်း၊ ဘုန်းတော်ကြီးသင်ကျောင်း စသည့် ကျောင်းအမျိုးအစားများကို ခွဲခြားထားသည်။ အခြေခံပညာရေးကောင်စီ ဖွဲ့စည်းခြင်း၊ သင်ရိုးနှင့်ကျောင်းသုံးစာအုပ် ကော်မတီ၊ ဆရာများ၏ အခွင့်အရေးနှင့် အရည်အသွေးအာမခံမှုတို့ ပါဝင်သည်။ ကျောင်းနေအရွယ် ကလေးတိုင်း အခြေခံပညာ ပြီးဆုံးရန် ရည်မှန်းထားသည်။',
+    sourceUrl: 'https://servicetrade.gov.mm/service/law-detail/basic-education-law',
+    sourceLabelMy: 'Services Trade Information Portal (အစိုးရ portal) — ဥပဒေစာသား အပြည့်အစုံ (အင်္ဂလိပ်)',
+    fullText: true,
+  },
+  {
+    id: 'private-education-law',
+    titleMy: 'ပုဂ္ဂလိကပညာရေးဥပဒေ',
+    titleEn: 'Private Education Law',
+    year: 2023,
+    lawNumber: null,
+    enactedMy: '၂၀၂၃ ခုနှစ် မေလ ၁၂ ရက်',
+    amendedMy: '',
+    category: 'ကိုယ်ပိုင်ကျောင်း',
+    summaryMy:
+      'ပုဂ္ဂလိက အခြေခံပညာကျောင်း၊ အဆင့်မြင့်ကျောင်း/ဘာသာစကားကျောင်းနှင့် နည်းပညာ/သက်မွေးသင်တန်းကျောင်းများ အားလုံး သက်ဆိုင်ရာ ကြီးကြပ်ရေးအဖွဲ့များထံ မှတ်ပုံတင်ရမည်ဟု ပြဋ္ဌာန်းထားသည်။ ကျောင်းဖွင့်ရက်၊ စာမေးပွဲရက်များနှင့် မြန်မာစာ၊ မြန်မာ့သမိုင်း၊ မြန်မာ့ပထဝီ သင်ကြားရေးတို့ကိုလည်း နိုင်ငံတော်သတ်မှတ်ချက်နှင့် ကိုက်ညီရမည်ဟု ဖော်ပြထားသည်။',
+    sourceUrl:
+      'https://www.gnlm.com.mm/nearly-1300-private-schools-registered-in-myanmar-more-applications-pending/',
+    sourceLabelMy: 'Global New Light of Myanmar (နိုင်ငံပိုင်သတင်းစာ) — ဥပဒေအကြောင်း ဖော်ပြချက်',
+    fullText: false,
+  },
+  {
+    id: 'education-research-planning-training-law',
+    titleMy: 'ပညာရေးသုတေသန၊ စီမံကိန်းနှင့် လေ့ကျင့်ရေးဥပဒေ',
+    titleEn: '',
+    year: 2019,
+    lawNumber: 'ပြည်ထောင်စုလွှတ်တော် ဥပဒေအမှတ် ၂၇/၂၀၁၉',
+    enactedMy: '၂၀၁၉ ခုနှစ် စက်တင်ဘာလ ၁၇ ရက်',
+    amendedMy: '',
+    category: 'အခြား',
+    summaryMy:
+      'ပညာရေးသုတေသန လုပ်ငန်းများ အားကောင်းလာစေရန်၊ ပညာရေးစီမံကိန်းများ ထိရောက်စေရန်နှင့် တိကျသော ပညာရေးစာရင်းအင်းများ ရရှိရန် ရည်ရွယ်သည်။ ပညာရေးသုတေသန၊ စီမံကိန်းနှင့် လေ့ကျင့်ရေးကောင်စီနှင့် လုပ်ငန်းကော်မတီ ဖွဲ့စည်းခြင်း၊ အခြေခံပညာ သင်ရိုးညွှန်းတမ်း ပြုစုရေးတွင် ညှိနှိုင်းဆောင်ရွက်ခြင်းတို့ ပါဝင်သည်။ ဝန်ကြီးဌာန စီမံခန့်ခွဲရေးဝန်ထမ်းများနှင့် အခြေခံပညာ သင်ကြားရေးဝန်ထမ်းများအတွက် လေ့ကျင့်ရေးလည်း ပါဝင်သည်။',
+    sourceUrl: 'http://constitutionaltribunal.gov.mm:82/lawdatabase/my/download/file/fid/2939',
+    sourceLabelMy: 'ဖွဲ့စည်းပုံအခြေခံဥပဒေဆိုင်ရာခုံရုံး ဥပဒေဒေတာဘေ့စ် — မြန်မာစာသား အပြည့်အစုံ (PDF)',
+    fullText: true,
+  },
+  {
+    id: 'early-childhood-care-development-law',
+    titleMy: 'ရှေးဦးအရွယ် ကလေးသူငယ် ပြုစုပျိုးထောင်ရေးနှင့် ဖွံ့ဖြိုးရေးဆိုင်ရာ ဥပဒေ',
+    titleEn: 'Early Childhood Care and Development Services Law',
+    year: 2014,
+    lawNumber: 'ပြည်ထောင်စုလွှတ်တော် ဥပဒေအမှတ် ၄/၂၀၁၄',
+    enactedMy: '၂၀၁၄ ခုနှစ် ဖေဖော်ဝါရီလ ၆ ရက်',
+    amendedMy: '၂၀၁၈ ခုနှစ် ဇွန်လ ၆ ရက်တွင် ပြင်ဆင်ထားသည်',
+    category: 'အခြား',
+    summaryMy:
+      'မွေးကင်းစမှ အသက် ၈ နှစ်အထိ ကလေးများ ဘက်စုံဖွံ့ဖြိုးမှုရရှိရန် နေ့ကလေးထိန်းဌာနများ၊ မူကြိုကျောင်းများ၊ ရပ်ရွာအခြေပြုနှင့် အိမ်အခြေပြု ဝန်ဆောင်မှုများကို စနစ်တကျ တိုးချဲ့ရန် ရည်ရွယ်သည်။ ဗဟိုကြီးကြပ်မှုအဖွဲ့နှင့် တိုင်းဒေသကြီး/ပြည်နယ် ကြီးကြပ်မှုအဖွဲ့များ ဖွဲ့စည်းခြင်း၊ တည်ထောင်ခွင့်ပြုမိန့် ထုတ်ပေးခြင်းတို့ ပါဝင်သည်။ တာဝန်ခံဝန်ကြီးဌာနမှာ လူမှုဝန်ထမ်း၊ ကယ်ဆယ်ရေးနှင့် ပြန်လည်နေရာချထားရေးဝန်ကြီးဌာန ဖြစ်သည်။',
+    sourceUrl: 'https://servicetrade.gov.mm/service/law-detail/early-childhood-development-law',
+    sourceLabelMy: 'Services Trade Information Portal (အစိုးရ portal) — ဥပဒေစာသား အပြည့်အစုံ (အင်္ဂလိပ်)',
+    fullText: true,
+  },
+];
+
+/** Source/completeness note shown on the page (honest scope statement). */
+export const EDUCATION_LAWS_NOTE_MY =
+  'ဒီစာရင်းကို တရားဝင် အစိုးရ website များမှ ၂၀၂၆ ခုနှစ် ဒီဇင်ဘာလ ၁၇ ရက်တွင် စစ်ဆေးစုစည်းထားခြင်း ဖြစ်သည်။ အဆင့်မြင့်ပညာနှင့် နည်းပညာ/သက်မွေးပညာအတွက် သီးခြားပြဋ္ဌာန်းထားသော ဥပဒေ မတွေ့ရှိရသေးပါ (မူကြမ်းအဆင့်ဟုသာ အထောက်အထားရှိသည်)။ ဥပဒေမူရင်းနှင့် နောက်ဆုံးပြင်ဆင်ချက်များကို တရားဝင် website တွင် ဖတ်ရှုပါ။';
