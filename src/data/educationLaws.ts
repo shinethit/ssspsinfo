@@ -26,6 +26,9 @@ export interface EducationLaw {
   sourceLabelMy: string;
   /** true when sourceUrl holds the law text; false for a listing/news item. */
   fullText: boolean;
+  /** Optional second official link (e.g. registration page). */
+  extraUrl?: string;
+  extraLabelMy?: string;
 }
 
 export const EDUCATION_LAW_CATEGORIES: EducationLawCategory[] = [
@@ -37,6 +40,23 @@ export const EDUCATION_LAW_CATEGORIES: EducationLawCategory[] = [
 ];
 
 export const EDUCATION_LAWS: EducationLaw[] = [
+  {
+    id: 'registration-of-associations-rules-2026',
+    titleMy: 'အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ နည်းဥပဒေများ (၂၀၂၆ နောက်ဆုံး)',
+    titleEn: 'Registration of Associations Rules 2026',
+    year: 2026,
+    lawNumber: 'ပြည်ထဲရေးဝန်ကြီးဌာန အမိန့်ကြော်ငြာစာအမှတ် ၂၄၁/၂၀၂၆',
+    enactedMy: '၂၀၂၆ ခုနှစ် မတ်လ ၁၂ ရက်',
+    amendedMy: 'နောက်ဆုံး ထုတ်ပြန်ထားသော နည်းဥပဒေ',
+    category: 'အသင်းအဖွဲ့',
+    summaryMy:
+      'အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေ (၂၀၂၂) ပုဒ်မ ၅၈ ပုဒ်မခွဲ (က) အရ ပြည်ထောင်စုအစိုးရအဖွဲ့၏ သဘောတူညီချက်ဖြင့် ပြည်ထဲရေးဝန်ကြီးဌာနက ၂၀၂၆ ခုနှစ်တွင် ထုတ်ပြန်လိုက်သော နောက်ဆုံး နည်းဥပဒေများ ဖြစ်သည်။ မှတ်ပုံတင်ရေးအဖွဲ့များ၏ တာဝန်များ၊ ပြည်တွင်းအသင်းအဖွဲ့နှင့် အစိုးရမဟုတ်သော နိုင်ငံတကာအသင်းအဖွဲ့များ မှတ်ပုံတင်ခြင်းနှင့် သက်တမ်းတိုးခြင်း လုပ်ထုံးလုပ်နည်းများ အသေးစိတ် ပါဝင်သည်။ ပြည်တွင်းအသင်းလျှောက်ထားရာတွင် ပြည်ထောင်စုအဆင့်အတွက် အနည်းဆုံး ငွေကျပ် သိန်းတစ်ထောင်၊ တိုင်းဒေသကြီး/ပြည်နယ်/ပြည်ထောင်စုနယ်မြေအဆင့်အတွက် အနည်းဆုံး သိန်းငါးရာ ဘဏ်စာအုပ် တင်ပြရပြီး ယာယီမှတ်ပုံတင်လက်မှတ်ကို အစိုးရရုံးပိတ်ရက်မပါ ၂၁ ရက်အတွင်း ထုတ်ပေးရမည်၊ အမှုဆောင်များ၏ အရည်အချင်းကိုလည်း စိစစ်ရမည်ဟု ပြဋ္ဌာန်းထားသည်။ လျှောက်လွှာပုံစံများအပါအဝင် စာမျက်နှာ ၈၈ မျက်နှာ ရှိသည်။',
+    sourceUrl: '/laws/association-rules-2026.pdf',
+    sourceLabelMy: 'ပြည်ထဲရေးဝန်ကြီးဌာန အမိန့်ကြော်ငြာစာ ၂၄၁/၂၀၂၆ — နည်းဥပဒေ စာသား အပြည့်အစုံ (PDF)',
+    fullText: true,
+    extraUrl: 'https://www.gad.gov.mm/associations',
+    extraLabelMy: 'GAD မှတ်ပုံတင်ရေး စာမျက်နှာ',
+  },
   {
     id: 'national-education-law',
     titleMy: 'အမျိုးသားပညာရေးဥပဒေ',

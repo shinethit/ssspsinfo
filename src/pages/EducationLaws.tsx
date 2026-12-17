@@ -66,7 +66,7 @@ export default function EducationLaws() {
         </div>
 
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          မြန်မာနိုင်ငံ ပညာရေးဆိုင်ရာ ဥပဒေများနှင့် အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေပါ ပါဝင်သည် — တရားဝင် အစိုးရ website များမှ စုစည်းထားပါသည်။
+          မြန်မာနိုင်ငံ ပညာရေးဆိုင်ရာ ဥပဒေများနှင့် အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေနှင့် ၂၀၂၆ နောက်ဆုံး နည်းဥပဒေများပါ ပါဝင်သည် — တရားဝင် အစိုးရ website များမှ စုစည်းထားပါသည်။
           ဥပဒေမူရင်းကို တရားဝင် website မှာ ဖတ်ပါ။
         </p>
 
@@ -149,6 +149,11 @@ export default function EducationLaws() {
                   <ExternalLink className="w-4 h-4 shrink-0" />
                   <span>{law.fullText ? 'မူရင်း ဖတ်ရန်' : 'တရားဝင် ဖော်ပြချက် ဖတ်ရန်'}</span>
                 </a>
+                {law.extraUrl && (
+                  <a href={law.extraUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-950 text-xs sm:text-sm font-bold transition">
+                    <ExternalLink className="w-4 h-4 shrink-0" /><span>{law.extraLabelMy}</span>
+                  </a>
+                )}
               </li>
             ))}
           </ul>

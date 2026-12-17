@@ -8,9 +8,21 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.30',
+    version: 'v24.31',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
     isLatest: true,
+    title: 'v24.31 — အသင်းအဖွဲ့ နည်းဥပဒေများ (၂၀၂၆ နောက်ဆုံး)',
+    changes: [
+      { type: 'feat', text: 'အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ နည်းဥပဒေများ (၂၀၂၆ နောက်ဆုံး၊ ပြည်ထဲရေးဝန်ကြီးဌာန အမိန့်ကြော်ငြာစာ ၂၄၁/၂၀၂၆) ကို ထိပ်ဆုံးတွင် ထည့်ထားပါသည် — PDF စာသား အပြည့်အစုံကို တန်းဖတ်နိုင်ပါသည်။' },
+      { type: 'feat', text: 'ပင်မစာမျက်နှာ Hero တွင် "ဥပဒေ ပြဋ္ဌာန်းချက်များ" ခလုတ် သီးခြားအရောင်ဖြင့် ထည့်ထားပြီး "နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း" ခလုတ်ကိုလည်း သီးခြားအရောင် ပေးထားပါသည်။' },
+      { type: 'feat', text: 'The Registration of Associations Rules 2026 (latest, MOHA Notification 241/2026) now sit at the top with the full PDF text.' },
+      { type: 'feat', text: 'The home Hero gains a distinct-colour "Laws and regulations" button, and the nationwide school list button has its own distinct colour.' },
+    ],
+  },
+  {
+    version: 'v24.30',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
+    isLatest: false,
     title: 'v24.30 — အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေ',
     changes: [
       { type: 'feat', text: '"ပညာရေးဥပဒေများ" စာမျက်နှာတွင် နောက်ဆုံး အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေ (၂၀၂၂) ကို "အသင်းအဖွဲ့" အမျိုးအစားဖြင့် ထည့်ထားပါသည် — တရားဝင် မှတ်ပုံတင်ရေးစာမျက်နှာသို့ လင့်ခ် ပါဝင်ပါသည်။' },

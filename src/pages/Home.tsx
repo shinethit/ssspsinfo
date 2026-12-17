@@ -20,6 +20,7 @@ import {
   MapPin,
   School as SchoolIcon,
   Image as ImageIcon,
+  Scale,
 } from 'lucide-react';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { getUnifiedSchoolLevels } from '../lib/schoolLevels';
@@ -274,10 +275,17 @@ export default function Home() {
             </Link>
             <Link
               to="/nationwide-schools"
-              className="px-3 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition flex items-center gap-1 backdrop-blur-xs border border-white/20 font-bold"
+              className="px-3 py-3 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg transition flex items-center gap-1 border border-emerald-300/60 shadow-md font-bold"
             >
               <SchoolIcon className="w-3.5 h-3.5" />
               <span>နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း</span>
+            </Link>
+            <Link
+              to="/education-laws"
+              className="px-3 py-3 bg-rose-900 hover:bg-rose-800 text-white rounded-lg transition flex items-center gap-1 border border-amber-300/70 shadow-md font-bold"
+            >
+              <Scale className="w-3.5 h-3.5 text-amber-300" />
+              <span>ဥပဒေ ပြဋ္ဌာန်းချက်များ</span>
             </Link>
             <Link
               to="/announcements"

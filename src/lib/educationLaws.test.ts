@@ -19,18 +19,28 @@ describe('education laws dataset integrity', () => {
       expect(EDUCATION_LAW_CATEGORIES).toContain(law.category);
       expect(law.summaryMy.trim().length).toBeGreaterThan(20);
       expect(law.enactedMy.trim().length).toBeGreaterThan(0);
-      const url = new URL(law.sourceUrl);
-      expect(['http:', 'https:']).toContain(url.protocol);
-      // Official sources only: .gov.mm or the state newspaper.
-      expect(
-        url.hostname.endsWith('.gov.mm') || url.hostname === 'www.gnlm.com.mm',
-      ).toBe(true);
+      if (law.sourceUrl.startsWith('/')) {
+        // Bundled official document (2026 Rules PDF).
+        expect(law.sourceUrl).toMatch(/^\/laws\/[a-z0-9-]+\.pdf$/);
+      } else {
+        const url = new URL(law.sourceUrl);
+        expect(['http:', 'https:']).toContain(url.protocol);
+        expect(url.hostname.endsWith('.gov.mm') || url.hostname === 'www.gnlm.com.mm').toBe(true);
+      }
+      if (law.extraUrl) expect(new URL(law.extraUrl).hostname.endsWith('.gov.mm')).toBe(true);
       expect(law.sourceLabelMy.trim().length).toBeGreaterThan(0);
     }
   });
 
-  it('includes the 2022 association law in its own category (6 laws)', () => {
-    expect(EDUCATION_LAWS).toHaveLength(6);
+  it('2026 Rules first + 2022 law (7 entries)', () => {
+    expect(EDUCATION_LAWS).toHaveLength(7);
+    const rules = EDUCATION_LAWS[0];
+    expect(rules.id).toBe('registration-of-associations-rules-2026');
+    expect(rules.year).toBe(2026);
+    expect(rules.lawNumber).toContain('၂၄၁/၂၀၂၆');
+    expect(rules.fullText).toBe(true);
+    expect(rules.sourceUrl).toBe('/laws/association-rules-2026.pdf');
+    expect(rules.category).toBe('အသင်းအဖွဲ့');
     const assoc = EDUCATION_LAWS.find(
       (l) => l.id === 'registration-of-associations-law',
     );
@@ -41,8 +51,8 @@ describe('education laws dataset integrity', () => {
     expect(assoc?.lawNumber).toBeNull();
     expect(assoc?.fullText).toBe(false);
     expect(new URL(assoc!.sourceUrl).hostname.endsWith('.gov.mm')).toBe(true);
-    expect(educationLawCategoryCounts()['အသင်းအဖွဲ့']).toBe(1);
-    expect(filterEducationLaws(EDUCATION_LAWS, '', 'အသင်းအဖွဲ့')).toHaveLength(1);
+    expect(educationLawCategoryCounts()['အသင်းအဖွဲ့']).toBe(2);
+    expect(filterEducationLaws(EDUCATION_LAWS, '', 'အသင်းအဖွဲ့')).toHaveLength(2);
   });
 
   it('category counts add up to the total', () => {
