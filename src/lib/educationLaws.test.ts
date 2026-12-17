@@ -32,9 +32,17 @@ describe('education laws dataset integrity', () => {
     }
   });
 
-  it('2026 Rules first + 2022 law (7 entries)', () => {
-    expect(EDUCATION_LAWS).toHaveLength(7);
-    const rules = EDUCATION_LAWS[0];
+  it('2026 tuition directive first, Rules + 2022 law (8 entries)', () => {
+    expect(EDUCATION_LAWS).toHaveLength(8);
+    const directive = EDUCATION_LAWS[0];
+    expect(directive.id).toBe('tuition-registration-directive-2026');
+    expect(directive.year).toBe(2026);
+    expect(directive.lawNumber).toContain('၁/၂၀၂၆');
+    expect(directive.category).toBe('ကိုယ်ပိုင်ကျောင်း');
+    expect(directive.fullText).toBe(true);
+    expect(directive.sourceUrl).toBe('/laws/tuition-registration-directive-2026.pdf');
+    expect(educationLawCategoryCounts()['ကိုယ်ပိုင်ကျောင်း']).toBe(2);
+    const rules = EDUCATION_LAWS[1];
     expect(rules.id).toBe('registration-of-associations-rules-2026');
     expect(rules.year).toBe(2026);
     expect(rules.lawNumber).toContain('၂၄၁/၂၀၂၆');

@@ -8,9 +8,19 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.32',
+    version: 'v24.33',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
     isLatest: true,
+    title: 'v24.33 — ဘာသာရပ်သင်ကိုယ်ပိုင်သင်တန်း ညွှန်ကြားချက် (၁/၂၀၂၆)',
+    changes: [
+      { type: 'feat', text: 'ပညာရေးဝန်ကြီးဌာန၏ ဘာသာရပ်သင်ကိုယ်ပိုင်သင်တန်းများ မှတ်ပုံတင်ခွင့်ပြုလုပ်ရာတွင် လိုက်နာဆောင်ရွက်ရမည့် ညွှန်ကြားချက် (၁/၂၀၂၆၊ ဒီဇင်ဘာလ ၁၀ ရက်) ကို ဥပဒေစာမျက်နှာ ထိပ်ဆုံးတွင် ထည့်ထားပါသည် — မူရင်း စာမျက်နှာ ၄ မျက်နှာလုံး PDF ဖြင့် တန်းဖတ်နိုင်ပါသည်။' },
+      { type: 'feat', text: 'The Ministry of Education private tuition registration directive (1/2026, 10 December) now sits at the top of the laws page, with all four original pages as a PDF.' },
+    ],
+  },
+  {
+    version: 'v24.32',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
+    isLatest: false,
     title: 'v24.32 — Excel ဖိုင်ဖြင့် ကျောင်းသားဦးရေနှင့် နှစ်စဉ်ကြေး Update လုပ်နိုင်ခြင်း',
     changes: [
       { type: 'feat', text: 'Excel ဖိုင်တင်ပြီး ရှိပြီးသားကျောင်းများ၏ ကျောင်းသားဦးရေ Range၊ တိကျသော ဦးရေ၊ နှစ်စဉ်ကြေး ပမာဏ၊ သွင်းပြီး/မသွင်းရသေး နှင့် ပညာသင်နှစ်ကိုပါ တစ်ခါတည်း Update လုပ်နိုင်ပါပြီ — ကျောင်းအမည်တူတဲ့ ကျောင်းကိုပဲ ပြင်ပြီး ကျောင်းအသစ် မထည့်ပါ။' },
