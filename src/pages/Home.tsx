@@ -10,7 +10,6 @@ import {
   MessageSquare,
   ArrowRight,
   Calendar,
-  Newspaper,
   Building2,
   Activity,
   AlertCircle,
@@ -30,6 +29,7 @@ import ShareButton from '../components/ShareButton';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
 import HomeRightRail from '../components/HomeRightRail';
+import { CherryBlossom, CherryCorners, LogoEmblem } from '../components/Cherry';
 
 export default function Home() {
   // v24.15 V4: loadError (from DataContext) — a failed Firestore read must
@@ -143,10 +143,18 @@ export default function Home() {
         <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none" aria-hidden="true">
           <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl -mr-10 -mt-10" />
           <div className="absolute bottom-0 left-0 w-52 h-52 bg-indigo-500/10 rounded-full blur-2xl -ml-10 -mb-10" />
+          {/* v24.34: cherry blossoms in both hero corners, clipped by
+              this same wrapper so they can never widen the page. */}
+          <CherryCorners />
         </div>
 
         <div className="relative z-10 text-center space-y-3 max-w-2xl mx-auto">
           <div className="flex flex-col items-center gap-2">
+            {/* v24.34: the association emblem on a white medallion with
+                a gold ring, above the hero title. */}
+            <span className="bg-white p-1.5 rounded-2xl shadow-lg ring-2 ring-amber-300/80">
+              <LogoEmblem className="w-28 sm:w-36 rounded-xl" eager />
+            </span>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight leading-snug">
               သတင်းနှင့် ပြန်ကြားရေးဌာန
             </h1>
@@ -341,9 +349,7 @@ export default function Home() {
       <section className="space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <div className="p-1 rounded-md bg-rose-50 text-rose-600">
-              <Newspaper className="w-3 h-3" />
-            </div>
+            <CherryBlossom className="w-5 h-5" />
             <h2 className="text-sm font-bold text-sky-950">
               နောက်ဆုံးရ ကြေညာချက်များ
             </h2>
@@ -381,7 +387,8 @@ export default function Home() {
             </button>
           </div>
         ) : latestAnnouncements.length === 0 ? (
-          <div className="p-2 bg-white rounded-lg border border-slate-100 text-center text-slate-400 text-xs">
+          <div className="p-3 bg-white rounded-lg border border-slate-100 text-center text-slate-400 text-xs">
+            <CherryBlossom className="w-7 h-7 mx-auto mb-1 opacity-70" />
             ကြေညာချက် မရှိသေးပါ
           </div>
         ) : (

@@ -8,6 +8,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { DataProvider } from './context/DataContext';
 import { recordVisit } from './lib/pageViews';
 import Layout from './components/Layout';
+import { LogoEmblem } from './components/Cherry';
 import ProtectedRoute from './components/ProtectedRoute';
 
 // v24.19 (F11): the update modal — and the whole version history it
@@ -47,8 +48,12 @@ const Admin = lazy(() => import('./pages/Admin'));
 const Login = lazy(() => import('./pages/Login'));
 
 const PageLoader = () => (
-  <div className="flex items-center justify-center min-h-screen bg-slate-50">
-    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-sky-600"></div>
+  <div className="flex flex-col items-center justify-center gap-4 min-h-screen bg-slate-50">
+    {/* v24.34: the emblem while a page loads, spinner kept below it. */}
+    <span className="bg-white p-1.5 rounded-2xl ring-1 ring-pink-200 shadow-xs">
+      <LogoEmblem className="w-28 rounded-xl" eager />
+    </span>
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
   </div>
 );
 

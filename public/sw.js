@@ -1,8 +1,13 @@
-const CACHE_NAME = 'ssspsinfo-live-v32';
+// v24.34: cache bumped with the new logo — /icon.svg keeps its path with
+// new content, so the old cache must not keep serving the old brand.
+// The logo ships as text (SVG + embedded JPEG); the PNG icons below are
+// still the old binaries the manifest keeps for installability.
+const CACHE_NAME = 'ssspsinfo-live-v33';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/logo-emblem.svg',
   '/icon.svg',
   '/apple-touch-icon.png',
   '/pwa-192x192.png',

@@ -4,11 +4,23 @@
   "short_name": "ကျောင်းအသင်း",
   "description": "ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း အတွင်းပိုင်း သတင်းနှင့် အချက်အလက် မျှဝေရေး ပလပ်ဖောင်း",
   "theme_color": "#0369a1",
-  "background_color": "#f8fafc",
+  "background_color": "#ffffff",
   "display": "standalone",
   "start_url": "/",
   "scope": "/",
   "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
     {
       "src": "/pwa-192x192.png",
       "sizes": "192x192",

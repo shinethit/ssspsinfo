@@ -8,6 +8,7 @@ import { Calendar, MapPin, CheckCircle2, Ticket, ArrowLeft, Loader2, X } from 'l
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { formatMyanmarDate, parseStoredDate } from '../lib/myanmarDate';
+import { CherryCluster } from '../components/Cherry';
 
 // v24.13 A3(b): compare phones by digits only — Myanmar digits are
 // converted to Latin FIRST, then non-digits are stripped.
@@ -213,7 +214,9 @@ export default function Events() {
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800">ပင်မစာမျက်နှာ ➔</Link>
       </div>
 
-      <div className="bg-gradient-to-r from-sky-900 to-indigo-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg">
+      <div className="relative overflow-hidden bg-gradient-to-r from-sky-900 to-indigo-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg">
+        {/* v24.34: cherry corner (top-right only — the title sits left). */}
+        <CherryCluster className="absolute -top-2 -right-2 w-24 sm:w-36 -scale-x-100" />
         <div className="flex items-center gap-3 mb-2">
           <Ticket className="w-8 h-8 text-amber-400" />
           <h1 className="text-2xl sm:text-3xl font-black">ပွဲနှင့် အခမ်းအနားများ</h1>

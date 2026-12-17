@@ -14,6 +14,7 @@ import { Athlete, SportsEvent, TransactionRecord, EventItem } from '../types';
 import { getCategoryBadge } from './Announcements';
 import { getUnifiedSchoolLevels, isSchoolInLevel } from '../lib/schoolLevels';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
+import { CherryCorners } from '../components/Cherry';
 import {
   School as SchoolIcon,
   Activity,
@@ -627,6 +628,8 @@ export default function Dashboard() {
       {/* 1. HERO BANNER */}
       <section className="relative overflow-hidden bg-gradient-to-br from-sky-950 via-sky-900 to-indigo-950 text-white rounded-3xl p-5 sm:p-7 shadow-xl border border-sky-800">
         <div className="absolute top-0 right-0 w-80 h-80 bg-sky-500/10 rounded-full blur-3xl pointer-events-none -mr-10 -mt-10" />
+        {/* v24.34: cherry corners, clipped by the section's overflow-hidden. */}
+        <CherryCorners />
         <div className="relative z-10 text-center space-y-3 max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 text-sky-200 text-xs font-semibold backdrop-blur-xs border border-sky-400/20">
             <Coins className="w-3.5 h-3.5 text-amber-300" />

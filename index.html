@@ -14,8 +14,13 @@
     <meta name="apple-mobile-web-app-title" content="ကျောင်းအသင်း" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- v24.34: new cherry emblem as an SVG favicon (text-only delivery).
+         Chrome/Firefox prefer the declared SVG; the old favicon.ico stays
+         only for browsers with no SVG favicon support, and the old-logo
+         PNG icon link is gone so it can never win. apple-touch-icon is
+         still the old PNG: iOS needs a binary upload to change it. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <title>ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း — သတင်းနှင့် ပြန်ကြားရေးဌာန</title>
     <meta name="description" content="အသင်း၏ အတွင်းပိုင်း သတင်းအချက်အလက် မျှဝေရေး ပလပ်ဖောင်း။" />
     <meta name="robots" content="noindex, nofollow">

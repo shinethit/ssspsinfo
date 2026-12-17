@@ -20,6 +20,7 @@ import {
   sendAdminPasswordReset,
   getAdminSession,
 } from '../lib/adminAuth';
+import { CherryCluster, LogoEmblem } from '../components/Cherry';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -189,9 +190,13 @@ export default function Login() {
         {/* Header Banner */}
         <div className="bg-gradient-to-br from-sky-950 via-sky-900 to-indigo-950 p-6 text-white text-center relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
-          <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl mx-auto flex items-center justify-center border border-white/20 shadow-inner mb-3">
-            <ShieldCheck className="w-8 h-8 text-sky-200" />
-          </div>
+          {/* v24.34: cherry corners + the emblem medallion in place of
+              the generic shield tile (the shield note below stays). */}
+          <CherryCluster className="absolute -top-2 -left-2 w-24" />
+          <CherryCluster className="absolute -top-2 -right-2 w-24 -scale-x-100" />
+          <span className="relative inline-block bg-white p-1.5 rounded-2xl shadow-lg ring-2 ring-amber-300/80 mb-3">
+            <LogoEmblem className="w-24 rounded-xl" eager />
+          </span>
           <h2 className="text-xl font-bold tracking-tight">အက်ဒမင် အကောင့်ဝင်ရန်</h2>
           <p className="text-xs text-sky-200/80 mt-1">
             ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း

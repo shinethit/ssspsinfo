@@ -10,7 +10,6 @@ import {
   Users,
   MessageSquare,
   ShieldCheck,
-  Newspaper,
   Building2,
   Menu,
   X,
@@ -35,6 +34,7 @@ import { OfflineIndicator } from './OfflineIndicator';
 import { OfflineSyncStatusBadge } from './OfflineSyncStatusBadge';
 import { ConfirmModalHost } from './ConfirmModal';
 import { openForceUpdate } from '../lib/forceUpdate';
+import { CherryBlossom, CherryDivider, LogoEmblem } from './Cherry';
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -233,9 +233,11 @@ export default function Layout() {
               {/* v24.23 (K2): logo tile hidden on phones — at 360px with the back
                 button the brand title was squeezed to 19px of its 120px.
                 The title text itself is the brand on phones. */}
-              <div className="hidden sm:block bg-sky-600 p-2 rounded-xl text-white shadow-xs shrink-0">
-                <Newspaper className="w-5 h-5" />
-              </div>
+              {/* v24.34: the association's own emblem replaces the generic
+                  newspaper tile (still hidden on phones, K2 above). */}
+              <span className="hidden sm:block bg-white p-0.5 rounded-xl ring-1 ring-pink-200 shadow-xs shrink-0">
+                <LogoEmblem className="w-12 rounded-[10px]" eager />
+              </span>
               <div className="min-w-0">
                 <span className="block font-bold text-[11px] sm:text-base text-sky-950 truncate leading-normal">
                   သတင်းနှင့် ပြန်ကြားရေးဌာန
@@ -262,6 +264,9 @@ export default function Layout() {
             </Link>
           </div>
         </div>
+        {/* v24.34: logo colours — blossom pink, gold, purple — as one
+            hairline under the header on every page. */}
+        <div aria-hidden="true" className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-pink-400 via-amber-400 to-fuchsia-700" />
       </header>
 
       {/* 
@@ -283,7 +288,17 @@ export default function Layout() {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="p-4 space-y-6">
+        <div className="p-4 space-y-4">
+          {/* v24.34: logo medallion at the top of the drawer / docked
+              sidebar, with the logo's own gold-and-blossom divider. */}
+          <div className="relative overflow-hidden rounded-2xl border border-pink-100 bg-gradient-to-br from-pink-50 via-white to-amber-50 px-3 pt-3 pb-2.5 text-center">
+            <CherryBlossom className="absolute -top-1.5 -left-1.5 w-8 h-8 opacity-80" />
+            <CherryBlossom className="absolute -top-1.5 -right-1.5 w-8 h-8 opacity-80" />
+            <span className="relative inline-block bg-white p-1 rounded-2xl ring-1 ring-pink-100 shadow-xs">
+              <LogoEmblem className="w-24 rounded-xl" />
+            </span>
+            <CherryDivider className="mt-2 px-2" />
+          </div>
           {/* Main Navigation Section — v24.28 grouped under small
               section headers; the same list renders in the docked
               sidebar (lg+) and the phone drawer. */}
@@ -291,7 +306,8 @@ export default function Layout() {
             {navSections.map((section, sectionIdx) => (
               <div key={section.header ?? `section-${sectionIdx}`} className="space-y-1">
                 {section.header && (
-                  <p className="px-3 pt-3 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  <p className="px-3 pt-3 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <CherryBlossom className="w-3.5 h-3.5" />
                     {section.header}
                   </p>
                 )}
@@ -330,7 +346,8 @@ export default function Layout() {
 
           {/* Tools & Management Section */}
           <div className="space-y-1 pt-4 border-t border-slate-100">
-            <p className="px-3 text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">
+            <p className="px-3 text-sm font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <CherryBlossom className="w-3.5 h-3.5" />
               စီမံခန့်ခွဲမှုနှင့် မှတ်တမ်း
             </p>
 
@@ -456,10 +473,16 @@ export default function Layout() {
 
         {/* Global Footer */}
         <footer className="bg-slate-100 border-t border-slate-200 py-6 px-4 text-center text-slate-500 text-xs sm:text-sm mt-auto w-full overflow-x-hidden print:hidden">
+          <CherryDivider className="max-w-5xl mx-auto mb-4 xl:max-w-[1144px]" />
           <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-600 xl:max-w-[1144px]">
-            <p className="font-medium text-slate-700">
-              ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း — သတင်းနှင့် ပြန်ကြားရေးဌာန
-            </p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="bg-white p-0.5 rounded-lg ring-1 ring-pink-200 shrink-0">
+                <LogoEmblem className="w-11 rounded-md" />
+              </span>
+              <p className="font-medium text-slate-700 text-left">
+                ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း — သတင်းနှင့် ပြန်ကြားရေးဌာန
+              </p>
+            </div>
             <div className="flex items-center gap-3 text-xs text-slate-500">
               <Link
                 to="/versions"

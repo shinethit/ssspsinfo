@@ -10,6 +10,7 @@ import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { cleanDialNumber } from '../lib/phoneUtils';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { cloudinaryThumbUrl } from '../lib/cloudinary';
+import { CherryCluster } from '../components/Cherry';
 
 export default function Sports() {
   const goBack = useInAppBack();
@@ -90,7 +91,9 @@ export default function Sports() {
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800">ပင်မစာမျက်နှာ ➔</Link>
       </div>
 
-      <div className="bg-gradient-to-r from-emerald-900 to-sky-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg">
+      <div className="relative overflow-hidden bg-gradient-to-r from-emerald-900 to-sky-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg">
+        {/* v24.34: cherry corner (top-right only — the title sits left). */}
+        <CherryCluster className="absolute -top-2 -right-2 w-24 sm:w-36 -scale-x-100" />
         <div className="flex items-center gap-3 mb-2">
           <Trophy className="w-8 h-8 text-amber-400" />
           <h1 className="text-2xl sm:text-3xl font-black">အားကစားပြိုင်ပွဲများ</h1>

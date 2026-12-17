@@ -8,9 +8,23 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.33',
+    version: 'v24.34',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
     isLatest: true,
+    title: 'v24.34 — အသင်း Logo အသစ်နှင့် ချယ်ရီပန်း အလှဆင်',
+    changes: [
+      { type: 'feat', text: 'အသင်း၏ Logo အသစ် — ချယ်ရီပန်းဝိုင်း၊ စာအုပ်နှင့် ကျောင်းသားများ — ကို App တစ်လျှောက် သုံးထားပါသည်။' },
+      { type: 'feat', text: 'App အတွင်းတွင်လည်း Logo ကို ပင်မစာမျက်နှာ၊ ဘေးမီနူး၊ အကောင့်ဝင်စာမျက်နှာများနှင့် စာမျက်နှာအောက်ခြေတို့တွင် ထည့်ထားပါသည်။' },
+      { type: 'improve', text: 'App တစ်လျှောက် ချယ်ရီပန်းလေးများဖြင့် အလှဆင်ထားပါသည် — Logo ၏ ပန်းရောင်၊ ရွှေရောင်နှင့် ခရမ်းရောင်အတိုင်း ဖြစ်ပြီး လုပ်ဆောင်ချက်များ မပြောင်းပါ။' },
+      { type: 'feat', text: 'The association\'s new logo — cherry-blossom wreath, open book and students — is now used throughout the app.' },
+      { type: 'feat', text: 'The logo also appears inside the app: home hero, side menu, sign-in pages and footer.' },
+      { type: 'improve', text: 'Cherry blossoms in the logo\'s pink, gold and purple decorate the app throughout — nothing about how it works has changed.' },
+    ],
+  },
+  {
+    version: 'v24.33',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
+    isLatest: false,
     title: 'v24.33 — ဘာသာရပ်သင်ကိုယ်ပိုင်သင်တန်း ညွှန်ကြားချက် (၁/၂၀၂၆)',
     changes: [
       { type: 'feat', text: 'ပညာရေးဝန်ကြီးဌာန၏ ဘာသာရပ်သင်ကိုယ်ပိုင်သင်တန်းများ မှတ်ပုံတင်ခွင့်ပြုလုပ်ရာတွင် လိုက်နာဆောင်ရွက်ရမည့် ညွှန်ကြားချက် (၁/၂၀၂၆၊ ဒီဇင်ဘာလ ၁၀ ရက်) ကို ဥပဒေစာမျက်နှာ ထိပ်ဆုံးတွင် ထည့်ထားပါသည် — မူရင်း စာမျက်နှာ ၄ မျက်နှာလုံး PDF ဖြင့် တန်းဖတ်နိုင်ပါသည်။' },

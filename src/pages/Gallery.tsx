@@ -8,6 +8,7 @@ import { formatAnnouncementDate, parseStoredDate, MYANMAR_MONTHS_SHORT } from '.
 import { toMyanmarDigits } from '../lib/myanmarDigits';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { cloudinaryThumbUrl } from '../lib/cloudinary';
+import { CherryCluster } from '../components/Cherry';
 
 // v24.16 (E-GL4): sentinel for photos with no album — they get their own
 // "အယ်လ်ဘမ် မသတ်မှတ်ရသေး" filter instead of being dropped.
@@ -114,7 +115,9 @@ export default function Gallery() {
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition">ပင်မစာမျက်နှာ ➔</Link>
       </div>
 
-      <div className="bg-gradient-to-r from-sky-900 to-indigo-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg">
+      <div className="relative overflow-hidden bg-gradient-to-r from-sky-900 to-indigo-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg">
+        {/* v24.34: cherry corner (top-right only — the title sits left). */}
+        <CherryCluster className="absolute -top-2 -right-2 w-24 sm:w-36 -scale-x-100" />
         <div className="flex items-center gap-3 mb-2">
           <Images className="w-8 h-8 text-amber-400" />
           <h1 className="text-2xl sm:text-3xl font-black">ဓာတ်ပုံများ</h1>

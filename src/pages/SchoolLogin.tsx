@@ -5,7 +5,8 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth, db } from '../lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { School, Lock, Mail, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { CherryDivider } from '../components/Cherry';
 
 export default function SchoolLogin() {
   const [email, setEmail] = useState('');
@@ -130,9 +131,17 @@ export default function SchoolLogin() {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 p-8 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-16 h-16 bg-sky-100 text-sky-700 rounded-2xl mx-auto flex items-center justify-center mb-2">
-            <School className="w-8 h-8" />
-          </div>
+          {/* v24.34: the full logo, text and all, in place of the
+              generic school icon. */}
+          <img
+            src="/logo.svg"
+            alt="ရှမ်းပြည်နယ် (တောင်ပိုင်း) အမျိုးသားသင်ရိုးသင် ကိုယ်ပိုင်ကျောင်းများအသင်း"
+            width={720}
+            height={585}
+            decoding="async"
+            className="w-52 h-auto mx-auto mb-1"
+          />
+          <CherryDivider className="max-w-[220px] mx-auto mb-2" />
           <h1 className="text-2xl font-black text-slate-900">ကျောင်း အကောင့်ဝင်ရန်</h1>
         </div>
 
