@@ -7,6 +7,7 @@ export type EducationLawCategory =
   | 'အထွေထွေ'
   | 'အခြေခံပညာ'
   | 'ကိုယ်ပိုင်ကျောင်း'
+  | 'အသင်းအဖွဲ့'
   | 'အခြား';
 
 export interface EducationLaw {
@@ -31,6 +32,7 @@ export const EDUCATION_LAW_CATEGORIES: EducationLawCategory[] = [
   'အထွေထွေ',
   'အခြေခံပညာ',
   'ကိုယ်ပိုင်ကျောင်း',
+  'အသင်းအဖွဲ့',
   'အခြား',
 ];
 
@@ -110,6 +112,25 @@ export const EDUCATION_LAWS: EducationLaw[] = [
     sourceUrl: 'https://servicetrade.gov.mm/service/law-detail/early-childhood-development-law',
     sourceLabelMy: 'Services Trade Information Portal (အစိုးရ portal) — ဥပဒေစာသား အပြည့်အစုံ (အင်္ဂလိပ်)',
     fullText: true,
+  },
+  {
+    id: 'registration-of-associations-law',
+    titleMy: 'အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေ',
+    titleEn: 'Registration of Associations Law',
+    year: 2022,
+    // Law number is secondary-only in fetched sources (no official full
+    // text was fetchable 2026-12-17) — omitted, same rule as the 2023
+    // Private Education Law. See RESEARCH-ASSOCIATION-LAW.md.
+    lawNumber: null,
+    enactedMy: '၂၀၂၂ ခုနှစ် အောက်တိုဘာလ ၂၈ ရက်',
+    amendedMy: '',
+    category: 'အသင်းအဖွဲ့',
+    summaryMy:
+      '၂၀၂၂ ခုနှစ်တွင် နိုင်ငံတော်စီမံအုပ်ချုပ်ရေးကောင်စီက အသစ်ပြဋ္ဌာန်းခဲ့သော အသင်းအဖွဲ့ မှတ်ပုံတင်ရေးဥပဒေ ဖြစ်သည်။ ပြည်တွင်းအသင်းအဖွဲ့များနှင့် အစိုးရမဟုတ်သော နိုင်ငံတကာအသင်းအဖွဲ့များ မှတ်ပုံတင်ခြင်းနှင့် သက်တမ်းတိုးခြင်းတို့ကို ပြည်ထဲရေးဝန်ကြီးဌာနအောက်ရှိ ပြည်ထောင်စုမှတ်ပုံတင်ရေးအဖွဲ့အပါအဝင် သက်ဆိုင်ရာ မှတ်ပုံတင်ရေးအဖွဲ့များက ဆောင်ရွက်ပေးသည်။ မှတ်ပုံတင်လျှောက်ထားရာတွင် အသင်းအမည်၊ ဥက္ကဋ္ဌနှင့် အတွင်းရေးမှူးအမည်၊ တည်နေရာ၊ ရည်ရွယ်ချက်နှင့် လုပ်ငန်းစဉ်၊ သက်ဆိုင်ရာ အစိုးရဌာန၏ ထောက်ခံချက်နှင့် အသင်းအဖွဲ့ဖွဲ့စည်းပုံစည်းမျဉ်း စသည့် အချက်အလက်များ တင်ပြရသည်။',
+    sourceUrl: 'https://www.gad.gov.mm/associations',
+    sourceLabelMy:
+      'အထွေထွေအုပ်ချုပ်ရေးဦးစီးဌာန (ပြည်ထဲရေးဝန်ကြီးဌာန) — အသင်းအဖွဲ့ မှတ်ပုံတင်ရေးစာမျက်နှာ၊ လျှောက်လွှာပုံစံများ (ဥပဒေစာသား အပြည့်အစုံ မဟုတ်ပါ)',
+    fullText: false,
   },
 ];
 

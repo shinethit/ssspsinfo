@@ -8,9 +8,19 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.29',
+    version: 'v24.30',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
     isLatest: true,
+    title: 'v24.30 — အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေ',
+    changes: [
+      { type: 'feat', text: '"ပညာရေးဥပဒေများ" စာမျက်နှာတွင် နောက်ဆုံး အသင်းအဖွဲ့ မှတ်ပုံတင်ခြင်းဆိုင်ရာ ဥပဒေ (၂၀၂၂) ကို "အသင်းအဖွဲ့" အမျိုးအစားဖြင့် ထည့်ထားပါသည် — တရားဝင် မှတ်ပုံတင်ရေးစာမျက်နှာသို့ လင့်ခ် ပါဝင်ပါသည်။' },
+      { type: 'feat', text: 'The latest Registration of Associations Law (2022) was added to the "Education Laws" page under its own "Associations" category, with a link to the official registration page.' },
+    ],
+  },
+  {
+    version: 'v24.29',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
+    isLatest: false,
     title: 'v24.29 — ပညာရေးဥပဒေများ စာမျက်နှာ',
     changes: [
       { type: 'feat', text: '"ပညာရေးဥပဒေများ" စာမျက်နှာ အသစ် ထည့်ထားပါသည် — မြန်မာနိုင်ငံ ပညာရေးဆိုင်ရာ ဥပဒေများကို အမျိုးအစားအလိုက် ရှာဖွေကြည့်ရှုနိုင်ပြီး ဥပဒေမူရင်းကို တရားဝင် website တွင် ဖတ်ရှုနိုင်ပါသည်။' },

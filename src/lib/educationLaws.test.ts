@@ -29,6 +29,22 @@ describe('education laws dataset integrity', () => {
     }
   });
 
+  it('includes the 2022 association law in its own category (6 laws)', () => {
+    expect(EDUCATION_LAWS).toHaveLength(6);
+    const assoc = EDUCATION_LAWS.find(
+      (l) => l.id === 'registration-of-associations-law',
+    );
+    expect(assoc).toBeDefined();
+    expect(assoc?.category).toBe('အသင်းအဖွဲ့');
+    expect(assoc?.year).toBe(2022);
+    // Number was secondary-only at build time — deliberately not shown.
+    expect(assoc?.lawNumber).toBeNull();
+    expect(assoc?.fullText).toBe(false);
+    expect(new URL(assoc!.sourceUrl).hostname.endsWith('.gov.mm')).toBe(true);
+    expect(educationLawCategoryCounts()['အသင်းအဖွဲ့']).toBe(1);
+    expect(filterEducationLaws(EDUCATION_LAWS, '', 'အသင်းအဖွဲ့')).toHaveLength(1);
+  });
+
   it('category counts add up to the total', () => {
     const counts = educationLawCategoryCounts();
     const sum = Object.values(counts).reduce((a, b) => a + b, 0);
