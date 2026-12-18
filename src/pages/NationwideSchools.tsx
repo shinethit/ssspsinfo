@@ -1,9 +1,13 @@
 // v24.26: public nationwide private-school list (2026-2027), separate
-// from the Shan South member schools. No login. The dataset module is
+// from the Shan South member schools. No login. v24.42: the ministry
+// private colleges joined this page as a third tab (ကောလိပ်များ, ၇၂) —
+// their own list and count, never added into the school totals; the
+// old /private-colleges address redirects to ?tab=colleges. The
+// dataset module is
 // imported only here, so it ships in this lazy page chunk (hashed
 // asset, network-first) and never in the main chunk or Firestore.
-import { useDeferredValue, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, School as SchoolIcon, Search } from 'lucide-react';
 import {
   NATIONWIDE_CAVEATS,
@@ -24,6 +28,7 @@ import {
   nationwideRegionCounts,
   nationwideTownships,
   paginateNationwide,
+  parseNationwideUrl,
   INTERNATIONAL_CURRICULUM,
   NATIONAL_CURRICULUM,
   type NationwideTab,
@@ -32,6 +37,8 @@ import { toMyanmarDigits } from '../lib/myanmarDigits';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { RightRail, RailCard } from '../components/RightRail';
 import InfoTip from '../components/ui/InfoTip';
+import PrivateCollegesSection, { COLLEGES_INFO } from '../components/PrivateCollegesSection';
+import { PRIVATE_COLLEGES } from '../data/privateColleges';
 
 const num = (n: number) => toMyanmarDigits(n.toLocaleString('en-US'));
 
@@ -56,17 +63,52 @@ export default function NationwideSchools() {
   // v24.38: the header search can land on a specific row — it passes
   // the row's own curriculum and tab, or the guard below would hide
   // the very school that was tapped. Unknown values fall back safely.
-  const [searchParams] = useSearchParams();
-  const [curriculum, setCurriculum] = useState(
-    searchParams.get('curriculum') === INTERNATIONAL_CURRICULUM ? INTERNATIONAL_CURRICULUM : NATIONAL_CURRICULUM,
-  );
-  const [tab, setTab] = useState<NationwideTab>(searchParams.get('tab') === 'closed' ? 'closed' : 'approved');
-  const [query, setQuery] = useState(searchParams.get('search') || '');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // v24.42: ?tab=colleges (deep link, the old /private-colleges
+  // redirect and the header search) opens the colleges tab; the
+  // school tabs keep ?tab=approved|closed exactly as before.
+  // Audit defect (same version): the header search navigates to this
+  // SAME route while the page is already open, and react-router does
+  // not remount it — useState initialisers alone left the old tab on
+  // screen and the tap looked dead. So the colleges tab is DERIVED
+  // from the URL (manual taps write the URL too, below), and every
+  // navigation re-applies a school intent in the effect further down.
+  // A clean URL means a manual tap: intent is null and nothing snaps
+  // back, so the tapped curriculum stays.
+  const location = useLocation();
+  const urlIntent = parseNationwideUrl(searchParams);
+  const showColleges = urlIntent?.kind === 'colleges';
+  const collegesQuery = urlIntent?.kind === 'colleges' ? urlIntent.query : '';
+  const schoolIntent = urlIntent?.kind === 'schools' ? urlIntent : null;
+  const [curriculum, setCurriculum] = useState(schoolIntent?.curriculum ?? NATIONAL_CURRICULUM);
+  const [tab, setTab] = useState<NationwideTab>(schoolIntent?.tab ?? 'approved');
+  const [query, setQuery] = useState(schoolIntent?.query ?? '');
   const deferredQuery = useDeferredValue(query);
   const [region, setRegion] = useState('');
   const [township, setTownship] = useState('');
   const [level, setLevel] = useState('');
   const [page, setPage] = useState(1);
+
+  // Same-route navigation carrying a school (header search, back /
+  // forward): show exactly that curriculum, tab and query, with the
+  // dropdown filters cleared so the tapped row cannot be hidden.
+  // Keyed on location.key, so it runs once per navigation and never
+  // fights local typing or manual approved/closed taps (those do not
+  // navigate). Colleges need no effect: the tab is derived above and
+  // the section is keyed by location.key, so a second college search
+  // remounts it with the new query.
+  useEffect(() => {
+    const intent = parseNationwideUrl(searchParams);
+    if (intent?.kind !== 'schools') return;
+    setCurriculum(intent.curriculum);
+    setTab(intent.tab);
+    setQuery(intent.query);
+    setRegion('');
+    setTownship('');
+    setLevel('');
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   const regionCounts = useMemo(
     () => nationwideRegionCounts(SCHOOLS, curriculum, tab),
@@ -111,6 +153,7 @@ export default function NationwideSchools() {
     setPage(1);
   };
   const selectCurriculum = (next: string) => {
+    setSearchParams({}, { replace: true });
     setCurriculum(next);
     setTab('approved');
     setQuery('');
@@ -118,6 +161,9 @@ export default function NationwideSchools() {
     setTownship('');
     setLevel('');
     setPage(1);
+  };
+  const selectColleges = () => {
+    setSearchParams({ tab: 'colleges' }, { replace: true });
   };
   const selectTab = (next: NationwideTab) => {
     setTab(next);
@@ -154,31 +200,31 @@ export default function NationwideSchools() {
               နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း
             </h2>
             <span className="hidden sm:inline-block text-xs sm:text-sm font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 shrink-0">
-              {num(tab === 'approved' ? approvedCount : closedCount)} ကျောင်း
+              {num(showColleges ? PRIVATE_COLLEGES.length : tab === 'approved' ? approvedCount : closedCount)} ကျောင်း
             </span>
-            <InfoTip text={`${sourceText}။ ${caveatText}`} />
+            <InfoTip text={showColleges ? COLLEGES_INFO : `${sourceText}။ ${caveatText}`} />
           </div>
           <Link
             to="/contacts"
             className="text-xs font-semibold text-slate-600 hover:text-sky-800 px-2 py-1 rounded-lg hover:bg-slate-100 transition shrink-0 ml-auto"
           >
-            အသင်းဝင်ကျောင်းများ ➔
+            ရှမ်း (တောင်) ကျောင်းစာရင်း ➔
           </Link>
         </div>
 
         {/* v24.36: source + completeness caveat live under the title ⓘ
             (they were also a six-line paragraph pushing schools down). */}
 
-        <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="သင်ရိုး">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2" role="tablist" aria-label="သင်ရိုးနှင့် ကောလိပ်များ">
           {[NATIONAL_CURRICULUM, INTERNATIONAL_CURRICULUM].map((c) => (
             <button
               key={c}
               type="button"
               role="tab"
-              aria-selected={curriculum === c}
+              aria-selected={!showColleges && curriculum === c}
               onClick={() => selectCurriculum(c)}
-              className={`px-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border break-words ${
-                curriculum === c
+              className={`px-1.5 sm:px-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border break-words min-w-0 ${
+                !showColleges && curriculum === c
                   ? 'bg-sky-600 text-white border-sky-600'
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
@@ -186,7 +232,25 @@ export default function NationwideSchools() {
               {c} ({num(totalFor(c))})
             </button>
           ))}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showColleges}
+            onClick={selectColleges}
+            className={`px-1.5 sm:px-2 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border break-words min-w-0 ${
+              showColleges
+                ? 'bg-sky-600 text-white border-sky-600'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            ကောလိပ်များ ({num(PRIVATE_COLLEGES.length)})
+          </button>
         </div>
+
+        {showColleges ? (
+          <PrivateCollegesSection key={location.key} initialQuery={collegesQuery} />
+        ) : (
+          <>
 
         <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="ကျောင်းအမျိုးအစား">
           <button
@@ -404,9 +468,12 @@ export default function NationwideSchools() {
             </button>
           </div>
         )}
+          </>
+        )}
       </div>
 
       <RightRail label="ဘေးဘား">
+        {!showColleges && (
         <RailCard title="တိုင်း/ပြည်နယ်အလိုက်">
           <ul className="space-y-1">
             <li>
@@ -458,6 +525,7 @@ export default function NationwideSchools() {
             })}
           </ul>
         </RailCard>
+        )}
         <RailCard title="ဆက်စပ် စာမျက်နှာများ">
           <ul className="space-y-1">
             <li>
@@ -465,7 +533,7 @@ export default function NationwideSchools() {
                 to="/contacts"
                 className="block px-2.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-950 transition"
               >
-                အသင်းဝင်ကျောင်းများ
+                ရှမ်း (တောင်) ကျောင်းစာရင်း
               </Link>
             </li>
             <li>

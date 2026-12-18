@@ -8,9 +8,31 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.41',
+    version: 'v24.42',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
     isLatest: true,
+    title: 'v24.42 — ၂၀၂၇ တက္ကသိုလ်ဝင်စာမေးပွဲ အချိန်စာရင်းနှင့် ကျန်ရက်၊ ရှမ်း (တောင်) ကျောင်းစာရင်း',
+    changes: [
+      { type: 'feat', text: 'ပင်မစာမျက်နှာမှာ ၂၀၂၇ တက္ကသိုလ်ဝင်စာမေးပွဲ စတင်ရန် ကျန်ချိန် — ရက်၊ နာရီ၊ မိနစ်၊ စက္ကန့် — အချိန်နှင့်တစ်ပြေးညီ ရေတွက်ပြနေပါသည်။ ဖုန်း အချိန်ဇုန် ဘာပဲဖြစ်ဖြစ် မြန်မာနိုင်ငံ အချိန်ဖြင့်သာ တွက်ပါသည်။' },
+      { type: 'feat', text: 'ကတ်ကို နှိပ်လိုက်ရင် အချိန်စာရင်း အပြည့်အစုံ ပွင့်ပါသည် — ၁၀-၃-၂၀၂၇ မြန်မာစာမှ ၁၆-၃-၂၀၂၇ ဇီဝဗေဒ/ဘောဂဗေဒအထိ ၆ ရက်၊ နေ့တိုင်း နံနက် (၉) နာရီမှ (၁၂) နာရီအထိ။ မီနူးရှိ “သတင်းနှင့် ပွဲများ” အောက်ကလည်း ဖွင့်နိုင်ပါသည်။' },
+      { type: 'feat', text: 'စာမေးပွဲ ရက်များတွင် ယနေ့ ဘာသာရပ်ကို ပြပေးပြီး နောက်ဘာသာကိုလည်း ပြပါသည်။ စာမေးပွဲ ပြီးဆုံးသွားရင် ကျန်ရက် ကတ် အလိုအလျောက် ပျောက်သွားပါမည်။' },
+      { type: 'improve', text: 'မူရင်း — ပညာရေးဝန်ကြီးဌာန၊ မြန်မာနိုင်ငံစာစစ်ဦးစီးဌာန ကြေညာချက် (၂၀၂၆ ဒီဇင်ဘာ ၁၇)။ ၁၄-၃-၂၀၂၇ အတွက် ဘာသာရပ် မပါခြင်းနှင့် စက်မှု၊ စိုက်ပျိုး၊ မွေးမြူရေး အချိန်စာရင်း ရရှိထားသော ပုံတွင် မပါခြင်းကို စာမျက်နှာမှာ ရိုးရိုးသားသား ရေးထားပါသည်။ အင်တာနက် မရှိလည်း ကြည့်နိုင်ပါသည်။' },
+      { type: 'improve', text: 'အသင်းဝင်ကျောင်းများ စာရင်းကို “ရှမ်း (တောင်) ကျောင်းစာရင်း” ဟု အမည်ပြောင်းထားပါသည် — မီနူး၊ ပင်မစာမျက်နှာ ခလုတ်၊ စာမျက်နှာ ခေါင်းစဉ်နှင့် ရှာဖွေမှုအထိ နေရာတိုင်းမှာ အမည်တစ်ခုတည်း ဖြစ်ပါသည်။ ကျောင်းအချက်အလက်များ မပြောင်းပါ။' },
+      { type: 'improve', text: 'ပုဂ္ဂလိကကောလိပ် ၇၂ ကျောင်းကို နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း စာမျက်နှာထဲ ထည့်လိုက်ပါသည် — အစိုးရသင်ရိုး၊ နိုင်ငံတကာသင်ရိုး၊ ကောလိပ်များ ဆိုပြီး ခလုတ် ၃ ခု ဖြစ်သွားပါသည်။ ကောလိပ် ရှာဖွေမှု၊ မြို့နယ် စစ်ထုတ်မှု၊ ခွင့်ပြုကာလ အပြည့်အစုံနှင့် ဝန်ကြီးဌာန မူရင်း လင့်ခ် အားလုံး အတိုင်းပဲ ပါပါသည်။' },
+      { type: 'improve', text: 'စာရင်းတစ်ခုချင်းစီ၏ အရေအတွက် သီးခြားစီ ပြထားပါသည် — ပေါင်းမပြပါ။ အရင် ကောလိပ်စာမျက်နှာ လင့်ခ်အဟောင်းကို ဖွင့်ရင်လည်း ကောလိပ်များ ခလုတ်ဆီ တန်းရောက်ပါသည်။ အင်တာနက် မရှိလည်း ကြည့်နိုင်ပါသည်။' },
+      { type: 'feat', text: 'The home page now counts down live to the 2027 matriculation exam — days, hours, minutes and seconds — always on Myanmar time, whatever timezone the phone is set to.' },
+      { type: 'feat', text: 'Tap the card for the full timetable: six days from Myanmar on 10-3-2027 to Biology/Economics on 16-3-2027, 9 a.m. to 12 noon every day. It is also in the menu under News and Events.' },
+      { type: 'feat', text: 'On exam days it shows today\'s subject and the next one; once the exam is over the countdown card removes itself.' },
+      { type: 'improve', text: 'Source — the Department of Examinations announcement of 17 December 2026. The page states plainly that 14-3-2027 has no paper and that the industrial, agriculture and livestock timetable was not in the picture received. It works offline.' },
+      { type: 'improve', text: 'The member schools list is renamed ရှမ်း (တောင်) ကျောင်းစာရင်း (Shan South school list) — one name everywhere: the menu, the home button, the page heading and the search. No school information changed.' },
+      { type: 'improve', text: 'The 72 private colleges now live inside the nationwide school list page, as a third tab beside the national and international curricula. College search, the township filter, the full approved periods and the ministry source link are all still there.' },
+      { type: 'improve', text: 'Each list keeps its own honest count — they are never added together. Old links to the colleges page still open the colleges tab, and it all works offline.' },
+    ],
+  },
+  {
+    version: 'v24.41',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: false,
     title: 'v24.41 — ကောလိပ်များ ခွင့်ပြုကာလ အပြည့်အစုံ',
     changes: [
       { type: 'fix', text: 'ပုဂ္ဂလိကကောလိပ် ၇၂ ကျောင်းလုံး၏ ဖွင့်လှစ်ခွင့်ပြုသည့် ကာလအပြည့်အစုံ — စတင်ရက်မှ အဆုံးရက်အထိ — ပါလာပါပြီ။ ပညာရေးဝန်ကြီးဌာန မူရင်း စာမျက်နှာတွင် ပြထားသည့်အတိုင်း ဖြစ်ပါသည်။' },

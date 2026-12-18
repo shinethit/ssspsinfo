@@ -484,7 +484,7 @@ export default function SchoolPortal() {
             <LogOut className="w-4 h-4" /> အကောင့်မှ ထွက်မည်
           </button>
           <div className="flex gap-2">
-            <Link to="/contacts" className="flex-1 bg-sky-50 hover:bg-sky-100 text-sky-800 py-2.5 rounded-xl font-bold text-sm border border-sky-200">အသင်းဝင်ကျောင်းများ</Link>
+            <Link to="/contacts" className="flex-1 bg-sky-50 hover:bg-sky-100 text-sky-800 py-2.5 rounded-xl font-bold text-sm border border-sky-200">ရှမ်း (တောင်) ကျောင်းစာရင်း</Link>
             <Link to="/help" className="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-700 py-2.5 rounded-xl font-bold text-sm border border-slate-200">အသုံးပြုနည်း</Link>
           </div>
         </div>

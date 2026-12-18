@@ -18,6 +18,7 @@ import {
   nationwideTownships,
   normalizeNationwidePath,
   paginateNationwide,
+  parseNationwideUrl,
   EMPTY_NATIONWIDE_FILTERS,
   INTERNATIONAL_CURRICULUM,
   NATIONAL_CURRICULUM,
@@ -304,3 +305,41 @@ describe('nationwide wiring (source scans, path-normalised)', () => {
 // Type-only usage guard so the fixture type stays exercised.
 const _typeCheck: NationwideSchool | null = null;
 void _typeCheck;
+
+describe('v24.42 same-route header search (audit defect)', () => {
+  const parse = (q: string) => parseNationwideUrl(new URLSearchParams(q));
+  const read = (rel: string) =>
+    readFileSync(normalizeNationwidePath(`${process.cwd()}/${rel}`), 'utf8').replace(/\r\n/g, '\n');
+
+  it('every navigation direction parses to what was tapped', () => {
+    // national tab open -> college tapped in the header search
+    expect(parse('tab=colleges&search=GUSTO%20College')).toEqual({ kind: 'colleges', query: 'GUSTO College' });
+    // a second, different college while the colleges tab is open
+    expect(parse('tab=colleges&search=Chindwin%20College')).toEqual({ kind: 'colleges', query: 'Chindwin College' });
+    // colleges tab open -> a school tapped (its own curriculum + tab)
+    expect(parse(`search=${encodeURIComponent('ပညာ့တံခွန်')}&curriculum=${encodeURIComponent(INTERNATIONAL_CURRICULUM)}&tab=closed`))
+      .toEqual({ kind: 'schools', curriculum: INTERNATIONAL_CURRICULUM, tab: 'closed', query: 'ပညာ့တံခွန်' });
+    expect(parse(`search=X&curriculum=${encodeURIComponent(NATIONAL_CURRICULUM)}&tab=approved`))
+      .toEqual({ kind: 'schools', curriculum: NATIONAL_CURRICULUM, tab: 'approved', query: 'X' });
+    // manual colleges tap / the old /private-colleges redirect
+    expect(parse('tab=colleges')).toEqual({ kind: 'colleges', query: '' });
+    // clean URL (manual curriculum tap) keeps the tapped list
+    expect(parse('')).toBeNull();
+    // unknown values fall back safely, never to a hidden list
+    expect(parse('tab=nonsense&curriculum=nonsense&search=Y'))
+      .toEqual({ kind: 'schools', curriculum: NATIONAL_CURRICULUM, tab: 'approved', query: 'Y' });
+  });
+
+  it('page derives the tab from the URL and re-applies it per navigation', () => {
+    const page = read('src/pages/NationwideSchools.tsx');
+    // the defect itself: tab state initialised once at first mount
+    expect(page).not.toContain('useState(collegesFromUrl)');
+    expect(page).not.toContain('setShowColleges');
+    expect(page).toContain("const showColleges = urlIntent?.kind === 'colleges';");
+    expect(page).toContain('}, [location.key]);');
+    expect(page).toContain('<PrivateCollegesSection key={location.key} initialQuery={collegesQuery} />');
+    // manual taps still write the URL the tab is derived from
+    expect(page).toContain("setSearchParams({ tab: 'colleges' }, { replace: true });");
+    expect(page).toContain('setSearchParams({}, { replace: true });');
+  });
+});

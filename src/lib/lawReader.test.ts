@@ -265,9 +265,9 @@ describe('real in-app reader, no PDF navigation anywhere (v24.36)', () => {
     expect(readRepoFile('public/_headers')).toContain('/version.json');
   });
 
-  it('version is 24.41 everywhere it is stated', () => {
-    expect(readRepoFile('package.json')).toContain('"version": "24.41.0"');
-    expect(readRepoFile('public/version.json')).toContain('"24.41.0"');
-    expect(readRepoFile('src/constants.ts')).toContain("'v24.41'");
+  it('version is 24.42 everywhere it is stated', () => {
+    expect(readRepoFile('package.json')).toContain('"version": "24.42.0"');
+    expect(readRepoFile('public/version.json')).toContain('"24.42.0"');
+    expect(readRepoFile('src/constants.ts')).toContain("'v24.42'");
   });
 });

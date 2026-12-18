@@ -620,7 +620,7 @@ export default function Dashboard() {
               to="/contacts"
               className="px-3.5 py-2 bg-sky-500 hover:bg-sky-400 text-sky-950 rounded-xl transition flex items-center gap-1.5 shadow-xs font-bold"
             >
-              <Users className="w-4 h-4" /> <span>ကျောင်းစာရင်း အပြည့်အစုံ</span>
+              <Users className="w-4 h-4" /> <span>ရှမ်း (တောင်) ကျောင်းစာရင်း</span>
             </Link>
             <Link
               to="/announcements"
@@ -915,7 +915,7 @@ export default function Dashboard() {
                     onClick={(e) => e.stopPropagation()}
                     className="text-xs text-sky-600 hover:text-sky-900 hover:underline font-bold"
                   >
-                    ကျောင်းစာရင်း &rarr;
+                    ရှမ်း (တောင်) ကျောင်းစာရင်း &rarr;
                   </Link>
                 </div>
               </div>
@@ -1221,7 +1221,7 @@ export default function Dashboard() {
           <div>
             <h3 className="font-bold text-sm sm:text-base text-sky-950 flex items-center gap-2">
               <Search className="w-4 h-4 text-sky-600" />
-              <span>ကျောင်းစာရင်း အသေးစိတ် ရှာဖွေစစ်ထုတ်ရန်</span> <InfoTip text="ကျောင်းအဆင့်၊ Range နှင့် နှစ်စဉ်ကြေး ပေးသွင်းမှု အခြေအနေအလိုက် တိုက်ရိုက် ကြည့်ရှုနိုင်ပါသည်" />
+              <span>ရှမ်း (တောင်) ကျောင်းစာရင်း အသေးစိတ် ရှာဖွေစစ်ထုတ်ရန်</span> <InfoTip text="ကျောင်းအဆင့်၊ Range နှင့် နှစ်စဉ်ကြေး ပေးသွင်းမှု အခြေအနေအလိုက် တိုက်ရိုက် ကြည့်ရှုနိုင်ပါသည်" />
             </h3>
           </div>
           <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full self-start sm:self-auto">

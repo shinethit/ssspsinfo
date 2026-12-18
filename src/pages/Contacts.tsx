@@ -924,8 +924,8 @@ export default function Contacts() {
           </button>
 
           <SchoolIcon className="w-5 h-5 sm:w-6 sm:h-6 text-sky-600 shrink-0" />
-          <h2 className="text-base sm:text-xl font-extrabold text-sky-950 truncate">
-            အသင်းဝင်ကျောင်းများ စာရင်း
+          <h2 className="text-base sm:text-xl font-extrabold text-sky-950 leading-snug">
+            ရှမ်း (တောင်) ကျောင်းစာရင်း
           </h2>
           <span className="text-xs sm:text-sm font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 shrink-0">
             {loading || loadError ? '—' : `${toBurmeseNumber(schools.length)} ကျောင်း`}
@@ -1262,7 +1262,7 @@ export default function Contacts() {
           <SchoolIcon className="w-12 h-12 text-rose-300 mx-auto" />
           <p className="font-bold text-lg text-rose-800">ဒေတာ ဖတ်မရပါ — ပြန်စမ်းကြည့်ပါ</p>
           <p className="text-xs text-rose-700 max-w-md mx-auto">
-            ကျောင်းစာရင်း ဖတ်ယူ၍ မရပါ။ အင်တာနက် စစ်ပြီး ပြန်စမ်းကြည့်ပါ — ဤစာမျက်နှာက ပြသော “မရှိသေးပါ” သည် ဒေတာ မရှိခြင်းမဟုတ်ပါ။
+            ရှမ်း (တောင်) ကျောင်းစာရင်း ဖတ်ယူ၍ မရပါ။ အင်တာနက် စစ်ပြီး ပြန်စမ်းကြည့်ပါ — ဤစာမျက်နှာက ပြသော “မရှိသေးပါ” သည် ဒေတာ မရှိခြင်းမဟုတ်ပါ။
           </p>
           <button
             type="button"

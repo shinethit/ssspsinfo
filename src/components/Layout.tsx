@@ -24,7 +24,7 @@ import {
   HelpCircle,
   Scale,
   School as SchoolIcon,
-  GraduationCap,
+  CalendarClock,
   LogOut,
 } from 'lucide-react';
 import NewsTickerBar from './NewsTickerBar';
@@ -145,9 +145,8 @@ export default function Layout() {
     {
       header: 'ကျောင်းများ',
       links: [
-        { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ', icon: Users },
-        { to: '/nationwide-schools', label: 'နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း', icon: SchoolIcon },
-        { to: '/private-colleges', label: 'ပုဂ္ဂလိကကောလိပ်များ', icon: GraduationCap },
+        { to: '/contacts', label: 'ရှမ်း (တောင်) ကျောင်းစာရင်း', icon: Users },
+        { to: '/nationwide-schools', label: 'နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း', icon: SchoolIcon, alsoActiveFor: ['/private-colleges'] }, // v24.42: colleges are a tab here now
         { to: '/associations', label: 'အသင်းများ', icon: Building2 },
       ],
     },
@@ -156,6 +155,7 @@ export default function Layout() {
       links: [
         { to: '/announcements', label: 'ကြေညာချက်များ', icon: BookOpen },
         { to: '/events', label: 'ပွဲနှင့် ပြက္ခဒိန်', icon: Ticket, alsoActiveFor: ['/calendar'] },
+        { to: '/exam-timetable', label: 'တက္ကသိုလ်ဝင် စာမေးပွဲ', icon: CalendarClock },
         { to: '/sports', label: 'အားကစားနှင့် ဆုတံဆိပ်', icon: Trophy, alsoActiveFor: ['/medals'] },
       ],
     },

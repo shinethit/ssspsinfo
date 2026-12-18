@@ -90,19 +90,75 @@ describe('search and township filter (v24.40)', () => {
 });
 
 describe('wiring (v24.40)', () => {
-  it('own route and menu item, precached, in the universal search', () => {
-    expect(readRepoFile('src/App.tsx')).toContain('path="private-colleges"');
-    expect(readRepoFile('src/components/Layout.tsx')).toContain("to: '/private-colleges', label: 'ပုဂ္ဂလိကကောလိပ်များ'");
+  it('v24.42: colleges tab of the nationwide page, no menu item of its own', () => {
+    const layout = readRepoFile('src/components/Layout.tsx');
+    expect(layout).not.toContain("label: 'ပုဂ္ဂလိကကောလိပ်များ'");
+    expect(layout).toContain("alsoActiveFor: ['/private-colleges']");
+    const nw = readRepoFile('src/pages/NationwideSchools.tsx');
+    expect(nw).toContain('ကောလိပ်များ ({num(PRIVATE_COLLEGES.length)})');
+    // tab derived from the URL on every navigation (audit defect fix:
+    // same-route header search must not leave the old tab on screen)
+    expect(nw).toContain("const showColleges = urlIntent?.kind === 'colleges';");
+    expect(readRepoFile('src/lib/nationwide.ts')).toContain("if (tab === 'colleges')");
+    expect(nw).toContain("setSearchParams({ tab: 'colleges' }");
+    expect(nw).toContain('<PrivateCollegesSection key={location.key} initialQuery={collegesQuery} />');
+    // Honest, separate counts: school totals never gain the colleges.
+    expect(nw).not.toMatch(/totalFor\(c\) \+|PRIVATE_COLLEGES\.length \+|\+ PRIVATE_COLLEGES/);
+    expect(nw).toContain('grid-cols-3'); // three tabs, wrapping, no side scroll
+    expect(nw).not.toMatch(/overflow-x-(auto|scroll)/);
     expect(readRepoFile('src/components/GlobalSearch.tsx')).toContain("import('../data/privateColleges')");
     expect(readRepoFile('vite.config.ts')).not.toContain('PrivateColleges-'); // precached, offline
   });
 
+  it('v24.42: the old address redirects, search carried; header search lands on the tab', () => {
+    const app = readRepoFile('src/App.tsx');
+    expect(app).toContain('path="private-colleges" element={<PrivateCollegesRedirect />}');
+    expect(app).toContain('/nationwide-schools?tab=colleges');
+    expect(app).toContain("params.get('search')");
+    expect(app).toContain('replace');
+    const gs = readRepoFile('src/components/GlobalSearch.tsx');
+    expect(gs).toContain('/nationwide-schools?tab=colleges&search=');
+    expect(gs).not.toContain('/private-colleges?search=');
+  });
+
+  it('v24.42: ရှမ်း (တောင်) ကျောင်းစာရင်း is the list name everywhere it is named', () => {
+    const NEW = 'ရှမ်း (တောင်) ကျောင်းစာရင်း';
+    for (const rel of [
+      'src/components/Layout.tsx', 'src/components/HomeRightRail.tsx',
+      'src/components/GlobalSearch.tsx', 'src/pages/Home.tsx',
+      'src/pages/Contacts.tsx', 'src/pages/Help.tsx',
+      'src/pages/SchoolDetail.tsx', 'src/pages/SchoolPortal.tsx',
+      'src/pages/Dashboard.tsx', 'src/pages/NationwideSchools.tsx',
+      'src/components/PrivateCollegesSection.tsx',
+    ]) {
+      expect(readRepoFile(rel), rel).toContain(NEW);
+    }
+    // The old list labels are gone from the places that named the list.
+    expect(readRepoFile('src/components/Layout.tsx')).not.toContain("label: 'အသင်းဝင်ကျောင်းများ'");
+    expect(readRepoFile('src/pages/Contacts.tsx')).not.toContain('အသင်းဝင်ကျောင်းများ စာရင်း');
+    expect(readRepoFile('src/pages/Home.tsx')).not.toContain('<span>ကျောင်းစာရင်း</span>');
+    expect(readRepoFile('src/pages/SchoolDetail.tsx')).not.toContain('အသင်းဝင်ကျောင်းများသို့');
+    expect(readRepoFile('src/pages/NationwideSchools.tsx')).not.toContain('အသင်းဝင်ကျောင်းများ');
+    // The association itself and the nationwide list keep their names,
+    // the route and data are untouched, history stays history.
+    expect(readRepoFile('src/components/Layout.tsx')).toContain('ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း');
+    expect(readRepoFile('src/components/Layout.tsx')).toContain("to: '/contacts'");
+    expect(readRepoFile('src/pages/NationwideSchools.tsx')).toContain('နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း');
+    const v = readRepoFile('src/data/versions.ts');
+    const old40 = v.slice(v.indexOf("version: 'v24.40'"), v.indexOf("version: 'v24.39'"));
+    expect(old40).toContain('“ပုဂ္ဂလိကကောလိပ်များ” ကို နှိပ်ပါ'); // v24.40 bullet unchanged
+    const entry = v.slice(v.indexOf("version: 'v24.42'"), v.indexOf("version: 'v24.41'"));
+    expect(entry).toContain('ရှမ်း (တောင်) ကျောင်းစာရင်း');
+    expect(entry).toContain('72 private colleges now live inside the nationwide');
+    expect(entry).not.toMatch(/Admin|အက်ဒမင်|Firestore/);
+  });
+
   it('no horizontal scroll, honest source link, count from the data', () => {
-    const page = readRepoFile('src/pages/PrivateColleges.tsx');
+    const page = readRepoFile('src/components/PrivateCollegesSection.tsx');
     expect(page).not.toMatch(/overflow-x-(auto|scroll)/);
     expect(page).toContain('target="_blank"');
     expect(page).toContain('rel="noopener noreferrer"');
-    expect(page).toContain('num(PRIVATE_COLLEGES.length)');
+    expect(readRepoFile('src/pages/NationwideSchools.tsx')).toContain('num(PRIVATE_COLLEGES.length)');
     expect(page).toContain('သက်တမ်းကုန်/မကုန် မသတ်မှတ်ထားပါ');
     expect(PRIVATE_COLLEGES_SOURCE_URL).toBe('https://www.moe.gov.mm/my/node/5354');
   });

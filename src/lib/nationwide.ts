@@ -193,3 +193,33 @@ export function paginateNationwide<T>(
 
 /** Windows path separator normalisation (delivery-time path checks). */
 export const normalizeNationwidePath = (p: string): string => p.split('\\').join('/');
+
+/**
+ * v24.42 (audit defect): what a /nationwide-schools URL asks the page
+ * to show. The header (universal) search navigates to this SAME route
+ * while the page is already open, and react-router does not remount it,
+ * so the page must re-read the URL on every navigation instead of
+ * trusting useState initialisers that ran once at first mount.
+ *  - ?tab=colleges[&search=..]      -> the colleges tab + its query
+ *  - ?search=/&curriculum=/&tab=approved|closed -> that school list
+ *  - a clean URL (manual tab taps clear the params) -> null: keep
+ *    whatever the person just tapped, never snap back to a default.
+ */
+export type NationwideUrlIntent =
+  | { kind: 'colleges'; query: string }
+  | { kind: 'schools'; curriculum: string; tab: NationwideTab; query: string }
+  | null;
+
+export function parseNationwideUrl(params: URLSearchParams): NationwideUrlIntent {
+  const tab = params.get('tab');
+  const search = params.get('search') || '';
+  if (tab === 'colleges') return { kind: 'colleges', query: search };
+  const curriculum = params.get('curriculum');
+  if (!search && !curriculum && tab !== 'approved' && tab !== 'closed') return null;
+  return {
+    kind: 'schools',
+    curriculum: curriculum === INTERNATIONAL_CURRICULUM ? INTERNATIONAL_CURRICULUM : NATIONAL_CURRICULUM,
+    tab: tab === 'closed' ? 'closed' : 'approved',
+    query: search,
+  };
+}

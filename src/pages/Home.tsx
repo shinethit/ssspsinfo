@@ -30,6 +30,7 @@ import ShareButton from '../components/ShareButton';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
 import HomeRightRail from '../components/HomeRightRail';
+import ExamCountdownCard from '../components/ExamCountdownCard';
 import { CherryBlossom, CherryCorners, LogoEmblem } from '../components/Cherry';
 
 export default function Home() {
@@ -139,7 +140,7 @@ export default function Home() {
             {/* v24.15 V11: one-line hero subtitle — what this app is and what
                 a visitor can do (login မလိုဘဲ ကြည့်နိုင်သည်). */}
             <p className="text-sky-200 text-sm leading-relaxed">
-              ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း၏ သတင်းအချက်အလက် မျှဝေရာ နေရာ — ကျောင်းစာရင်း၊ ကြေညာချက်၊ ပွဲနှင့် အားကစားရလဒ်များကို login ဝင်စရာမလိုဘဲ ကြည့်ရှုနိုင်ပါသည်။
+              ရှမ်းပြည်နယ် (တောင်ပိုင်း) ကိုယ်ပိုင်ကျောင်းများအသင်း၏ သတင်းအချက်အလက် မျှဝေရာ နေရာ — ရှမ်း (တောင်) ကျောင်းစာရင်း၊ ကြေညာချက်၊ ပွဲနှင့် အားကစားရလဒ်များကို login ဝင်စရာမလိုဘဲ ကြည့်ရှုနိုင်ပါသည်။
             </p>
             {/* v24.16 (Track A, H-N1): total member-school count in the hero. */}
             <p className="text-sky-100 text-xs sm:text-sm font-semibold">
@@ -257,7 +258,7 @@ export default function Home() {
               className="px-3 py-3 bg-sky-500 hover:bg-sky-400 text-sky-950 rounded-lg transition flex items-center gap-1 shadow-xs font-bold"
             >
               <Users className="w-3.5 h-3.5" />
-              <span>ကျောင်းစာရင်း</span>
+              <span>ရှမ်း (တောင်) ကျောင်းစာရင်း</span>
             </Link>
             <Link
               to="/nationwide-schools"
@@ -304,6 +305,12 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* v24.42: ၂၀၂၇ တက္ကသိုလ်ဝင်စာမေးပွဲ countdown, directly under
+          the hero. Bundled data, so it stands even offline or when the
+          school data failed to load; tapping it opens the full
+          timetable. It removes itself once the last paper has ended. */}
+      <ExamCountdownCard />
 
       {/* v24.15 V4: honest error state — a failed read must not look like
           "no schools / no announcements". */}

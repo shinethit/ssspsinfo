@@ -216,7 +216,7 @@ export default function SchoolDetail() {
           onClick={goBack}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700 hover:text-sky-900 cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> အသင်းဝင်ကျောင်းများသို့ ပြန်သွားရန်
+          <ArrowLeft className="w-4 h-4" /> ရှမ်း (တောင်) ကျောင်းစာရင်းသို့ ပြန်သွားရန်
         </button>
       </div>
     );
@@ -235,7 +235,7 @@ export default function SchoolDetail() {
         onClick={goBack}
         className="inline-flex items-center gap-2 text-sm font-medium text-sky-800 hover:text-sky-950 transition cursor-pointer"
       >
-        <ArrowLeft className="w-4 h-4" /> အသင်းဝင်ကျောင်းများသို့ ပြန်သွားရန်
+        <ArrowLeft className="w-4 h-4" /> ရှမ်း (တောင်) ကျောင်းစာရင်းသို့ ပြန်သွားရန်
       </button>
 
       {/* Admin Quick Control Bar (if signed in) */}

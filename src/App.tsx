@@ -4,7 +4,7 @@
  */
 
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route, useSearchParams } from 'react-router-dom';
 import { DataProvider } from './context/DataContext';
 import { recordVisit } from './lib/pageViews';
 import Layout from './components/Layout';
@@ -28,7 +28,20 @@ const Announcements = lazy(() => import('./pages/Announcements'));
 const AnnouncementDetail = lazy(() => import('./pages/AnnouncementDetail'));
 const Contacts = lazy(() => import('./pages/Contacts'));
 const NationwideSchools = lazy(() => import('./pages/NationwideSchools'));
-const PrivateColleges = lazy(() => import('./pages/PrivateColleges')); // v24.40: precached chunk, colleges work offline
+// v24.42: the colleges are the ကောလိပ်များ tab of the nationwide page
+// now (same precached chunk, still offline). The old /private-colleges
+// address — shared links included — keeps working: it redirects to
+// that tab, carrying any ?search= with it.
+const PrivateCollegesRedirect = () => {
+  const [params] = useSearchParams();
+  const search = params.get('search');
+  return (
+    <Navigate
+      to={`/nationwide-schools?tab=colleges${search ? `&search=${encodeURIComponent(search)}` : ''}`}
+      replace
+    />
+  );
+};
 const EducationLaws = lazy(() => import('./pages/EducationLaws'));
 const EducationLawReader = lazy(() => import('./pages/EducationLawReader'));
 const SchoolDetail = lazy(() => import('./pages/SchoolDetail'));
@@ -41,6 +54,7 @@ const SportsRules = lazy(() => import('./pages/SportsRules')); // v24.39: precac
 const Documents = lazy(() => import('./pages/Documents'));
 const Gallery = lazy(() => import('./pages/Gallery'));
 const Events = lazy(() => import('./pages/Events'));
+const ExamTimetable = lazy(() => import('./pages/ExamTimetable')); // v24.42: precached chunk, timetable works offline
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const Receipt = lazy(() => import('./pages/Receipt'));
 const SchoolLogin = lazy(() => import('./pages/SchoolLogin'));
@@ -89,6 +103,7 @@ export default function App() {
               <Route path="documents" element={<Documents />} />
               <Route path="gallery" element={<Gallery />} />
               <Route path="events" element={<Events />} />
+              <Route path="exam-timetable" element={<ExamTimetable />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="receipt/:id" element={<Receipt />} />
               <Route path="school-login" element={<SchoolLogin />} />
@@ -97,7 +112,7 @@ export default function App() {
               <Route path="associations" element={<Associations />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="nationwide-schools" element={<NationwideSchools />} />
-              <Route path="private-colleges" element={<PrivateColleges />} />
+              <Route path="private-colleges" element={<PrivateCollegesRedirect />} />
               <Route path="education-laws" element={<EducationLaws />} />
               <Route path="education-laws/read/:id" element={<EducationLawReader />} />
               {/* v24.36 (audit R2): the same reader for any other PDF this app serves (documents, attachments) — ?src= is re-validated same-origin .pdf inside. */}

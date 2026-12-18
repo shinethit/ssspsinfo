@@ -18,7 +18,7 @@ import { toBurmeseNumber } from '../lib/phoneUtils';
 // xl+, so a phone never pays for (or is changed by) this rail.
 const QUICK_LINKS = [
   { to: '/dashboard', label: 'ဒက်ရှ်ဘုတ် (စာရင်းအင်း)' },
-  { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ' },
+  { to: '/contacts', label: 'ရှမ်း (တောင်) ကျောင်းစာရင်း' },
   { to: '/announcements', label: 'ကြေညာချက်များ' },
   { to: '/events', label: 'ပွဲနှင့် အခမ်းအနားများ' },
   { to: '/calendar', label: 'ပြက္ခဒိန်' },

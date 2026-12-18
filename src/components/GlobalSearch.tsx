@@ -142,7 +142,7 @@ export default function GlobalSearch() {
     const icon = (node: React.ReactNode) => node;
     const all: ResultGroup[] = [
       {
-        label: 'အသင်းဝင်ကျောင်းများ',
+        label: 'ရှမ်း (တောင်) ကျောင်းစာရင်း',
         icon: icon(<School className="w-4 h-4" />),
         rows: schools.filter((s) => schoolMatchesQuery(s, q)).slice(0, 6).map((s) => ({
           key: s.id, title: s.name,
@@ -169,7 +169,7 @@ export default function GlobalSearch() {
           .slice(0, 6).map((c) => ({
             key: `college-${c.serial}`, title: c.name,
             sub: c.address,
-            path: `/private-colleges?search=${enc(c.name)}`,
+            path: `/nationwide-schools?tab=colleges&search=${enc(c.name)}`, // v24.42: colleges tab
           })),
       },
       {
