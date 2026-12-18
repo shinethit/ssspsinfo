@@ -20,7 +20,7 @@ describe('the ministry list as printed (v24.40)', () => {
     for (const c of PRIVATE_COLLEGES) {
       expect(c.name.trim()).not.toBe('');
       expect(c.address.trim().length).toBeGreaterThan(15);
-      expect(c.period).toMatch(/^[၀-၉]{1,2}-[၀-၉]{1,2}-[၀-၉]{4} မှ$/);
+      expect(c.period).toMatch(/^[၀-၉]{1,2}-[၀-၉]{1,2}-[၀-၉]{4} မှ [၀-၉]{1,2}-[၀-၉]{1,2}-[၀-၉]{4} ?အထိ$/);
       expect(collegeTownship(c)).not.toBe('');
     }
   });
@@ -28,7 +28,8 @@ describe('the ministry list as printed (v24.40)', () => {
   it('anchors: 63 MAHAR, 72 ACUMEN, 1 GUSTO, 62 the Taunggyi college', () => {
     const by = (n: number) => PRIVATE_COLLEGES[n - 1];
     expect(by(63).name).toBe('MAHAR International College');
-    expect(by(63).period).toBe('၁၁-၂-၂၀၂၆ မှ');
+    expect(by(63).period).toBe('၁၁-၂-၂၀၂၆ မှ ၁၀-၂-၂၀၃၁အထိ');
+    expect(by(72).period).toBe('၁၁-၈-၂၀၂၆ မှ ၁၀-၈-၂၀၂၈အထိ');
     expect(by(72).name).toBe('ACUMEN International College');
     expect(by(72).address).toContain('Times City Condo');
     expect(by(1).name).toBe('GUSTO College');
@@ -37,17 +38,25 @@ describe('the ministry list as printed (v24.40)', () => {
     expect(by(69).address).toContain('နေပြည်တော်');
   });
 
-  it('period starts are the four the source prints — no invented end date', () => {
+  it('full periods are the five the ministry page shows (v24.41)', () => {
     const counts = new Map<string, number>();
     for (const c of PRIVATE_COLLEGES) counts.set(c.period, (counts.get(c.period) ?? 0) + 1);
     expect(Object.fromEntries(counts)).toEqual({
-      '၁၀-၉-၂၀၂၄ မှ': 62,
-      '၁၁-၂-၂၀၂၆ မှ': 4,
-      '၂၅-၅-၂၀၂၆ မှ': 1,
-      '၁၁-၈-၂၀၂၆ မှ': 5,
+      '၁၀-၉-၂၀၂၄ မှ ၉-၉-၂၀၂၆ အထိ': 62,
+      '၁၁-၂-၂၀၂၆ မှ ၁၀-၂-၂၀၃၁အထိ': 1,
+      '၁၁-၂-၂၀၂၆ မှ ၁၀-၂-၂၀၃၁ အထိ': 3,
+      '၂၅-၅-၂၀၂၆ မှ ၂၄-၅-၂၀၃၁ အထိ': 1,
+      '၁၁-၈-၂၀၂၆ မှ ၁၀-၈-၂၀၂၈အထိ': 5,
     });
-    // The clipped source has no end date; the data must not grow one.
-    expect(readRepoFile('src/data/privateColleges.ts')).not.toMatch(/အထိ|expired: true/);
+    // Boundaries by serial, spacing exactly as the page shows it.
+    const by = (n: number) => PRIVATE_COLLEGES[n - 1];
+    expect(by(62).period).toBe('၁၀-၉-၂၀၂၄ မှ ၉-၉-၂၀၂၆ အထိ');
+    expect(by(64).period).toBe('၁၁-၂-၂၀၂၆ မှ ၁၀-၂-၂၀၃၁ အထိ');
+    expect(by(66).period).toBe('၁၁-၂-၂၀၂၆ မှ ၁၀-၂-၂၀၃၁ အထိ');
+    expect(by(67).period).toBe('၂၅-၅-၂၀၂၆ မှ ၂၄-၅-၂၀၃၁ အထိ');
+    expect(by(68).period).toBe('၁၁-၈-၂၀၂၆ မှ ၁၀-၈-၂၀၂၈အထိ');
+    // No expired/current labelling is baked into the data.
+    expect(readRepoFile('src/data/privateColleges.ts')).not.toMatch(/expired: true/);
   });
 
   it('ministry spellings are kept, not tidied into different colleges', () => {
@@ -104,6 +113,10 @@ describe('wiring (v24.40)', () => {
     expect(entry).toContain('၇၂ ကျောင်း');
     expect(entry).toContain('72 approved private colleges');
     expect(entry).not.toMatch(/Admin|အက်ဒမင်|Firestore/);
+    const latest = v.slice(v.indexOf("version: 'v24.41'"), v.indexOf("version: 'v24.40'"));
+    expect(latest).toContain('ကာလအပြည့်အစုံ');
+    expect(latest).toContain('full approved period');
+    expect(latest).not.toMatch(/Admin|အက်ဒမင်|Firestore/);
   });
 
   it('Windows backslash repo paths read the same file', () => {

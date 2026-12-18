@@ -8,9 +8,21 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.40',
+    version: 'v24.41',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
     isLatest: true,
+    title: 'v24.41 — ကောလိပ်များ ခွင့်ပြုကာလ အပြည့်အစုံ',
+    changes: [
+      { type: 'fix', text: 'ပုဂ္ဂလိကကောလိပ် ၇၂ ကျောင်းလုံး၏ ဖွင့်လှစ်ခွင့်ပြုသည့် ကာလအပြည့်အစုံ — စတင်ရက်မှ အဆုံးရက်အထိ — ပါလာပါပြီ။ ပညာရေးဝန်ကြီးဌာန မူရင်း စာမျက်နှာတွင် ပြထားသည့်အတိုင်း ဖြစ်ပါသည်။' },
+      { type: 'improve', text: 'မူရင်း၊ ရယူသည့်ရက်နှင့် ဝန်ကြီးဌာန စာမျက်နှာ လင့်ခ်ကို စာမျက်နှာအောက်ခြေမှာ ဆက်ပြထားပါသည်။ ဝန်ကြီးဌာန စာမျက်နှာတွင် ပြင်ဆင်သည့်ရက် မပြထားပါ။' },
+      { type: 'fix', text: 'All 72 private colleges now show the full approved period, start to end, exactly as shown on the Ministry of Education page.' },
+      { type: 'improve', text: 'The source, the date it was retrieved and a link to the ministry page stay at the foot of the page. The ministry page shows no update date.' },
+    ],
+  },
+  {
+    version: 'v24.40',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: false,
     title: 'v24.40 — ပုဂ္ဂလိကကောလိပ်များ စာရင်း',
     changes: [
       { type: 'feat', text: 'ပညာရေးဝန်ကြီးဌာနက ပုဂ္ဂလိကကောလိပ်အဖြစ် ဖွင့်လှစ်ခွင့်ပြုထားသော ကောလိပ် ၇၂ ကျောင်း စာရင်း App ထဲ ရောက်လာပါပြီ — မီနူးရှိ “ကျောင်းများ” အောက်က “ပုဂ္ဂလိကကောလိပ်များ” ကို နှိပ်ပါ။' },

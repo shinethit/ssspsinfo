@@ -164,16 +164,15 @@ export default function PrivateColleges() {
       )}
 
       {/* Honest source note, visible — not hidden behind the ⓘ, because
-          the clipped period and the missing update date matter. */}
+          the source and the missing update date matter. */}
       <div className="bg-sky-50 border border-sky-200 rounded-2xl px-3.5 py-3 text-xs sm:text-sm text-slate-700 break-words space-y-1">
         <p>
           မူရင်း — ပညာရေးဝန်ကြီးဌာန (moe.gov.mm) ၏ “ပုဂ္ဂလိကကောလိပ်များစာရင်း”၊ {PRIVATE_COLLEGES_RETRIEVED} တွင်
           ရယူထားပါသည်။ ဝန်ကြီးဌာန စာမျက်နှာတွင် ပြင်ဆင်သည့်ရက် မပြထားပါ။
         </p>
         <p>
-          ရယူထားသော မူရင်းဖိုင်တွင် ဖွင့်လှစ်ခွင့်ပြုသည့် ကာလ၏ စတင်ရက်သာ ပါဝင်ပြီး အဆုံးရက်စွဲ မပါပါ —
-          ထို့ကြောင့် စတင်ရက်ကို မူရင်းအတိုင်းသာ ပြထားပြီး ကောလိပ်တစ်ခုချင်းကို သက်တမ်းကုန်/မကုန် မသတ်မှတ်ထားပါ။
-          ကာလအပြည့်အစုံကို ဝန်ကြီးဌာန စာမျက်နှာတွင် ကြည့်ပါ။
+          ဖွင့်လှစ်ခွင့်ပြုသည့် ကာလကို ဝန်ကြီးဌာန စာမျက်နှာတွင် ပြထားသည့်အတိုင်း အပြည့်အစုံ ပြထားပါသည် —
+          ကောလိပ်တစ်ခုချင်းကို သက်တမ်းကုန်/မကုန် မသတ်မှတ်ထားပါ။
         </p>
         <a
           href={PRIVATE_COLLEGES_SOURCE_URL}
