@@ -24,6 +24,7 @@ import {
   HelpCircle,
   Scale,
   School as SchoolIcon,
+  GraduationCap,
   LogOut,
 } from 'lucide-react';
 import NewsTickerBar from './NewsTickerBar';
@@ -146,6 +147,7 @@ export default function Layout() {
       links: [
         { to: '/contacts', label: 'အသင်းဝင်ကျောင်းများ', icon: Users },
         { to: '/nationwide-schools', label: 'နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း', icon: SchoolIcon },
+        { to: '/private-colleges', label: 'ပုဂ္ဂလိကကောလိပ်များ', icon: GraduationCap },
         { to: '/associations', label: 'အသင်းများ', icon: Building2 },
       ],
     },

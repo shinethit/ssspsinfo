@@ -8,9 +8,23 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.39',
+    version: 'v24.40',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
     isLatest: true,
+    title: 'v24.40 — ပုဂ္ဂလိကကောလိပ်များ စာရင်း',
+    changes: [
+      { type: 'feat', text: 'ပညာရေးဝန်ကြီးဌာနက ပုဂ္ဂလိကကောလိပ်အဖြစ် ဖွင့်လှစ်ခွင့်ပြုထားသော ကောလိပ် ၇၂ ကျောင်း စာရင်း App ထဲ ရောက်လာပါပြီ — မီနူးရှိ “ကျောင်းများ” အောက်က “ပုဂ္ဂလိကကောလိပ်များ” ကို နှိပ်ပါ။' },
+      { type: 'feat', text: 'ကောလိပ်အမည် (မြန်မာ/အင်္ဂလိပ်)၊ လိပ်စာ၊ မြို့နယ်ဖြင့် ရှာဖွေနိုင်ပြီး မြို့နယ် ရွေးချယ် စစ်ထုတ်နိုင်ပါသည်။ အပေါ်က ရှာဖွေမှုကလည်း ကောလိပ်များ ပေါ်လာပါသည်။ အင်တာနက် မရှိလည်း ကြည့်နိုင်ပါသည်။' },
+      { type: 'improve', text: 'မူရင်း၊ ရယူသည့်ရက်နှင့် ဝန်ကြီးဌာန စာမျက်နှာ လင့်ခ်ကို စာမျက်နှာအောက်ခြေမှာ ပြထားပါသည်။ ရယူထားသော မူရင်းဖိုင်တွင် ခွင့်ပြုကာလ စတင်ရက်သာ ပါသောကြောင့် စတင်ရက်ကို မူရင်းအတိုင်းသာ ပြထားပြီး သက်တမ်းကုန်/မကုန် မသတ်မှတ်ထားပါ။' },
+      { type: 'feat', text: 'The Ministry of Education list of 72 approved private colleges is in the app, under Schools in the menu.' },
+      { type: 'feat', text: 'Search by college name (Myanmar or English), address or township, or pick a township. The search at the top finds colleges too, and the list works offline.' },
+      { type: 'improve', text: 'The source, the date it was retrieved and a link to the ministry page are shown at the foot of the page. The file retrieved carries only the start of each approved period, so that start is shown as printed and no college is labelled expired or current.' },
+    ],
+  },
+  {
+    version: 'v24.39',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: false,
     title: 'v24.39 — အားကစား စည်းမျဉ်းများ (အသင်း + နိုင်ငံတကာ)',
     changes: [
       { type: 'feat', text: 'အားကစား ၆ မျိုး — ဘက်စကက်ဘော (3 on 3)၊ စားပွဲတင်တင်းနစ်၊ တိုက်ကွမ်ဒို၊ ကြက်တောင်၊ စစ်တုရင်၊ ဖူဆယ် — စည်းမျဉ်းများ App ထဲ ရောက်လာပါပြီ။ အားကစား စာမျက်နှာမှ “အားကစား စည်းမျဉ်းများ” ကို နှိပ်ပါ။' },

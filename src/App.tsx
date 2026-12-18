@@ -28,6 +28,7 @@ const Announcements = lazy(() => import('./pages/Announcements'));
 const AnnouncementDetail = lazy(() => import('./pages/AnnouncementDetail'));
 const Contacts = lazy(() => import('./pages/Contacts'));
 const NationwideSchools = lazy(() => import('./pages/NationwideSchools'));
+const PrivateColleges = lazy(() => import('./pages/PrivateColleges')); // v24.40: precached chunk, colleges work offline
 const EducationLaws = lazy(() => import('./pages/EducationLaws'));
 const EducationLawReader = lazy(() => import('./pages/EducationLawReader'));
 const SchoolDetail = lazy(() => import('./pages/SchoolDetail'));
@@ -96,6 +97,7 @@ export default function App() {
               <Route path="associations" element={<Associations />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="nationwide-schools" element={<NationwideSchools />} />
+              <Route path="private-colleges" element={<PrivateColleges />} />
               <Route path="education-laws" element={<EducationLaws />} />
               <Route path="education-laws/read/:id" element={<EducationLawReader />} />
               {/* v24.36 (audit R2): the same reader for any other PDF this app serves (documents, attachments) — ?src= is re-validated same-origin .pdf inside. */}

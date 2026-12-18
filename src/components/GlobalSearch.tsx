@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, School, FileText, Building2, X, Command, CornerDownLeft, Scale, CalendarDays, FolderOpen, Images, Trophy, UserCheck, Globe2 } from 'lucide-react';
+import { Search, School, GraduationCap, FileText, Building2, X, Command, CornerDownLeft, Scale, CalendarDays, FolderOpen, Images, Trophy, UserCheck, Globe2 } from 'lucide-react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useData } from '../context/DataContext';
@@ -18,6 +18,7 @@ import {
 import type { Athlete, DocumentItem, EventItem, Gallery, SportsEvent } from '../types';
 import type { EducationLaw } from '../data/educationLaws';
 import type { NationwideSchool } from '../lib/nationwide';
+import type { PrivateCollege } from '../data/privateColleges';
 
 // v24.38: the header search is UNIVERSAL (user order). It used to scan
 // school name + founder, announcement title and association name only,
@@ -43,6 +44,7 @@ import type { NationwideSchool } from '../lib/nationwide';
 interface ExtraData {
   laws: EducationLaw[];
   nationwide: NationwideSchool[];
+  colleges: PrivateCollege[];
   events: EventItem[];
   documents: DocumentItem[];
   photos: Gallery[];
@@ -50,7 +52,7 @@ interface ExtraData {
   athletes: Athlete[];
 }
 
-const EMPTY_EXTRA: ExtraData = { laws: [], nationwide: [], events: [], documents: [], photos: [], sports: [], athletes: [] };
+const EMPTY_EXTRA: ExtraData = { laws: [], nationwide: [], colleges: [], events: [], documents: [], photos: [], sports: [], athletes: [] };
 
 async function loadExtra(apply: (patch: Partial<ExtraData>) => void): Promise<void> {
   // Incremental on purpose: laws and the nationwide list are on the
@@ -67,6 +69,7 @@ async function loadExtra(apply: (patch: Partial<ExtraData>) => void): Promise<vo
   const n = new Date();
   const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
   await Promise.all([
+    import('../data/privateColleges').then((m) => apply({ colleges: m.PRIVATE_COLLEGES })).catch(() => {}),
     import('../data/educationLaws').then((m) => apply({ laws: m.EDUCATION_LAWS })).catch(() => {}),
     Promise.all([import('../data/nationwideSchools'), import('../lib/nationwide')])
       .then(([d, l]) => apply({
@@ -156,6 +159,17 @@ export default function GlobalSearch() {
             key: `${s.curriculum}-${s.serial}-${i}`, title: s.name,
             sub: [s.township, s.region, s.level, s.closed ? s.status : ''].filter(Boolean).join(' • '),
             path: `/nationwide-schools?search=${enc(s.name)}&curriculum=${enc(s.curriculum)}&tab=${s.closed ? 'closed' : 'approved'}`,
+          })),
+      },
+      {
+        label: 'ပုဂ္ဂလိကကောလိပ်များ',
+        icon: icon(<GraduationCap className="w-4 h-4" />),
+        rows: extra.colleges
+          .filter((c) => matchesUniversalQuery([c.name, c.address, c.serial, c.period], q))
+          .slice(0, 6).map((c) => ({
+            key: `college-${c.serial}`, title: c.name,
+            sub: c.address,
+            path: `/private-colleges?search=${enc(c.name)}`,
           })),
       },
       {
