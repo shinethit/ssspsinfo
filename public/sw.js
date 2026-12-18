@@ -1,3 +1,24 @@
+// v24.38: the shell is '/', NEVER '/index.html' — read this first.
+//
+// v24.37 bricked existing users with "This site can't be reached"
+// (ERR_FAILED). Cloudflare Pages answers /index.html with a 308
+// redirect to / (proved live: / 200, /index.html 308 -> /, every other
+// precache file 200). cache.addAll followed that redirect, so the
+// precached '/index.html' was a REDIRECTED response — and a browser
+// refuses a redirected response for a navigation, always. A fresh
+// profile loaded fine (no worker controlling the first load); anyone
+// the v24.37 worker controlled could not open the app at all. The
+// v24.37 harness served /index.html as a plain 200, so it never saw
+// the host's redirect — the v24.38 gate simulates the 308 and
+// reproduces the failure before proving the fix.
+//
+// Now: the precache list carries '/' and never '/index.html'
+// (vite.config.ts), navigations are served the cached '/', and
+// withoutRedirect() below rebuilds any redirected response into a
+// clean one before it can be handed to respondWith — so even if the
+// host starts redirecting some other shell file tomorrow, a
+// navigation can never be answered with a redirected response again.
+//
 // v24.37: OFFLINE-FIRST.
 //
 // What was wrong before: the worker precached only "/" + "/index.html" +
@@ -11,7 +32,7 @@
 // outright, so they could never work offline.
 //
 // Now, caches each with their own lifetime:
-//  - SHELL (one per build): index.html + every built JS/CSS chunk except
+//  - SHELL (one per build): '/' + every built JS/CSS chunk except
 //    the heavy on-demand ones (pdf.js reader/worker, Excel, PDF export)
 //    + logo/icons/manifest. The list and the build id are stamped into
 //    this file AT BUILD TIME by the plugin in vite.config.ts, from the
@@ -45,8 +66,8 @@ const IMAGE_CACHE_LIMIT = 150;
 const PRECACHE_ASSETS = Array.isArray(PRECACHE_MANIFEST)
   ? PRECACHE_MANIFEST
   : [
+      // '/' only — '/index.html' is a 308 on Cloudflare (v24.38, top).
       '/',
-      '/index.html',
       '/manifest.webmanifest',
       '/logo-emblem.svg',
       '/icon.svg',
@@ -96,11 +117,36 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+// v24.38: a browser refuses a REDIRECTED response for a navigation
+// (ERR_FAILED — the v24.37 brick, see the top of this file), and the
+// same trap waits on any direct navigation to a PDF, an asset or an
+// image the host happens to redirect. So nothing redirected is ever
+// handed to respondWith as-is: the body is re-wrapped in a clean
+// Response with the same status and headers. Only a readable response
+// can be rebuilt — an opaque no-cors photo/font (status 0, body not
+// accessible) is returned untouched, which is exactly right: opaque
+// is valid for those subresources and they are never navigations. An
+// opaqueredirect (a navigation fetch the browser must follow itself)
+// also has status 0 and passes through untouched.
+async function withoutRedirect(response) {
+  if (!response || !response.redirected || response.status === 0) return response;
+  try {
+    const body = await response.clone().blob();
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  } catch {
+    return response;
+  }
+}
+
 async function matchIn(names, request) {
   for (const name of names) {
     const cache = await caches.open(name);
     const hit = await cache.match(request);
-    if (hit) return hit;
+    if (hit) return withoutRedirect(hit);
   }
   return undefined;
 }
@@ -127,7 +173,7 @@ async function cacheFirstAsset(request) {
   if (response && response.status === 200) {
     await putQuietly(RUNTIME_CACHE, request, response.clone());
   }
-  return response;
+  return withoutRedirect(response);
 }
 
 // Serve the copy we have at once, refresh it in the background. A law
@@ -146,10 +192,10 @@ async function staleWhileRevalidate(event, name, request) {
     .catch(() => undefined);
   if (cached) {
     event.waitUntil(network);
-    return cached;
+    return withoutRedirect(cached);
   }
   const response = await network;
-  return response || Response.error();
+  return response ? withoutRedirect(response) : Response.error();
 }
 
 async function cacheFirstImage(request) {
@@ -171,7 +217,7 @@ async function cacheFirstImage(request) {
       }
     } catch {}
   }
-  return response;
+  return withoutRedirect(response);
 }
 
 self.addEventListener('fetch', (event) => {
@@ -199,7 +245,7 @@ self.addEventListener('fetch', (event) => {
             if (response && (response.status === 200 || response.type === 'opaque')) {
               await putQuietly(FONT_CACHE, request, response.clone());
             }
-            return response;
+            return withoutRedirect(response);
           })
       )
     );
@@ -268,11 +314,19 @@ self.addEventListener('fetch', (event) => {
   // reloads, unless a form is dirty). Paths that name a real file
   // (/logo.svg, /favicon.ico …) are not app routes and never get the shell.
   if (request.mode === 'navigate' && !/\.(html|js|css|json|svg|png|jpe?g|webp|gif|ico|txt|xml|webmanifest|woff2?)$/i.test(url.pathname)) {
+    // v24.38: the cached '/' — never '/index.html', which Cloudflare
+    // 308-redirects, and a redirected response can never answer a
+    // navigation (top of this file). matchIn already rebuilds a
+    // redirected copy clean if one ever got in; the network fallback
+    // (no shell cached at all) goes through the same guard, and a
+    // genuine failure stays a genuine error.
     event.respondWith(
-      matchIn([SHELL_CACHE], '/index.html').then(
+      matchIn([SHELL_CACHE], '/').then(
         (cached) =>
           cached ||
-          fetch(request).catch(() => matchIn([SHELL_CACHE], '/').then((r) => r || Response.error()))
+          fetch(request)
+            .then((response) => withoutRedirect(response))
+            .catch(() => Response.error())
       )
     );
     return;

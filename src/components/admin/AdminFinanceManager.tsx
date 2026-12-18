@@ -13,6 +13,7 @@ import { recordAuditLog } from '../../lib/audit';
 import { toLatinDigits, toMyanmarDigits } from '../../lib/myanmarDigits';
 import { Coins, Plus, Search, Printer, Trash2, ArrowRightLeft, History, MapPin, Download, Settings, Save } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { matchesUniversalQuery, schoolSearchFields } from '../../lib/universalSearch';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../../constants';
 import AnnualFeeReceipt from './AnnualFeeReceipt';
 
@@ -580,7 +581,7 @@ export default function AdminFinanceManager({ schools, onSchoolsChange }: { scho
   // input stays responsive while the list filter trails keystrokes.
   const deferredSearch = useDeferredValue(search);
   const filteredSchools = useMemo(() => schools.filter(s => {
-    const matchSearch = s.name.toLowerCase().includes(deferredSearch.toLowerCase());
+    const matchSearch = matchesUniversalQuery([...schoolSearchFields(s), s.feeVoucherNo], deferredSearch); // v24.38: was name-only
     const matchZone = isSchoolInZone(s.zone, zoneFilter);
     return matchSearch && matchZone;
   }), [schools, deferredSearch, zoneFilter]);

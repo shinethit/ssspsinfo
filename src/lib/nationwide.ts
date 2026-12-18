@@ -7,6 +7,7 @@
 // appear in the approved view or its search results.
 
 import { toLatinDigits } from './myanmarDigits';
+import { matchesUniversalQuery, type SearchField } from './universalSearch';
 
 export interface NationwideSchool {
   curriculum: string;
@@ -99,6 +100,18 @@ export const foldNationwideSearch = (value: string): string =>
 const inView = (s: NationwideSchool, curriculum: string, tab: NationwideTab): boolean =>
   s.curriculum === curriculum && (tab === 'approved' ? !s.closed : s.closed);
 
+/** v24.38: every printed field — serial, level, grades, note, status
+ *  and curriculum included (the old haystack was name/address/
+ *  township/region only, so a level or a serial found nothing). The
+ *  curriculum + closed-tab guard in filterNationwideSchools still runs
+ *  FIRST: no query leaks a closed school into the approved view. */
+export function nationwideSearchFields(s: NationwideSchool): SearchField[] {
+  return [
+    s.name, s.address, s.township, s.region, s.level, s.grades,
+    s.note, s.status, s.curriculum, s.serial, s.serialPrinted, s.source,
+  ];
+}
+
 export function filterNationwideSchools(
   schools: NationwideSchool[],
   filters: NationwideFilters,
@@ -111,12 +124,7 @@ export function filterNationwideSchools(
     if (filters.region && s.region !== filters.region) return false;
     if (filters.township && s.township !== filters.township) return false;
     if (filters.level && s.level !== filters.level) return false;
-    if (q) {
-      const haystack = foldNationwideSearch(
-        `${s.name} ${s.address} ${s.township} ${s.region}`,
-      );
-      if (!haystack.includes(q)) return false;
-    }
+    if (q && !matchesUniversalQuery(nationwideSearchFields(s), filters.query)) return false;
     return true;
   });
 }

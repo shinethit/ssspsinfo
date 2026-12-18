@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useMemo, useDeferredValue } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { Gallery as GalleryItem } from '../types';
@@ -9,6 +9,8 @@ import { toMyanmarDigits } from '../lib/myanmarDigits';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import { CherryCluster } from '../components/Cherry';
+import UniversalSearchInput from '../components/ui/UniversalSearchInput';
+import { gallerySearchFields, matchesUniversalQuery } from '../lib/universalSearch';
 
 // v24.16 (E-GL4): sentinel for photos with no album — they get their own
 // "အယ်လ်ဘမ် မသတ်မှတ်ရသေး" filter instead of being dropped.
@@ -20,6 +22,9 @@ export default function Gallery() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [selectedAlbum, setSelectedAlbum] = useState('all');
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || ''); // v24.38: no search before
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryItem | null>(null);
   // v24.13: images that fail to load become a 'ပုံဖွင့်မရပါ' tile and never
   // open a blank lightbox (the old onError just hid the <img>).
@@ -56,11 +61,12 @@ export default function Gallery() {
     return sorted;
   }, [photos]);
 
-  const filteredPhotos = selectedAlbum === 'all'
+  const filteredPhotos = (selectedAlbum === 'all'
     ? photos
     : selectedAlbum === NO_ALBUM
       ? photos.filter(p => !p.album)
-      : photos.filter(p => p.album === selectedAlbum);
+      : photos.filter(p => p.album === selectedAlbum)
+  ).filter(p => matchesUniversalQuery(gallerySearchFields(p), deferredSearchQuery));
 
   // v24.16 (E-GL2): compact Myanmar date for the tile, e.g. "၃ နိုဝင် ၂၀၂၆".
   // v24.16 follow-up (P-DATE-1): no new Date(raw) fallback — a malformed
@@ -125,6 +131,8 @@ export default function Gallery() {
         <p className="text-sky-100 text-sm">အသင်း၏ လှုပ်ရှားမှုများနှင့် အခမ်းအနားများမှ ဓာတ်ပုံများ</p>
       </div>
 
+      <UniversalSearchInput value={searchQuery} onChange={setSearchQuery} label="ဓာတ်ပုံ ရှာဖွေရန်" placeholder="ဓာတ်ပုံအမည်၊ အယ်လ်ဘမ်၊ ရက်စွဲ — ဘာရိုက်ရိုက် ရှာဖွေပါ..." />
+
       {/* v24.36: album dropdown in one row (chips wrapped a row per
           few albums, pushing the photos down). */}
       {albums.length > 0 && (
@@ -162,7 +170,7 @@ export default function Gallery() {
           <p className="font-semibold text-sm">ဤအယ်လ်ဘမ်တွင် ဓာတ်ပုံ မရှိသေးပါ</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
           {filteredPhotos.map(photo => {
             const tileDate = shortMyanmarDate(photo.createdAt);
             return (

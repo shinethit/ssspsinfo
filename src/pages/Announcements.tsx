@@ -10,6 +10,7 @@ import { useInAppBack } from '../hooks/useInAppBack';
 import { RightRail, RailCard } from '../components/RightRail';
 import { recentAnnouncements } from '../lib/rightRail';
 import { toBurmeseNumber } from '../lib/phoneUtils';
+import { announcementSearchFields, matchesUniversalQuery } from '../lib/universalSearch';
 
 export const ANNOUNCEMENT_CATEGORIES = [
   { id: 'all', label: 'အားလုံး', labelEn: 'All', color: 'bg-slate-100 text-slate-700 border-slate-200' },
@@ -75,12 +76,9 @@ export default function Announcements() {
     const list = announcements.filter(a => {
       const matchCategory = matchesAnnouncementCategory(a.category, selectedCategory);
 
-      const q = deferredSearchQuery.trim().toLowerCase();
-      const matchSearch =
-        !q ||
-        (a.title && a.title.toLowerCase().includes(q)) ||
-        (a.body && a.body.toLowerCase().includes(q)) ||
-        ((a as any).zone && (a as any).zone.toLowerCase().includes(q));
+      // v24.38 universal: category and dates count too, Myanmar
+      // digits either way, every typed word.
+      const matchSearch = matchesUniversalQuery(announcementSearchFields(a), deferredSearchQuery);
 
       // v24.6: a zone-less announcement applies to all zones — it used to be
       // hidden under every specific zone filter and wrongly shown under "အခြား"
@@ -146,11 +144,11 @@ export default function Announcements() {
   const recent = useMemo(() => recentAnnouncements(announcements, 5), [announcements]);
 
   return (
-    // Big-screen layout: xl centre (max 680) + 320 right rail; below xl
+    // Big-screen layout: xl FLUID centre + 320/360 right rail (v24.38); below xl
     // exactly the old single column (centre wrapper carries the
     // space-y-6 the root used to; root space-y would add a margin
     // under the centre above the hidden rail).
-    <div className="max-w-5xl mx-auto xl:max-w-none xl:grid xl:grid-cols-[minmax(0,680px)_320px] xl:gap-6 xl:justify-center">
+    <div className="max-w-5xl mx-auto xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
       <div className="space-y-3 min-w-0">
       {/* Top Action Bar with Back Button */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">

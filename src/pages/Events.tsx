@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useDeferredValue } from 'react';
 import InfoTip from '../components/ui/InfoTip';
 import { collection, getDocs, addDoc, query, where, doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -9,6 +9,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { formatMyanmarDate, parseStoredDate } from '../lib/myanmarDate';
 import { CherryCluster } from '../components/Cherry';
+import UniversalSearchInput from '../components/ui/UniversalSearchInput';
+import { eventSearchFields, matchesUniversalQuery } from '../lib/universalSearch';
 
 // v24.13 A3(b): compare phones by digits only — Myanmar digits are
 // converted to Latin FIRST, then non-digits are stripped.
@@ -29,6 +31,10 @@ export default function Events() {
   const goBack = useInAppBack();
   const [searchParams, setSearchParams] = useSearchParams();
   const [events, setEvents] = useState<EventItem[]>([]);
+  // v24.38: this page had no search at all.
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const visibleEvents = events.filter((e) => matchesUniversalQuery(eventSearchFields(e), deferredSearchQuery));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
@@ -229,6 +235,8 @@ export default function Events() {
         </Link>
       </div>
 
+      <UniversalSearchInput value={searchQuery} onChange={setSearchQuery} label="ပွဲ ရှာဖွေရန်" placeholder="ပွဲအမည်၊ နေရာ၊ ရက်စွဲ၊ ကျောင်း — ဘာရိုက်ရိုက် ရှာဖွေပါ..." />
+
       {loading ? (
         <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-sky-600" /></div>
       ) : loadError ? (
@@ -246,9 +254,13 @@ export default function Events() {
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500">
           လက်ရှိတွင် ပွဲ/အခမ်းအနားအသစ်များ မရှိသေးပါ။
         </div>
+      ) : visibleEvents.length === 0 ? (
+        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-slate-500">
+          ရှာဖွေမှုနှင့် ကိုက်ညီသော ပွဲ မတွေ့ပါ။
+        </div>
       ) : (
         <div className="grid gap-4">
-          {events.map(ev => (
+          {visibleEvents.map(ev => (
             <div key={ev.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-sky-300 transition">
               <div className="space-y-2">
                 <h3 className="font-bold text-lg text-slate-900">{ev.title}</h3>

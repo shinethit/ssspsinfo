@@ -45,8 +45,13 @@ describe('big-screen layout gates (phone <768 unchanged)', () => {
 
   it('Layout main caps are md/lg/xl-gated only', () => {
     expect(layout).toContain('md:max-w-[880px]');
-    expect(layout).toContain('lg:max-w-[800px]');
-    expect(layout).toContain('xl:max-w-[1144px]');
+    // v24.38 (user, Windows: a narrow column in big empty space): from
+    // lg the column fills the width past the sidebar, capped only at
+    // 1760 for ultrawide. The old 800/1144 caps must not return.
+    expect(layout).toContain('lg:max-w-none');
+    expect(layout).toContain('xl:max-w-[1760px]');
+    expect(layout).not.toContain('lg:max-w-[800px]');
+    expect(layout).not.toContain('xl:max-w-[1144px]');
     // The phone column classes are still the base.
     expect(layout).toContain('max-w-5xl mx-auto px-4 sm:px-6');
   });
@@ -70,10 +75,12 @@ describe('big-screen layout gates (phone <768 unchanged)', () => {
     expect(layout).toContain('overflow-x-clip');
   });
 
-  it('phased pages use the xl centre+rail grid (680 centre, Contacts fluid)', () => {
+  it('phased pages use the xl FLUID centre+rail grid (v24.38, no 680 cap)', () => {
     for (const page of ['src/pages/Home.tsx', 'src/pages/Announcements.tsx', 'src/pages/Chat.tsx']) {
       const src = readSource(page);
-      expect(src, page).toContain('xl:grid-cols-[minmax(0,680px)_320px]');
+      expect(src, page).toContain('xl:grid-cols-[minmax(0,1fr)_320px]');
+      expect(src, page).toContain('2xl:grid-cols-[minmax(0,1fr)_360px]');
+      expect(src, page).not.toContain('minmax(0,680px)');
       expect(src, page).toContain('xl:max-w-none');
     }
     const contacts = readSource('src/pages/Contacts.tsx');
@@ -107,7 +114,7 @@ describe('big-screen layout gates (phone <768 unchanged)', () => {
   it('admin centre widens only at xl and gains no right rail', () => {
     const admin = readSource('src/pages/Admin.tsx');
     expect(admin).toContain('max-w-6xl mx-auto');
-    expect(admin).toContain('xl:max-w-[1280px]');
+    expect(admin).toContain('xl:max-w-[1600px]'); // v24.38 fills a Windows screen
     expect(admin).not.toContain('RightRail');
   });
 
@@ -156,5 +163,32 @@ describe('big-screen layout gates (phone <768 unchanged)', () => {
     );
     expect(categoryHandler).toContain('new URLSearchParams(prev)');
     expect(categoryHandler).not.toContain("delete('zone')");
+  });
+});
+
+describe('v24.38 big screen fills, header carries no big management button', () => {
+  const layout = readSource('src/components/Layout.tsx');
+
+  it('grid pages gain columns instead of stretching cards', () => {
+    expect(readSource('src/pages/EducationLaws.tsx')).toContain('xl:grid-cols-3 2xl:grid-cols-4');
+    expect(readSource('src/pages/EducationLaws.tsx')).toContain('xl:max-w-none');
+    expect(readSource('src/pages/Gallery.tsx')).toContain('2xl:grid-cols-6');
+    expect(readSource('src/pages/Associations.tsx')).toContain('2xl:grid-cols-5');
+    expect(readSource('src/pages/Sports.tsx')).toContain('2xl:grid-cols-5');
+    expect(readSource('src/pages/Dashboard.tsx')).toContain('2xl:grid-cols-6');
+    expect(readSource('src/pages/Home.tsx')).toContain('2xl:grid-cols-3');
+    // Every widening is lg/xl/2xl-gated: no base (phone) class changed.
+    expect(layout).toContain('max-w-5xl mx-auto px-4 sm:px-6');
+  });
+
+  it('the header has search and sync only; the menu entry stays', () => {
+    const header = layout.slice(layout.indexOf('<header'), layout.indexOf('</header>'));
+    expect(header).not.toContain('to="/admin"');
+    expect(header).toContain('<GlobalSearch />');
+    expect(header).toContain('<OfflineSyncStatusBadge compact />');
+    // Access unchanged: the sidebar utility entry is still there, with
+    // the same route and no new auth condition around it.
+    expect(layout).toContain("{ to: '/admin', label: 'အက်ဒမင် ဧရိယာ'");
+    expect(layout).toContain('utilityLinks.map');
   });
 });

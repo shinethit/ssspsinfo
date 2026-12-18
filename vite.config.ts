@@ -72,12 +72,24 @@ function offlineServiceWorker(): Plugin {
       if (!chunks.length || !statics.includes('index.html')) {
         throw new Error('sssps-offline: empty shell (no chunks or no index.html)');
       }
-      // '/' as well as '/index.html': the installed app starts at '/'.
+      // v24.38: '/' is the shell, and '/index.html' must NEVER be in
+      // this list. Cloudflare Pages answers /index.html with a 308 to
+      // / (proved live), cache.addAll follows it, and the precached
+      // copy is then a REDIRECTED response — which a browser refuses
+      // for a navigation. That is exactly how v24.37 bricked existing
+      // users with ERR_FAILED while fresh profiles loaded fine.
+      // index.html still takes part in the content HASH below (it is
+      // in `statics`), so an index-only change still changes the build
+      // id and the browser still sees a new worker; it is only kept
+      // out of the precache list itself.
       const manifest = [
         '/',
-        ...statics.map((name) => '/' + name),
+        ...statics.filter((name) => name !== 'index.html').map((name) => '/' + name),
         ...chunks.map((name) => '/assets/' + name),
       ];
+      if (manifest.includes('/index.html') || !manifest.includes('/')) {
+        throw new Error('sssps-offline: shell must precache / and never /index.html (Cloudflare 308s it; a redirected shell bricks navigations)');
+      }
       const hash = createHash('sha256');
       for (const name of statics) {
         hash.update(name);

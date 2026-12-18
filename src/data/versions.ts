@@ -8,9 +8,25 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.37',
+    version: 'v24.38',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
     isLatest: true,
+    title: 'v24.38 — App ဖွင့်မရသော အမှား ပြင်ခြင်း၊ မျက်နှာပြင်အပြည့်နှင့် အားလုံးရှာဖွေမှု',
+    changes: [
+      { type: 'fix', text: 'App ဖွင့်မရတဲ့ အမှားကို ပြင်ထားပါသည်။ အရင် သိမ်းထားတဲ့ မိတ္တူကြောင့် ဖွင့်မရဖြစ်နေသူများ အင်တာနက် ရှိချိန် App ကို ပြန်ဖွင့်ပါ — ပထမတစ်ခါ မပွင့်သေးပါက နောက်တစ်ခါ ထပ်ဖွင့်လိုက်ပါက ပွင့်လာပါမည်။' },
+      { type: 'improve', text: 'ကွန်ပျူတာ မျက်နှာပြင် ကြီးကြီးမှာ App က အလယ်မှာ ကျဉ်းကျဉ်းလေး မဟုတ်တော့ဘဲ မျက်နှာပြင် အကျယ် အပြည့် ပြပါသည်။ ဥပဒေ၊ ဓာတ်ပုံနဲ့ စာရင်းတွေလည်း ကော်လံ ပိုများလာပါသည်။ ဖုန်းမှာ မပြောင်းပါ။' },
+      { type: 'feat', text: 'ရှာဖွေမှု — ဘာရိုက်ရိုက် ရှာနိုင်ပါပြီ။ ကျောင်းအမည်သာမက တာဝန်ခံအမည်၊ ဖုန်းနံပါတ် အပိုင်းအစ (မြန်မာဂဏန်းဖြင့်လည်း ရိုက်နိုင်ပါသည်)၊ လိပ်စာ၊ မြို့နယ်၊ မှတ်ချက်အထိ ရိုက်ထည့်လိုက်တာနဲ့ ကျောင်း ပေါ်လာပါသည်။' },
+      { type: 'feat', text: 'အပေါ်က ရှာဖွေရန် နေရာတစ်ခုတည်းကနေ အသင်းဝင်ကျောင်း၊ နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်း၊ ကြေညာချက်၊ အသင်း၊ ဥပဒေ၊ ပွဲ၊ စာရွက်စာတမ်း၊ ဓာတ်ပုံနဲ့ အားကစား အားလုံးကို ရှာနိုင်ပါသည်။ ပွဲ၊ ဓာတ်ပုံ၊ အားကစားနဲ့ ဆွေးနွေးခန်းမှာလည်း ရှာဖွေရန် နေရာ ပါလာပါသည်။' },
+      { type: 'fix', text: 'The app not opening is fixed. Anyone stuck because of the copy stored earlier: open the app again with internet — if the first try still fails, open it once more and it will open.' },
+      { type: 'improve', text: 'On a big computer screen the app no longer sits as a narrow column in the middle — it fills the width, and laws, photos and lists gain columns. Phones are unchanged.' },
+      { type: 'feat', text: 'Search — type anything. Not just a school name: a responsible person, part of a phone number (Myanmar digits work too), an address, a township or a note brings the school up as you type.' },
+      { type: 'feat', text: 'The one search at the top now covers member schools, the nationwide list, announcements, associations, laws, events, documents, photos and sports. Events, photos, sports and the chat room gained a search box of their own.' },
+    ],
+  },
+  {
+    version: 'v24.37',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: false,
     title: 'v24.37 — အင်တာနက် မရှိလည်း App ပွင့်ခြင်း (Offline First)',
     changes: [
       { type: 'fix', text: 'အကြောင်းရင်း — App က ပထမစာမျက်နှာနဲ့ Logo တွေပဲ သိမ်းထားပြီး စာမျက်နှာတွေကိုယ်တိုင် မသိမ်းထားပါ။ မဖွင့်ဖူးတဲ့ စာမျက်နှာဆို လိုင်းမရှိချိန် မပွင့်ဘဲ၊ လိုင်းနှေးချိန်မှာလည်း စက္ကန့် ၁၀ လောက် စောင့်ပြီးမှ သိမ်းထားတာ ပြပါသည်။ Version အသစ်တက်တိုင်းလည်း ဖတ်ထားတဲ့ ဥပဒေ စာရွက်တွေ ပျက်သွားပါသည်။' },

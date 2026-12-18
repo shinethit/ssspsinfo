@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useData } from '../context/DataContext';
 import { isCurrentYearPaid } from '../lib/academicYear';
+import { schoolMatchesQuery } from '../lib/universalSearch';
 import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import {
   Search,
@@ -34,7 +35,6 @@ import {
 } from 'lucide-react';
 import { downloadSchoolTemplate, exportSchoolsToExcel } from '../lib/excel';
 import { getCategorizedSchoolPhones, toBurmeseNumber } from '../lib/phoneUtils';
-import { toLatinDigits } from '../lib/myanmarDigits';
 import { useInAppBack } from '../hooks/useInAppBack';
 import {
   getUnifiedSchoolLevels,
@@ -782,50 +782,15 @@ export default function Contacts() {
 
   // 1. Filter schools based on search, category tab, fee status
   const filteredSchools = useMemo(() => {
-    // v24.15 P13: convert Myanmar digits in the query (toLatinDigits) so a
-    // Myanmar-digit phone query matches Latin-digit stored numbers, and
-    // match township / city / address too (the placeholder promised
-    // township search but matchSearch never checked it).
-    const q = toLatinDigits(deferredSearchTerm.trim().toLowerCase());
-    const matchText = (v?: string | null) => !!v && toLatinDigits(v.toLowerCase()).includes(q);
-    const matchTextList = (arr?: string[]) => Array.isArray(arr) && arr.some(p => matchText(p));
+    // v24.38 universal search (src/lib/universalSearch.ts): EVERY
+    // public field — people, roles, every phone, Viber/Telegram,
+    // address, level, counts, notes — Myanmar digits either way,
+    // partial numbers with or without separators, every typed word.
+    // (v24.15 P13's Myanmar-digit + township fix lives in there now.)
     const activeCategory = selectedCategoryTab !== 'all' ? selectedCategoryTab : (levelFilter !== 'all' ? levelFilter : 'all');
 
     return schools.filter((s) => {
-      const matchSearch =
-        !q ||
-        matchText(s.name) ||
-        matchText(s.level) ||
-        matchText(s.zone) ||
-        matchText(s.category) ||
-        matchText(s.township) ||
-        matchText(s.city) ||
-        matchText(s.address) ||
-        matchText(s.founderName) ||
-        matchText(s.adminName) ||
-        matchText(s.contactName) ||
-        matchText(s.responsiblePerson1Name) ||
-        matchText(s.contact2Name) ||
-        matchText(s.responsiblePerson2Name) ||
-        matchText(s.schoolPhone) ||
-        matchText(s.schoolPhone2) ||
-        matchText(s.contactPhone) ||
-        matchText(s.contactPhone2) ||
-        matchText(s.responsiblePerson1Phone) ||
-        matchText(s.contact2Phone) ||
-        matchText(s.contact2Phone2) ||
-        matchText(s.responsiblePerson2Phone) ||
-        matchTextList(s.schoolPhones) ||
-        matchTextList(s.contactPhones) ||
-        matchTextList(s.responsiblePerson1Phones) ||
-        matchTextList(s.contact2Phones) ||
-        matchTextList(s.responsiblePerson2Phones) ||
-        matchText(s.founderPhone) ||
-        matchText(s.founderPhone2) ||
-        matchTextList(s.founderPhones) ||
-        matchText(s.adminPhone) ||
-        matchText(s.adminPhone2) ||
-        matchTextList(s.adminPhones);
+      const matchSearch = schoolMatchesQuery(s, deferredSearchTerm);
 
       const schoolCat = getSchoolCategory(s);
       const matchCategoryTab =
@@ -943,7 +908,7 @@ export default function Contacts() {
     // overflow-x-hidden -> overflow-x-clip: 'hidden' makes this root a
     // scroll container and traps the sticky rail (v24.11 lesson);
     // 'clip' stops horizontal overflow identically on phones.
-    <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
+    <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
       <div className="space-y-3 min-w-0">
       {/* 1. Page Header & Actions (Compact with Back button) */}
       <div className="flex items-center justify-between gap-2.5 pb-2 border-b border-slate-200/80">
@@ -1393,7 +1358,10 @@ export default function Contacts() {
             {groupedCategories.map((group) => {
             const { config, schools: catSchools } = group;
             const Icon = config.isUnassigned ? Building2 : GraduationCap;
-            const isCollapsed = collapsedCategories[config.id] !== false;
+            // v24.38: while searching, groups are OPEN — a matched
+            // school hidden inside a collapsed group is not "surfaced
+            // as you type" (harness caught exactly that).
+            const isCollapsed = deferredSearchTerm.trim() === '' && collapsedCategories[config.id] !== false;
 
             return (
               <section

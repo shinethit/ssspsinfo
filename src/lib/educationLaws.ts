@@ -4,6 +4,16 @@ import {
   type EducationLaw,
   type EducationLawCategory,
 } from '../data/educationLaws';
+import { matchesUniversalQuery, type SearchField } from './universalSearch';
+
+/** v24.38: every field a law card shows (never the URLs). */
+export function educationLawSearchFields(law: EducationLaw): SearchField[] {
+  return [
+    law.titleMy, law.titleEn, law.year, law.lawNumber, law.enactedMy,
+    law.amendedMy, law.category, law.summaryMy, law.sourceLabelMy,
+    law.extraLabelMy,
+  ];
+}
 
 export type EducationLawCategoryFilter = EducationLawCategory | 'all';
 
@@ -12,21 +22,11 @@ export function filterEducationLaws(
   query: string,
   category: EducationLawCategoryFilter,
 ): EducationLaw[] {
-  const q = query.trim().toLowerCase();
   return laws.filter((law) => {
     if (category !== 'all' && law.category !== category) return false;
-    if (!q) return true;
-    const haystack = [
-      law.titleMy,
-      law.titleEn,
-      String(law.year),
-      law.lawNumber ?? '',
-      law.category,
-      law.summaryMy,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
+    // v24.38 universal: enacted date, amendment and source count too,
+    // Myanmar digits find the year, every typed word must match.
+    return matchesUniversalQuery(educationLawSearchFields(law), query);
   });
 }
 

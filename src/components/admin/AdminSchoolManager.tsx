@@ -13,6 +13,7 @@ import { toLatinDigits, toMyanmarDigits } from '../../lib/myanmarDigits';
 import { cloudinaryThumbUrl } from '../../lib/cloudinary';
 import { recordAnnualFeePayment, findAnnualFeeTransaction, ANNUAL_FEE_TYPE } from '../../lib/finance';
 import { recordAuditLog } from '../../lib/audit';
+import { matchesUniversalQuery, schoolSearchFields } from '../../lib/universalSearch';
 import { School, SchoolLevelItem, TransactionRecord } from '../../types';
 import { getUnifiedSchoolLevels } from '../../lib/schoolLevels';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../../constants';
@@ -89,24 +90,9 @@ export default function AdminSchoolManager({
 
   const filteredSchools = useMemo(() => {
     return schools.filter(s => {
-      const q = deferredSearchQuery.trim().toLowerCase();
-      // v24.16 (C-2.5): search also matches phone numbers (Myanmar digits
-      // converted first, as the public search does) — a phone alone can
-      // now find the school.
-      const qDigits = toLatinDigits(q).replace(/[^0-9]/g, '');
-      const phoneMatches = (v: string | string[] | undefined): boolean => {
-        if (!qDigits) return false;
-        const values = Array.isArray(v) ? v : [v];
-        return values.some(p => p && toLatinDigits(String(p)).replace(/[^0-9]/g, '').includes(qDigits));
-      };
-      const matchSearch = !q ||
-        (s.name && s.name.toLowerCase().includes(q)) ||
-        (s.founderName && s.founderName.toLowerCase().includes(q)) ||
-        (s.adminName && s.adminName.toLowerCase().includes(q)) ||
-        (s.township && s.township.toLowerCase().includes(q)) ||
-        phoneMatches(s.schoolPhone) || phoneMatches((s as any).schoolPhone2) || phoneMatches((s as any).schoolPhones) ||
-        phoneMatches(s.founderPhone) || phoneMatches((s as any).founderPhone2) || phoneMatches((s as any).founderPhones) ||
-        phoneMatches(s.adminPhone) || phoneMatches((s as any).adminPhone2) || phoneMatches((s as any).adminPhones);
+      // v24.38 universal (admin list: the account email this screen
+      // already shows counts here, unlike the public search).
+      const matchSearch = matchesUniversalQuery([...schoolSearchFields(s), s.accountEmail, s.feeVoucherNo], deferredSearchQuery);
       
       const matchStatus = statusFilter === 'all' || (s.status || 'active') === statusFilter;
       const matchZone = isSchoolInZone(s.zone, zoneFilter);

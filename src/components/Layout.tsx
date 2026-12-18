@@ -250,19 +250,17 @@ export default function Layout() {
             </Link>
           </div>
 
-          {/* Right: Clean Admin Link */}
+          {/* Right: sync state + search only. v24.38: the big Admin
+              button that sat at the top of every page is gone (user
+              order). Nothing about access changed — the sidebar menu
+              still carries the အက်ဒမင် ဧရိယာ entry (utilityLinks
+              above, same for everyone as before) and /admin still
+              asks for its own sign-in; it is simply no longer
+              advertised in the header. */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* v24.17: honest sync state in the header (compact: icon-only on phones) */}
             <OfflineSyncStatusBadge compact />
             <GlobalSearch />
-            <Link
-              to="/admin"
-              onClick={closeSidebar}
-              className="bg-sky-900 text-white px-2.5 sm:px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:bg-sky-800 transition shadow-xs shrink-0"
-            >
-              <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Admin</span>
-            </Link>
           </div>
         </div>
         {/* v24.34: logo colours — blossom pink, gold, purple — as one
@@ -461,14 +459,19 @@ export default function Layout() {
             padding and its lg:pl-72 offset, so admin content starts
             exactly past the docked 288px sidebar. Public routes keep
             the centered max-w-5xl column on phones (<768, unchanged).
-            Big-screen layout caps, all breakpoint-gated: tablet
-            (768-1023) centre capped 880; lg (1024-1279) docked 256
-            rail + centre capped 800; xl (>=1280) the column widens to
-            1144 so rail(256) + column = the 1400 container cap, and
-            pages that opt in split it into centre + 320 right rail
-            (see RightRail). Non-opt-in pages keep their own centred
-            caps inside it. */}
-        <main className={isAdminRoute ? 'w-full py-6 sm:py-10 flex-1 overflow-x-clip' : 'w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 overflow-x-clip md:max-w-[880px] lg:max-w-[800px] xl:max-w-[1144px]'}>
+            Big-screen layout, all breakpoint-gated: tablet
+            (768-1023) centre capped 880. v24.38 (user, Windows: the
+            app sat as a narrow column with big empty space either
+            side — lg capped 800, xl capped 1144 and Home's centre
+            capped 680 left ~260px of nothing each side at 1920): from
+            lg the column FILLS the width past the docked 256 sidebar,
+            capped only at 1760 so an ultrawide monitor does not get
+            absurd line lengths. At 1280/1440/1920 the content reaches
+            both edges (minus its padding); pages that opt in split it
+            into a fluid centre + 320/360 right rail (see RightRail),
+            grid pages gain columns at xl/2xl, and reading pages keep
+            a readable cap of their own. Phones (<768) untouched. */}
+        <main className={isAdminRoute ? 'w-full py-6 sm:py-10 flex-1 overflow-x-clip' : 'w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 overflow-x-clip md:max-w-[880px] lg:max-w-none xl:max-w-[1760px] xl:px-8'}>
           {/* v24.37: a page whose chunk is not on the phone yet must say
               so with a way back, never blank the whole app. */}
           <PageErrorBoundary>
@@ -478,8 +481,8 @@ export default function Layout() {
 
         {/* Global Footer */}
         <footer className="bg-slate-100 border-t border-slate-200 py-6 px-4 text-center text-slate-500 text-xs sm:text-sm mt-auto w-full overflow-x-hidden print:hidden">
-          <CherryDivider className="max-w-5xl mx-auto mb-4 xl:max-w-[1144px]" />
-          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-600 xl:max-w-[1144px]">
+          <CherryDivider className="max-w-5xl mx-auto mb-4 lg:max-w-none xl:max-w-[1696px]" />
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-600 lg:max-w-none xl:max-w-[1696px]">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="bg-white p-0.5 rounded-lg ring-1 ring-pink-200 shrink-0">
                 <LogoEmblem className="w-11 rounded-md" />

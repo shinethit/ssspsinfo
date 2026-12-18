@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, memo, useDeferredValue } from 'react';
 import { collection, addDoc, query, onSnapshot, orderBy, limit, where, serverTimestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -12,6 +12,8 @@ import { normalizeRole } from '../lib/roles';
 import { confirmDialog } from '../components/ConfirmModal';
 import { toast } from 'sonner';
 import { RightRail, RailCard } from '../components/RightRail';
+import UniversalSearchInput from '../components/ui/UniversalSearchInput';
+import { matchesUniversalQuery } from '../lib/universalSearch';
 
 // v24.16 (E-C1): a few fixed rooms instead of one shared room. Messages are
 // still fetched from the single 'messages' collection and filtered
@@ -280,6 +282,10 @@ export default function Chat() {
   // "အဟောင်းများ ဖွင့်ရန်" button grows this by one page.
   const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
   // v24.16 (E-C7): the message currently being edited by its owner.
+  // v24.38: search the messages already loaded in this room (text,
+  // sender, room). Older messages arrive with “အဟောင်းများ ဖွင့်ရန်”.
+  const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -353,7 +359,9 @@ export default function Chat() {
   // shows the hardcoded Myanmar formatter plus the edited suffix.
   const userUid = user?.uid;
   const displayMessages = useMemo(() => {
-    const filtered = messages.filter(m => (m.room || DEFAULT_ROOM) === room);
+    const filtered = messages
+      .filter(m => (m.room || DEFAULT_ROOM) === room)
+      .filter(m => matchesUniversalQuery([m.text, m.senderName, m.room || DEFAULT_ROOM], deferredSearchQuery));
     return filtered.map(msg => {
       const ts = msg.createdAt?.toDate?.();
       const timeLabel = !ts || isNaN(ts.getTime())
@@ -366,7 +374,7 @@ export default function Chat() {
         timeLabel,
       };
     });
-  }, [messages, room, userUid]);
+  }, [messages, room, userUid, deferredSearchQuery]);
   const hasMore = messages.length >= pageLimit;
 
   // v24.19 (PERF): send flow lives in ChatComposer now (see above).
@@ -428,11 +436,11 @@ export default function Chat() {
   }, [user]);
 
   return (
-    // Big-screen layout: xl centre (max 680) + 320 right rail holding
+    // Big-screen layout: xl FLUID centre + 320/360 right rail (v24.38) holding
     // the room list; below xl exactly the old single column (centre
     // wrapper carries the space-y-4 the root used to; root
     // space-y would add a margin under the centre).
-    <div className="max-w-4xl mx-auto w-full xl:max-w-none xl:grid xl:grid-cols-[minmax(0,680px)_320px] xl:gap-6 xl:justify-center">
+    <div className="max-w-4xl mx-auto w-full xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
       <div className="space-y-4 min-w-0">
       {/* Top Action Bar with Back Button */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
@@ -481,6 +489,8 @@ export default function Chat() {
         ))}
       </div>
 
+      <UniversalSearchInput value={searchQuery} onChange={setSearchQuery} label="မက်ဆေ့ခ်ျ ရှာဖွေရန်" placeholder="စာသား သို့မဟုတ် ပို့သူအမည်ဖြင့် ဤခန်းထဲ ရှာဖွေပါ..." />
+
       {/* Big-screen layout: at xl the pane fills the viewport height
           below header/ticker/heading instead of the 65vh/700px cap;
           phone/tablet keep h-[65vh] exactly. Input stays pinned by the
@@ -502,8 +512,8 @@ export default function Chat() {
           ) : displayMessages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500 space-y-2">
               <MessageSquare className="w-10 h-10 text-slate-300" />
-              <p className="font-semibold text-sm">{messages.length === 0 ? 'မက်ဆေ့ခ်ျ မရှိသေးပါ' : 'ဤခန်းတွင် မက်ဆေ့ခ်ျ မရှိသေးပါ'}</p>
-              <p className="text-xs">ပထမဆုံး မက်ဆေ့ခ်ျကို စတင်ပေးပို့လိုက်ပါ။</p>
+              <p className="font-semibold text-sm">{deferredSearchQuery.trim() ? 'ရှာဖွေမှုနှင့် ကိုက်ညီသော မက်ဆေ့ခ်ျ မတွေ့ပါ' : messages.length === 0 ? 'မက်ဆေ့ခ်ျ မရှိသေးပါ' : 'ဤခန်းတွင် မက်ဆေ့ခ်ျ မရှိသေးပါ'}</p>
+              <p className="text-xs">{deferredSearchQuery.trim() ? 'အဟောင်းများ ဖွင့်ပြီးမှ ထပ်ရှာကြည့်ပါ။' : 'ပထမဆုံး မက်ဆေ့ခ်ျကို စတင်ပေးပို့လိုက်ပါ။'}</p>
             </div>
           ) : (
             <>

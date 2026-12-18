@@ -15,6 +15,7 @@ import { getCategoryBadge } from './Announcements';
 import { getUnifiedSchoolLevels, isSchoolInLevel } from '../lib/schoolLevels';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { CherryCorners } from '../components/Cherry';
+import { schoolMatchesQuery } from '../lib/universalSearch';
 import {
   School as SchoolIcon,
   Activity,
@@ -527,35 +528,7 @@ export default function Dashboard() {
   const filteredSchools = useMemo(() => {
     return schools
       .filter(school => {
-        const q = deferredSearchQuery.trim().toLowerCase();
-        const matchSearch =
-          !q ||
-          (school.name && school.name.toLowerCase().includes(q)) ||
-          (school.founderName && school.founderName.toLowerCase().includes(q)) ||
-          (school.founderPhone && school.founderPhone.toLowerCase().includes(q)) ||
-          (school.founderPhone2 && school.founderPhone2.toLowerCase().includes(q)) ||
-          (Array.isArray(school.founderPhones) && school.founderPhones.some(p => p.toLowerCase().includes(q))) ||
-          (school.adminName && school.adminName.toLowerCase().includes(q)) ||
-          (school.adminPhone && school.adminPhone.toLowerCase().includes(q)) ||
-          (school.adminPhone2 && school.adminPhone2.toLowerCase().includes(q)) ||
-          (Array.isArray(school.adminPhones) && school.adminPhones.some(p => p.toLowerCase().includes(q))) ||
-          (school.contactName && school.contactName.toLowerCase().includes(q)) ||
-          (school.responsiblePerson1Name && school.responsiblePerson1Name.toLowerCase().includes(q)) ||
-          (school.contact2Name && school.contact2Name.toLowerCase().includes(q)) ||
-          (school.responsiblePerson2Name && school.responsiblePerson2Name.toLowerCase().includes(q)) ||
-          (school.schoolPhone && school.schoolPhone.toLowerCase().includes(q)) ||
-          (school.schoolPhone2 && school.schoolPhone2.toLowerCase().includes(q)) ||
-          (Array.isArray(school.schoolPhones) && school.schoolPhones.some(p => p.toLowerCase().includes(q))) ||
-          (school.contactPhone && school.contactPhone.toLowerCase().includes(q)) ||
-          (school.responsiblePerson1Phone && school.responsiblePerson1Phone.toLowerCase().includes(q)) ||
-          (Array.isArray(school.contactPhones) && school.contactPhones.some(p => p.toLowerCase().includes(q))) ||
-          (Array.isArray(school.responsiblePerson1Phones) && school.responsiblePerson1Phones.some(p => p.toLowerCase().includes(q))) ||
-          (school.contact2Phone && school.contact2Phone.toLowerCase().includes(q)) ||
-          (school.responsiblePerson2Phone && school.responsiblePerson2Phone.toLowerCase().includes(q)) ||
-          (Array.isArray(school.contact2Phones) && school.contact2Phones.some(p => p.toLowerCase().includes(q))) ||
-          (Array.isArray(school.responsiblePerson2Phones) && school.responsiblePerson2Phones.some(p => p.toLowerCase().includes(q))) ||
-          (school.level && school.level.toLowerCase().includes(q)) ||
-          (school.zone && school.zone.toLowerCase().includes(q));
+        const matchSearch = schoolMatchesQuery(school, deferredSearchQuery); // v24.38 universal
 
         const matchStatus = selectedStatus === 'all' || (school.status || 'active') === selectedStatus;
 
@@ -890,7 +863,7 @@ export default function Dashboard() {
 
         {/* TAB CONTENT 1: ကျောင်းအဆင့်အလိုက် (By School Level) */}
         {feeBreakdownTab === 'level' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3.5">
             {levelBreakdown.map((item) => (
               <div
                 key={item.key}

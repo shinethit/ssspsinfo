@@ -3,7 +3,7 @@
 // imported only here, so it ships in this lazy page chunk (hashed
 // asset, network-first) and never in the main chunk or Firestore.
 import { useDeferredValue, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, School as SchoolIcon, Search } from 'lucide-react';
 import {
   NATIONWIDE_CAVEATS,
@@ -53,9 +53,15 @@ const totalFor = (curriculum: string) =>
 
 export default function NationwideSchools() {
   const goBack = useInAppBack();
-  const [curriculum, setCurriculum] = useState(NATIONAL_CURRICULUM);
-  const [tab, setTab] = useState<NationwideTab>('approved');
-  const [query, setQuery] = useState('');
+  // v24.38: the header search can land on a specific row — it passes
+  // the row's own curriculum and tab, or the guard below would hide
+  // the very school that was tapped. Unknown values fall back safely.
+  const [searchParams] = useSearchParams();
+  const [curriculum, setCurriculum] = useState(
+    searchParams.get('curriculum') === INTERNATIONAL_CURRICULUM ? INTERNATIONAL_CURRICULUM : NATIONAL_CURRICULUM,
+  );
+  const [tab, setTab] = useState<NationwideTab>(searchParams.get('tab') === 'closed' ? 'closed' : 'approved');
+  const [query, setQuery] = useState(searchParams.get('search') || '');
   const deferredQuery = useDeferredValue(query);
   const [region, setRegion] = useState('');
   const [township, setTownship] = useState('');
@@ -130,7 +136,7 @@ export default function NationwideSchools() {
     'w-full min-w-0 min-h-[42px] px-2.5 py-2 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-xs sm:text-sm bg-white font-medium';
 
   return (
-    <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
+    <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
       <div className="space-y-2.5 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-2 border-b border-slate-200/80">
           <div className="flex items-center gap-2 min-w-0 flex-1 basis-64">

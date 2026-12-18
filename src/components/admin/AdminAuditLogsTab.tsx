@@ -4,6 +4,7 @@ import { db } from '../../lib/firebase';
 import { AuditLog } from '../../types';
 import { parseStoredDate, formatMyanmarDateTime } from '../../lib/myanmarDate';
 import { History } from 'lucide-react';
+import { matchesUniversalQuery } from '../../lib/universalSearch';
 
 // v24.16 (C-6.2): one page of logs at a time — the old code fetched ALL
 // logs with no limit, so a long history was slow and heavy.
@@ -50,9 +51,8 @@ export default function AdminAuditLogsTab() {
   useEffect(() => { fetchAuditLogs(); }, []);
 
   const filteredAuditLogs = useMemo(() => {
-    const q = deferredAuditSearch.trim().toLowerCase();
     return auditLogs.filter(log => {
-      const matchesSearch = !q || (log.adminEmail && log.adminEmail.toLowerCase().includes(q)) || (log.entityName && log.entityName.toLowerCase().includes(q)) || (log.details && log.details.toLowerCase().includes(q)) || (log.action && log.action.toLowerCase().includes(q)) || (log.entityType && log.entityType.toLowerCase().includes(q));
+      const matchesSearch = matchesUniversalQuery([log.adminEmail, log.entityName, log.details, log.action, log.entityType, log.createdAt], deferredAuditSearch); // v24.38 universal
       const matchesAction = auditActionFilter === 'all' ? true : log.action === auditActionFilter;
       return matchesSearch && matchesAction;
     }).sort((a, b) => {

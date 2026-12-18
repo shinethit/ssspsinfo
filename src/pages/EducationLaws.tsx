@@ -2,7 +2,7 @@
 // Dataset compiled from official sources (src/data/educationLaws.ts);
 // each card links to the official source for the law text.
 import { useDeferredValue, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, ExternalLink, Scale, Search } from 'lucide-react';
 import {
   EDUCATION_LAWS,
@@ -25,7 +25,8 @@ const num = (n: number) => toMyanmarDigits(String(n));
 
 export default function EducationLaws() {
   const goBack = useInAppBack();
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(searchParams.get('search') || ''); // v24.38: header search lands here
   const deferredQuery = useDeferredValue(query);
   const [category, setCategory] = useState<EducationLawCategoryFilter>('all');
 
@@ -45,7 +46,7 @@ export default function EducationLaws() {
   ];
 
   return (
-    <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip">
+    <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none">
       <div className="space-y-2.5 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-2 border-b border-slate-200/80">
           <div className="flex items-center gap-2 min-w-0 flex-1 basis-64">
@@ -113,7 +114,7 @@ export default function EducationLaws() {
             ရှာဖွေမှုနှင့် ကိုက်ညီသော ဥပဒေ မတွေ့ပါ။
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {laws.map((law) => (
               <li
                 key={law.id}

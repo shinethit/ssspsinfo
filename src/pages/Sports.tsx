@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useMemo, useDeferredValue } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { collection, onSnapshot, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { SportsEvent, SportInfo, Athlete } from '../types';
@@ -11,6 +11,8 @@ import { cleanDialNumber } from '../lib/phoneUtils';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import { CherryCluster } from '../components/Cherry';
+import UniversalSearchInput from '../components/ui/UniversalSearchInput';
+import { athleteSearchFields, matchesUniversalQuery, sportsEventSearchFields } from '../lib/universalSearch';
 
 export default function Sports() {
   const goBack = useInAppBack();
@@ -29,6 +31,13 @@ export default function Sports() {
   // v24.16 (E-S6): athlete photos that fail to load show a replacement avatar.
   const [brokenAthleteIds, setBrokenAthleteIds] = useState<Set<string>>(new Set());
   const [infoLoading, setInfoLoading] = useState(false);
+  // v24.38: no search before. A typed query searches ACROSS sports and
+  // statuses — a team or a player must surface at once, not only after
+  // guessing which tab holds them. Clearing it restores the tabs.
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const searching = deferredSearchQuery.trim() !== '';
 
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, 'sports_events'), (snapshot) => {
@@ -71,11 +80,15 @@ export default function Sports() {
   // v24.6: one athlete doc without a sports array used to throw here
   // and leave the previous sport's list (or an empty list) on screen
   const athletes = useMemo(
-    () => allAthletes.filter((a: any) => Array.isArray(a.sports) && a.sports.includes(activeSport)),
-    [allAthletes, activeSport]
+    () => searching
+      ? allAthletes.filter((a) => matchesUniversalQuery(athleteSearchFields(a), deferredSearchQuery))
+      : allAthletes.filter((a: any) => Array.isArray(a.sports) && a.sports.includes(activeSport)),
+    [allAthletes, activeSport, searching, deferredSearchQuery]
   );
 
-  const filteredEvents = events.filter(e => e.sportType === activeSport && e.status === activeStatus);
+  const filteredEvents = searching
+    ? events.filter(e => matchesUniversalQuery(sportsEventSearchFields(e), deferredSearchQuery))
+    : events.filter(e => e.sportType === activeSport && e.status === activeStatus);
 
   // v24.16 (E-S2): a match has a score only when both sides carry one —
   // an upcoming match must never show an empty " - ".
@@ -105,6 +118,11 @@ export default function Sports() {
           <Award className="w-4 h-4" /> ဆုတံဆိပ်ဇယား ကြည့်ရန်
         </Link>
       </div>
+
+      <UniversalSearchInput value={searchQuery} onChange={setSearchQuery} label="အားကစား ရှာဖွေရန်" placeholder="အသင်း၊ ကစားသမား၊ ကျောင်း၊ နေရာ၊ ရလဒ် — ဘာရိုက်ရိုက် ရှာဖွေပါ..." />
+      {searching && (
+        <p className="text-xs sm:text-sm text-slate-500">အားကစား အမျိုးအစားအားလုံးထဲမှ ရှာဖွေပြနေပါသည် — ပွဲစဉ်များ “ရလဒ်များ” တွင်၊ ကစားသမားများ “အားကစားသမားများ” တွင် ရှိပါသည်။</p>
+      )}
 
       <div className="flex overflow-x-auto bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm gap-1 snap-x">
         {DEFAULT_SPORTS_TYPES.map(sport => (
@@ -265,7 +283,7 @@ export default function Sports() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-in fade-in">
           <h3 className="font-bold text-lg text-sky-950 border-b pb-2 flex items-center gap-2"><Shield className="w-5 h-5 text-sky-600"/> ဒိုင်နှင့် ကော်မတီဝင်များ</h3>
           {sportInfo?.officials && sportInfo.officials.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
               {sportInfo.officials.map(o => (
                 <div key={o.id} className="bg-slate-50 p-3 rounded-xl border text-sm">
                   <p className="font-bold text-slate-900">{o.name}</p>

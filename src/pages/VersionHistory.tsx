@@ -20,7 +20,7 @@ export default function VersionHistory() {
   const goBack = useInAppBack();
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto w-full">
+    <div className="space-y-6 max-w-4xl mx-auto w-full xl:max-w-5xl">
       {/* Top Back Action Bar */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button

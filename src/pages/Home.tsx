@@ -25,6 +25,7 @@ import { PWAInstallButton } from '../components/PWAInstallButton';
 import { getUnifiedSchoolLevels } from '../lib/schoolLevels';
 import { toBurmeseNumber } from '../lib/phoneUtils';
 import { fetchVisitCounts } from '../lib/pageViews';
+import { schoolMatchesQuery } from '../lib/universalSearch';
 import ShareButton from '../components/ShareButton';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
@@ -94,46 +95,23 @@ export default function Home() {
   const deferredQuickSearch = useDeferredValue(quickSearch);
   const filteredQuickSchools = useMemo(() => {
     if (!deferredQuickSearch.trim()) return [];
-    const q = deferredQuickSearch.trim().toLowerCase();
+    // v24.38: the same universal matcher as the schools page — any
+    // person, phone (partial, Myanmar digits), address or note.
     return schools
       .filter(s => isSchoolInZone(s.zone, selectedZone))
-      .filter(s =>
-        (s.name && s.name.toLowerCase().includes(q)) ||
-        (s.zone && s.zone.toLowerCase().includes(q)) ||
-        (s.township && s.township.toLowerCase().includes(q)) ||
-        (s.city && s.city.toLowerCase().includes(q)) ||
-        (s.address && s.address.toLowerCase().includes(q)) ||
-        (s.founderName && s.founderName.toLowerCase().includes(q)) ||
-        (s.adminName && s.adminName.toLowerCase().includes(q)) ||
-        (s.contactName && s.contactName.toLowerCase().includes(q)) ||
-        (s.contact2Name && s.contact2Name.toLowerCase().includes(q)) ||
-        (s.schoolPhone && s.schoolPhone.toLowerCase().includes(q)) ||
-        (s.schoolPhone2 && s.schoolPhone2.toLowerCase().includes(q)) ||
-        (s.founderPhone && s.founderPhone.toLowerCase().includes(q)) ||
-        (s.founderPhone2 && s.founderPhone2.toLowerCase().includes(q)) ||
-        (Array.isArray(s.founderPhones) && s.founderPhones.some(p => p.toLowerCase().includes(q))) ||
-        (s.adminPhone && s.adminPhone.toLowerCase().includes(q)) ||
-        (s.adminPhone2 && s.adminPhone2.toLowerCase().includes(q)) ||
-        (Array.isArray(s.adminPhones) && s.adminPhones.some(p => p.toLowerCase().includes(q))) ||
-        (s.contactPhone && s.contactPhone.toLowerCase().includes(q)) ||
-        (s.contactPhone2 && s.contactPhone2.toLowerCase().includes(q)) ||
-        (s.contact2Phone && s.contact2Phone.toLowerCase().includes(q)) ||
-        (s.contact2Phone2 && s.contact2Phone2.toLowerCase().includes(q)) ||
-        (Array.isArray(s.schoolPhones) && s.schoolPhones.some(p => p.toLowerCase().includes(q))) ||
-        (Array.isArray(s.contactPhones) && s.contactPhones.some(p => p.toLowerCase().includes(q))) ||
-        (Array.isArray(s.contact2Phones) && s.contact2Phones.some(p => p.toLowerCase().includes(q))) ||
-        (s.level && s.level.toLowerCase().includes(q))
-      )
+      .filter(s => schoolMatchesQuery(s, deferredQuickSearch))
       .slice(0, 6);
   }, [schools, deferredQuickSearch, selectedZone]);
 
   return (
-    // Big-screen layout: at xl the page splits into centre (max 680) +
-    // 320 right rail, gap 24, centred. Below xl this is exactly the old
+    // Big-screen layout: at xl the page splits into a FLUID centre +
+    // 320 right rail (360 at 2xl), gap 24 — v24.38, the centre was
+    // capped at 680 and sat in big empty space on a Windows screen.
+    // Below xl this is exactly the old
     // single column — the centre wrapper carries the space-y-6 the root
     // used to (root space-y would add a margin under the centre),
     // and the rail is hidden (see RightRail).
-    <div className="max-w-5xl mx-auto pb-8 xl:max-w-none xl:grid xl:grid-cols-[minmax(0,680px)_320px] xl:gap-6 xl:justify-center">
+    <div className="max-w-5xl mx-auto pb-8 xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
       <div className="space-y-6 min-w-0">
       {/* 1. HERO & BANNER SECTION — v24.16 (Track A, H-S5): the section is
           NOT overflow-hidden any more (the decorative blobs are clipped by
@@ -148,7 +126,7 @@ export default function Home() {
           <CherryCorners />
         </div>
 
-        <div className="relative z-10 text-center space-y-3 max-w-2xl mx-auto">
+        <div className="relative z-10 text-center space-y-3 max-w-2xl mx-auto xl:max-w-3xl">
           <div className="flex flex-col items-center gap-2">
             {/* v24.34: the association emblem on a white medallion with
                 a gold ring, above the hero title. */}
@@ -188,7 +166,7 @@ export default function Home() {
           </div>
 
           {/* Quick Search on Hero Banner */}
-          <div className="max-w-md mx-auto relative">
+          <div className="max-w-md mx-auto relative xl:max-w-xl">
             {/* v24.16 (Track A, H-S4): a real <form> — Enter now goes to
                 /contacts?search=... instead of doing nothing. */}
             <form
@@ -371,7 +349,7 @@ export default function Home() {
         )}
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-2">
             <div className="h-16 bg-white rounded-lg border border-slate-100 animate-pulse" />
             <div className="h-16 bg-white rounded-lg border border-slate-100 animate-pulse" />
           </div>
@@ -392,7 +370,7 @@ export default function Home() {
             ကြေညာချက် မရှိသေးပါ
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-2">
             {latestAnnouncements.slice(0, 2).map((a) => {
               const badge = getCategoryBadge(a.category);
               return (
@@ -483,7 +461,7 @@ export default function Home() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 gap-2">
           {loading ? (
             <>
               <div className="h-14 bg-slate-100 rounded-lg animate-pulse" />

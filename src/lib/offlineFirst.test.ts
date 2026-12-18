@@ -74,7 +74,9 @@ describe('the shell is stamped from the real build (v24.37)', () => {
 describe('strategies (v24.37)', () => {
   it('navigations get the precached shell; real files never do', () => {
     expect(sw).toContain("request.mode === 'navigate'");
-    expect(sw).toContain("matchIn([SHELL_CACHE], '/index.html')");
+    // v24.38: the shell is '/', NEVER '/index.html' (see below).
+    expect(sw).toContain("matchIn([SHELL_CACHE], '/')");
+    expect(sw).not.toContain("matchIn([SHELL_CACHE], '/index.html')");
     // The extension guard keeps /logo.svg etc. out of the shell branch.
     expect(sw).toContain('webmanifest|woff2?');
   });
@@ -174,5 +176,52 @@ describe('data offline (v24.37)', () => {
     expect(readRepoFile('src/components/VersionUpdateModal.tsx')).toContain(
       'အင်တာနက် မရှိချိန် cache ဖျက်လို့ မရပါ'
     );
+  });
+});
+
+describe('the v24.37 brick can never return (v24.38)', () => {
+  // Cloudflare Pages 308-redirects /index.html to / (proved live:
+  // / 200, /index.html 308, every other precache file 200). addAll
+  // followed it, so the precached shell was a REDIRECTED response,
+  // which a browser refuses for a navigation — ERR_FAILED for every
+  // user the v24.37 worker controlled.
+  it('nothing precaches /index.html; / is always in the shell', () => {
+    expect(vite).toContain("name !== 'index.html'");
+    expect(vite).toContain("manifest.includes('/index.html')");
+    expect(vite).toContain("!manifest.includes('/')");
+    // The dev/unstamped fallback list in the worker too.
+    const fallback = sw.slice(sw.indexOf('PRECACHE_ASSETS'), sw.indexOf("'install'"));
+    expect(fallback).toContain("'/',");
+    expect(fallback).not.toContain("'/index.html',");
+    // index.html still takes part in the content hash, so an
+    // index-only change still changes the build id.
+    expect(vite).toContain("'index.html',");
+    expect(vite).toContain('for (const name of statics)');
+  });
+
+  it('no redirected response can reach respondWith', () => {
+    expect(sw).toContain('async function withoutRedirect(response)');
+    expect(sw).toContain('!response.redirected');
+    // Opaque no-cors photos/fonts and opaqueredirects (status 0)
+    // pass through untouched — valid where they occur.
+    expect(sw).toContain('response.status === 0');
+    // Every cache read and every strategy return goes through it:
+    // matchIn, stale-while-revalidate (cached + network), assets,
+    // images, font files and the navigation network fallback.
+    expect(sw.match(/withoutRedirect\(/g)?.length).toBeGreaterThanOrEqual(8);
+    expect(sw).toContain('return withoutRedirect(hit);');
+    expect(sw).toContain('return withoutRedirect(cached);');
+  });
+
+  it('a new worker still takes over and deletes the bad shell', () => {
+    const install = sw.slice(sw.indexOf("'install'"), sw.indexOf("'activate'"));
+    expect(install).toContain('self.skipWaiting()');
+    const activate = sw.slice(sw.indexOf("'activate'"), sw.indexOf("'message'"));
+    expect(activate).toContain("k.startsWith('ssspsinfo-shell-') && k !== SHELL_CACHE");
+    expect(activate).toContain('self.clients.claim()');
+    // The host must never cache the worker itself, or the update
+    // check that rescues a bricked user would see the old file.
+    const headers = readRepoFile('public/_headers');
+    expect(headers.slice(headers.indexOf('/sw.js'))).toContain('no-store');
   });
 });

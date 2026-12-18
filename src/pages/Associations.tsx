@@ -7,6 +7,7 @@ import SortSelect from '../components/ui/SortSelect';
 import { cleanDialNumber } from '../lib/phoneUtils';
 import { cloudinaryThumbUrl } from '../lib/cloudinary';
 import { useInAppBack } from '../hooks/useInAppBack';
+import { associationSearchFields, matchesUniversalQuery } from '../lib/universalSearch';
 
 export default function Associations() {
   const goBack = useInAppBack();
@@ -56,12 +57,9 @@ export default function Associations() {
   const filteredAssociations = useMemo(() => {
     return associations.filter(a => {
       const matchTownship = selectedTownship === 'all' || a.township === selectedTownship;
-      const q = deferredSearchQuery.trim().toLowerCase();
-      const matchSearch =
-        !q ||
-        (a.name || '').toLowerCase().includes(q) ||
-        (a.township && a.township.toLowerCase().includes(q)) ||
-        (a.members && a.members.some(m => (m.name || '').toLowerCase().includes(q) || (m.role || '').toLowerCase().includes(q)));
+      // v24.38 universal: address, phones, email, description and
+      // every committee member's school/phone/Viber/Telegram too.
+      const matchSearch = matchesUniversalQuery(associationSearchFields(a), deferredSearchQuery);
 
       return matchTownship && matchSearch;
     }).sort((a, b) => {
@@ -263,7 +261,7 @@ export default function Associations() {
                     အမှုဆောင်အဖွဲ့ဝင် စာရင်း ထည့်သွင်းထားခြင်း မရှိသေးပါ။
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 pt-1">
                     {assoc.members.map((member: CommitteeMember, mIdx: number) => (
                       <div
                         key={mIdx}

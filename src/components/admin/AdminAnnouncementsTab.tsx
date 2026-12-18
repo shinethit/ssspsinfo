@@ -10,6 +10,7 @@ import { sortAnnouncementsByEventDate, useData } from '../../context/DataContext
 import { recordAuditLog } from '../../lib/audit';
 import ImageUploadDropzone from '../../components/ImageUploadDropzone';
 import { Calendar, Edit2, FileText, Trash2 } from 'lucide-react';
+import { announcementSearchFields, matchesUniversalQuery } from '../../lib/universalSearch';
 
 const announcementSchema = z.object({
   title: z.string().min(1, 'ခေါင်းစဉ် လိုအပ်သည်'),
@@ -72,9 +73,8 @@ export default function AdminAnnouncementsTab({ announcements, onRefresh, setAct
   const deferredAnnouncementSearch = useDeferredValue(announcementSearch);
   const [announcementCategoryFilter, setAnnouncementCategoryFilter] = useState<string>('all');
   const filteredAnnouncements = useMemo(() => {
-    const q = deferredAnnouncementSearch.trim().toLowerCase();
     return sortedAnnouncements.filter((a: any) => {
-      const matchSearch = !q || (a.title && String(a.title).toLowerCase().includes(q)) || (a.body && String(a.body).toLowerCase().includes(q));
+      const matchSearch = matchesUniversalQuery(announcementSearchFields(a), deferredAnnouncementSearch); // v24.38 universal
       const matchCategory = announcementCategoryFilter === 'all' || a.category === announcementCategoryFilter;
       return matchSearch && matchCategory;
     });

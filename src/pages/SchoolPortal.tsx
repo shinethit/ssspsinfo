@@ -494,7 +494,7 @@ export default function SchoolPortal() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6 xl:max-w-6xl">
         <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-sky-100 text-sky-700 rounded-xl">

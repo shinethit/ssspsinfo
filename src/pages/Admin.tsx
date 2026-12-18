@@ -707,7 +707,7 @@ export default function Admin() {
               tables breathe. NO right rail here — this page already has
               its own docked 288px rail (lg:pl-72 above); phone/tablet
               widths are unchanged. */}
-          <div className="max-w-6xl mx-auto space-y-6 xl:max-w-[1280px]">
+          <div className="max-w-6xl mx-auto space-y-6 xl:max-w-[1600px]">
 
             {/* v24.16 (C-1.5): a failed fetch shows this instead of an
                 empty list that looks like "no data". */}

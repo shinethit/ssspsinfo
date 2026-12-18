@@ -229,7 +229,7 @@ export default function SchoolDetail() {
   const categorizedPhones = getCategorizedSchoolPhones(school);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 w-full">
+    <div className="max-w-4xl mx-auto space-y-6 w-full xl:max-w-6xl">
       <button
         type="button"
         onClick={goBack}

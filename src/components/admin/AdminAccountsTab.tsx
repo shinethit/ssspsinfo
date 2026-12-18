@@ -10,6 +10,7 @@ import { AdminUser, School } from '../../types';
 import { mapFirebaseAuthError, sendAdminPasswordReset } from '../../lib/adminAuth';
 import { recordAuditLog } from '../../lib/audit';
 import { Trash2, UserCog } from 'lucide-react';
+import { matchesUniversalQuery, schoolSearchFields } from '../../lib/universalSearch';
 
 interface AdminAccountsTabProps {
   admins: AdminUser[];
@@ -59,9 +60,8 @@ export default function AdminAccountsTab({ admins, schools, isAdmin, onRefreshAd
   };
 
   const filteredSchools = useMemo(() => schools.filter((s: any) => {
-    const q = deferredSchoolAccountSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (s.name && String(s.name).toLowerCase().includes(q)) || (s.accountEmail && String(s.accountEmail).toLowerCase().includes(q));
+    // v24.38 universal (admin screen: account email included).
+    return matchesUniversalQuery([...schoolSearchFields(s), s.accountEmail], deferredSchoolAccountSearch);
   }), [schools, deferredSchoolAccountSearch]);
 
   const handleAddAdmin = async (e: React.FormEvent) => {

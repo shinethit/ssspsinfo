@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useDeferredValue } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { DocumentItem } from '../types';
@@ -8,11 +8,13 @@ import { FileText, Download, Search, FolderOpen, ArrowLeft, File, FileImage, Fil
 import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { useInAppBack } from '../hooks/useInAppBack';
 import { sameOriginPdfReaderPath } from '../lib/linkTargets';
+import { documentSearchFields, matchesUniversalQuery } from '../lib/universalSearch';
 
 export default function Documents() {
   const goBack = useInAppBack();
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || ''); // v24.38: header search lands here
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [docs, setDocs] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,10 +57,10 @@ export default function Documents() {
 
   // v24.13: search matches the displayed category too, not just the title.
   const filteredDocs = useMemo(() => {
-    const q = deferredSearchQuery.trim().toLowerCase();
     return docs.filter(d => {
       const matchCategory = selectedCategory === 'all' || d.category === selectedCategory;
-      return matchCategory && (!q || (d.title || '').toLowerCase().includes(q) || (d.category || '').toLowerCase().includes(q));
+      // v24.38 universal: file type, size and date count too.
+      return matchCategory && matchesUniversalQuery(documentSearchFields(d), deferredSearchQuery);
     });
   }, [docs, selectedCategory, deferredSearchQuery]);
 
