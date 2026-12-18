@@ -127,11 +127,11 @@ export default function NationwideSchools() {
   };
 
   const selectClass =
-    'w-full min-w-0 px-2.5 py-2 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-xs sm:text-sm bg-white font-medium';
+    'w-full min-w-0 min-h-[42px] px-2.5 py-2 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-xs sm:text-sm bg-white font-medium';
 
   return (
     <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
-      <div className="space-y-4 min-w-0">
+      <div className="space-y-2.5 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-2 border-b border-slate-200/80">
           <div className="flex items-center gap-2 min-w-0 flex-1 basis-64">
             <button
@@ -160,9 +160,8 @@ export default function NationwideSchools() {
           </Link>
         </div>
 
-        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          {sourceText} — {num(totalFor(curriculum))} ကျောင်း။ {caveatText}
-        </p>
+        {/* v24.36: source + completeness caveat live under the title ⓘ
+            (they were also a six-line paragraph pushing schools down). */}
 
         <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="သင်ရိုး">
           {[NATIONAL_CURRICULUM, INTERNATIONAL_CURRICULUM].map((c) => (
@@ -189,7 +188,7 @@ export default function NationwideSchools() {
             role="tab"
             aria-selected={tab === 'approved'}
             onClick={() => selectTab('approved')}
-            className={`px-3 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer border ${
+            className={`px-2 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border ${
               tab === 'approved'
                 ? 'bg-sky-900 text-white border-sky-900'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -202,7 +201,7 @@ export default function NationwideSchools() {
             role="tab"
             aria-selected={tab === 'closed'}
             onClick={() => selectTab('closed')}
-            className={`px-3 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer border ${
+            className={`px-2 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border ${
               tab === 'closed'
                 ? 'bg-rose-800 text-white border-rose-800'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -212,9 +211,9 @@ export default function NationwideSchools() {
           </button>
         </div>
 
-        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
+        <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
           <div>
-            <label htmlFor="nationwide-search" className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor="nationwide-search" className="sr-only">
               ရှာဖွေရန်
             </label>
             <div className="relative flex items-center w-full">
@@ -244,9 +243,11 @@ export default function NationwideSchools() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {/* v24.36: no label lines (each dropdown names itself), and the
+              result count shares the level row instead of owning one. */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <div className="min-w-0">
-              <label htmlFor="nationwide-region" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="nationwide-region" className="sr-only">
                 တိုင်း/ပြည်နယ်
               </label>
               <select
@@ -256,7 +257,7 @@ export default function NationwideSchools() {
                 value={region}
                 onChange={(e) => selectRegion(e.target.value)}
               >
-                <option value="">အားလုံး</option>
+                <option value="">တိုင်း/ပြည်နယ် အားလုံး</option>
                 {regionCounts.map(({ region: r, count }) => (
                   <option key={r} value={r}>
                     {r} ({num(count)})
@@ -265,7 +266,7 @@ export default function NationwideSchools() {
               </select>
             </div>
             <div className="min-w-0">
-              <label htmlFor="nationwide-township" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="nationwide-township" className="sr-only">
                 မြို့နယ်
               </label>
               <select
@@ -278,7 +279,7 @@ export default function NationwideSchools() {
                   setPage(1);
                 }}
               >
-                <option value="">အားလုံး</option>
+                <option value="">မြို့နယ် အားလုံး</option>
                 {townshipOptions.map((t) => (
                   <option key={t} value={t}>
                     {t}
@@ -286,8 +287,8 @@ export default function NationwideSchools() {
                 ))}
               </select>
             </div>
-            <div className="min-w-0 col-span-2 lg:col-span-1">
-              <label htmlFor="nationwide-level" className="block text-xs font-bold text-slate-700 mb-1">
+            <div className="min-w-0">
+              <label htmlFor="nationwide-level" className="sr-only">
                 ကျောင်းအဆင့်
               </label>
               <select
@@ -300,7 +301,7 @@ export default function NationwideSchools() {
                   setPage(1);
                 }}
               >
-                <option value="">အားလုံး</option>
+                <option value="">အဆင့် အားလုံး</option>
                 {levelOptions.map((l) => (
                   <option key={l} value={l}>
                     {l}
@@ -308,9 +309,7 @@ export default function NationwideSchools() {
                 ))}
               </select>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
             <p className="text-xs sm:text-sm font-bold text-slate-700">
               တွေ့ရှိမှု <span className="text-sky-800">{num(results.length)}</span> ကျောင်း
             </p>
@@ -318,11 +317,13 @@ export default function NationwideSchools() {
               <button
                 type="button"
                 onClick={clearAll}
+                title="စစ်ထုတ်မှုအားလုံး ရှင်းမည်"
                 className="text-xs font-bold text-rose-700 hover:text-rose-900 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 transition cursor-pointer shrink-0"
               >
-                စစ်ထုတ်မှုအားလုံး ရှင်းမည်
+                ရှင်းမည်
               </button>
             )}
+            </div>
           </div>
         </div>
 

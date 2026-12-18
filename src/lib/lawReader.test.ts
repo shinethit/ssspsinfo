@@ -12,6 +12,10 @@ import {
   EXTERNAL_LINK_PROPS,
   isAppFilePath,
   isInternalRoutePath,
+  isSameOriginPdfPath,
+  readerPathForBundledPdf,
+  sameOriginPdfPath,
+  sameOriginPdfReaderPath,
 } from './linkTargets';
 
 // Windows: paths built with join() use backslashes there. This file never
@@ -118,7 +122,138 @@ describe('service worker PDF rule (v24.35)', () => {
     expect(branch).toContain('response.status === 200');
   });
 
-  it('cache name moved on from v24.34', () => {
-    expect(sw).toContain("const CACHE_NAME = 'ssspsinfo-live-v34';");
+  it('cache name moved on from v24.35', () => {
+    expect(sw).toContain("const CACHE_NAME = 'ssspsinfo-live-v35';");
+  });
+});
+
+describe('real in-app reader, no PDF navigation anywhere (v24.36)', () => {
+  const reader = readRepoFile('src/pages/EducationLawReader.tsx');
+  const laws = readRepoFile('src/pages/EducationLaws.tsx');
+  const ticker = readRepoFile('src/components/NewsTickerBar.tsx');
+  const sw = readRepoFile('public/sw.js');
+
+  it('the reader has no iframe, no anchor, no download, no window.open', () => {
+    expect(reader).not.toContain('<iframe');
+    expect(reader).not.toContain('href=');
+    expect(reader).not.toContain('<a ');
+    expect(reader).not.toContain('download=');
+    expect(reader).not.toContain('window.open');
+    expect(reader).not.toContain('location.href');
+    expect(reader).not.toContain('EXTERNAL_LINK_PROPS');
+    expect(reader).not.toContain('PDF တိုက်ရိုက် ဖွင့်ရန်” ကို');
+  });
+
+  it('the file is fetched as data and drawn as pages, lazily', () => {
+    expect(reader).toContain("fetch(sourceUrl, { credentials: 'same-origin', signal: controller.signal })");
+    expect(reader).toContain("'%PDF-'");
+    expect(reader).toContain('pdfjs-dist/legacy/build/pdf.mjs');
+    expect(reader).toContain('pdf.worker.min.mjs?worker');
+    expect(reader).toContain('<canvas');
+    expect(reader).toContain('IntersectionObserver');
+    expect(reader).toContain('min-h-[44px]');
+    expect(reader).toContain('sticky top-16');
+    expect(reader).toContain('ပြန်ကြိုးစားရန်');
+    // Exact pin, so every build (npm or bun) gets the same pdf.js.
+    expect(readRepoFile('package.json')).toContain('"pdfjs-dist": "4.10.38"');
+  });
+
+  it('the laws page routes bundled PDFs in-app; external laws are never same-origin', () => {
+    expect(laws).toContain('isRepoLawPdf(law.sourceUrl) ? (');
+    expect(laws).toContain('to={lawViewerPath(law)}');
+    for (const law of EDUCATION_LAWS) {
+      for (const url of [law.sourceUrl, law.extraUrl].filter(Boolean) as string[]) {
+        if (!isRepoLawPdf(url)) expect(url).toMatch(/^https?:\/\//);
+      }
+    }
+  });
+
+  it('a data-driven link to a bundled PDF opens the reader, never the file', () => {
+    // The map cannot drift from the laws actually bundled.
+    for (const law of EDUCATION_LAWS.filter((l) => isRepoLawPdf(l.sourceUrl))) {
+      expect(readerPathForBundledPdf(law.sourceUrl)).toBe(lawViewerPath(law));
+      expect(readerPathForBundledPdf(`${law.sourceUrl}#page=3`)).toBe(lawViewerPath(law));
+    }
+    expect(readerPathForBundledPdf('/laws/no-such.pdf')).toBeNull();
+    expect(readerPathForBundledPdf('https://example.gov.mm/laws/association-rules-2026.pdf')).toBeNull();
+    expect(isSameOriginPdfPath('/laws/no-such.pdf')).toBe(true);
+    expect(isSameOriginPdfPath('/x.PDF?v=1')).toBe(true);
+    expect(isSameOriginPdfPath('//example.gov.mm/x.pdf')).toBe(false);
+    expect(isSameOriginPdfPath('https://example.gov.mm/x.pdf')).toBe(false);
+    expect(isSameOriginPdfPath('/education-laws')).toBe(false);
+    expect(ticker).toContain('sameOriginPdfReaderPath(item.link)');
+  });
+
+  it('audit R2: every same-origin spelling of a PDF goes to the reader', () => {
+    const base = 'https://sssps.example/contacts';
+    const law = '/laws/association-rules-2026.pdf';
+    const route = '/education-laws/read/registration-of-associations-rules-2026';
+    // The three spellings the audit proved fell through to a _blank
+    // anchor, plus the root-relative one that already worked.
+    for (const url of [
+      law,
+      `https://sssps.example${law}`,
+      `//sssps.example${law}`,
+      'laws/association-rules-2026.pdf',
+      `${law}#page=3`,
+      `https://sssps.example${law}?v=1`,
+    ]) {
+      expect(sameOriginPdfReaderPath(url, base), url).toBe(route);
+      expect(isSameOriginPdfPath(url, base), url).toBe(true);
+    }
+    // A PDF this app serves that is not a bundled law: the same reader,
+    // generic form — never the file, never a download navigation.
+    expect(sameOriginPdfReaderPath('https://sssps.example/files/notice.pdf', base)).toBe(
+      '/read-pdf?src=%2Ffiles%2Fnotice.pdf',
+    );
+    expect(sameOriginPdfReaderPath('//sssps.example/files/notice.PDF', base)).toContain('/read-pdf?src=');
+    // Other sites, other files and junk are not ours to read.
+    for (const url of [
+      'https://example.gov.mm/laws/association-rules-2026.pdf',
+      '//example.gov.mm/x.pdf',
+      'https://drive.google.com/file/d/abc/view',
+      '/files/list.xlsx',
+      '/education-laws',
+      'tel:09123456789',
+      '',
+    ]) {
+      expect(sameOriginPdfReaderPath(url, base), url).toBeNull();
+    }
+    // The reader re-validates its ?src= with the same helper.
+    expect(sameOriginPdfPath('/files/notice.pdf', base)).toBe('/files/notice.pdf');
+    expect(sameOriginPdfPath('https://example.gov.mm/x.pdf', base)).toBeNull();
+    expect(sameOriginPdfPath('/index.html', base)).toBeNull();
+    // Every data-driven surface uses the one helper.
+    expect(readRepoFile('src/pages/Documents.tsx')).toContain('sameOriginPdfReaderPath(doc.fileUrl');
+    expect(readRepoFile('src/pages/AnnouncementDetail.tsx')).toContain('sameOriginPdfReaderPath(url');
+    expect(readRepoFile('src/components/admin/AdminDocumentManager.tsx')).toContain('sameOriginPdfReaderPath(docItem.fileUrl');
+    expect(readRepoFile('src/App.tsx')).toContain('path="read-pdf"');
+    expect(reader).toContain("sameOriginPdfPath(searchParams.get('src')");
+  });
+
+  it('audit R1: a dead or stalled worker reaches error + retry, and the SW does not 10s-error it', () => {
+    expect(reader).toContain('worker.onerror = fail');
+    expect(reader).toContain('LOAD_TIMEOUT_MS = 45000');
+    expect(reader).toContain('ပြန်ကြိုးစားရန်');
+    const workerBranch = sw.slice(sw.indexOf("'/pdf.worker'"), sw.indexOf('const isCodeOrHtml'));
+    expect(workerBranch).toContain('EducationLawReader-');
+    expect(workerBranch).not.toContain('fetchWithTimeout');
+    expect(workerBranch).toContain('cache.put');
+  });
+
+  it('the version check bypasses the service worker entirely', () => {
+    const start = sw.indexOf("url.pathname === '/version.json'");
+    const branch = sw.slice(start, sw.indexOf("endsWith('.pdf')", start));
+    expect(start).toBeGreaterThan(-1);
+    expect(branch).not.toContain('event.respondWith');
+    expect(sw).toContain('self.skipWaiting()');
+    expect(sw).toContain('self.clients.claim()');
+    expect(readRepoFile('public/_headers')).toContain('/version.json');
+  });
+
+  it('version is 24.36 everywhere it is stated', () => {
+    expect(readRepoFile('package.json')).toContain('"version": "24.36.0"');
+    expect(readRepoFile('public/version.json')).toContain('"24.36.0"');
+    expect(readRepoFile('src/constants.ts')).toContain("'v24.36'");
   });
 });

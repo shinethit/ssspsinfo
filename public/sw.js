@@ -1,8 +1,12 @@
+// v24.36: cache bumped again — the reader no longer navigates to a
+// .pdf at all, and no phone may keep a bundle that does. install calls
+// skipWaiting() and activate claims the clients, so the new worker
+// takes over on the next check instead of waiting for every tab to close.
 // v24.35: cache bumped with the PDF rule below, so no phone keeps the
 // old worker that could answer a law PDF with the app shell.
 // v24.34: the logo ships as text (SVG + embedded JPEG); the PNG icons
 // below are still the old binaries the manifest keeps for installability.
-const CACHE_NAME = 'ssspsinfo-live-v34';
+const CACHE_NAME = 'ssspsinfo-live-v35';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -75,20 +79,51 @@ self.addEventListener('fetch', (event) => {
   // deploy ships a byte-identical sw.js, and the cache-first branch below
   // would otherwise serve (and re-store) a stale copy. Network-only.
   if (url.pathname === '/version.json') {
-    event.respondWith(fetch(request));
+    // v24.36: a true bypass — no respondWith at all, so the check
+    // never routes through this worker (a worker in the path can hang
+    // or answer from cache on iOS, which is how a phone stays on an
+    // old bundle). The browser fetches it itself, cache: 'no-store'.
     return;
   }
 
-  // v24.35: a PDF this app serves (/laws/*.pdf) is NEVER answered with
-  // the app shell. Its request is a navigation (the reader page embeds
-  // it), so the branch below used to apply its 10s timeout and, on a slow
-  // line with nothing cached, hand back /index.html — the whole app
-  // inside the reading frame, or a law that never opens. Network first
+  // v24.35/v24.36: a PDF this app serves (/laws/*.pdf) is NEVER
+  // answered with the app shell. Since v24.36 the reader asks for it
+  // with fetch() as data — never a navigation — but the branch below
+  // would still apply its 10s timeout to /assets-style requests and,
+  // on a slow line with nothing cached, could hand back /index.html
+  // for a navigation-shaped request. Network first
   // with no timeout, keep a copy so a law read once still opens offline,
   // and a genuine network error when there is no copy. Range replies
   // (206, how PDF viewers page through a big file) are passed through
   // and never cached.
   if (url.origin === self.location.origin && url.pathname.toLowerCase().endsWith('.pdf')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || Response.error()))
+    );
+    return;
+  }
+
+  // v24.36 (audit R1): the pdf.js worker and the reader chunk are NOT
+  // under the 10s code timeout below. First open of a law downloads
+  // ~407 kB (gzip) of worker; on slow mobile data that can pass 10s,
+  // and the timeout branch answered an uncached .js with
+  // Response.error() — the reader then waited forever. Same rule as
+  // the PDF itself: network first, no timeout, keep the 200 so the
+  // next law opens from cache, genuine error only when the network
+  // really fails and nothing is cached. The reader's own 45s budget
+  // is what tells the person, with a retry.
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname.includes('/pdf.worker') || url.pathname.includes('/EducationLawReader-'))
+  ) {
     event.respondWith(
       fetch(request)
         .then((response) => {

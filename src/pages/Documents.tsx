@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useDeferredValue } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { DocumentItem } from '../types';
@@ -7,9 +7,11 @@ import { toast } from 'sonner';
 import { FileText, Download, Search, FolderOpen, ArrowLeft, File, FileImage, FileSpreadsheet, ExternalLink, Loader2 } from 'lucide-react';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { useInAppBack } from '../hooks/useInAppBack';
+import { sameOriginPdfReaderPath } from '../lib/linkTargets';
 
 export default function Documents() {
   const goBack = useInAppBack();
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [docs, setDocs] = useState<DocumentItem[]>([]);
@@ -105,6 +107,13 @@ export default function Documents() {
   };
   const handleDownload = (doc: DocumentItem) => {
     if (!doc.fileUrl) { toast.error('ဤစာရွက်စာတမ်းတွင် ဖိုင် လင့်ခ် မရှိပါ'); return; }
+    // v24.36 (audit R2): a PDF this app serves — typed root-relative or
+    // as an absolute own-host URL — is read in the in-app reader, never
+    // an <a download> navigation: in the installed app that can replace
+    // the app with the phone's bare PDF view and no way back. Other
+    // sites (Drive included) and other same-origin files are unchanged.
+    const readerPath = sameOriginPdfReaderPath(doc.fileUrl, undefined, doc.title);
+    if (readerPath) { navigate(readerPath); return; }
     if (isDriveViewerLink(doc.fileUrl) || isCrossOrigin(doc.fileUrl)) {
       window.open(doc.fileUrl, '_blank', 'noopener,noreferrer');
       return;
@@ -130,8 +139,8 @@ export default function Documents() {
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition">ပင်မစာမျက်နှာ ➔</Link>
       </div>
 
-      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-3 mb-6">
+      <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm">
+        <div className="flex items-center gap-3 mb-3">
           <div className="p-3 bg-amber-100 text-amber-700 rounded-2xl">
             <FolderOpen className="w-8 h-8" />
           </div>
@@ -141,41 +150,34 @@ export default function Documents() {
           </div>
         </div>
 
-        <div className="mb-6">
-          <label htmlFor="doc-search" className="block text-sm font-bold text-slate-700 mb-1.5">ဖိုင်အမည် ရှာဖွေရန်</label>
-          <div className="relative">
-            <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+        {/* v24.36: one row — search + category dropdown (was a label
+            line, search, then wrapped category chips). */}
+        <div className="flex items-center gap-2 mb-3">
+          <label htmlFor="doc-search" className="sr-only">ဖိုင်အမည် ရှာဖွေရန်</label>
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="doc-search"
               type="text"
               placeholder="ဖိုင်အမည် ရှာဖွေရန်..."
               aria-label="ဖိုင်အမည် ရှာဖွေရန်"
-              className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 outline-none transition"
+              className="w-full pl-9 pr-3 min-h-[42px] bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 outline-none transition text-xs sm:text-sm"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
+          {categories.length > 0 && (
+            <div className="shrink-0">
+              <label htmlFor="doc-category" className="sr-only">ကဏ္ဍ</label>
+              <select id="doc-category" aria-label="ကဏ္ဍ" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="min-w-0 min-h-[42px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:border-sky-500 outline-hidden text-xs sm:text-sm font-bold text-slate-800 cursor-pointer w-[136px] sm:w-48">
+                <option value="all">ကဏ္ဍအားလုံး ({docs.length})</option>
+                {categories.map(cat => (
+                  <option key={cat} value={cat}>{cat} ({categoryCounts.get(cat) ?? 0})</option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
-
-        {categories.length > 0 && (
-          <div className="flex gap-2 flex-wrap mb-6">
-            <button
-              onClick={() => setSelectedCategory('all')}
-              className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedCategory === 'all' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-amber-50'}`}
-            >
-              အားလုံး ({docs.length})
-            </button>
-            {categories.map(cat => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedCategory === cat ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-amber-50'}`}
-              >
-                {cat} ({categoryCounts.get(cat) ?? 0})
-              </button>
-            ))}
-          </div>
-        )}
 
         {loading ? (
           <div className="flex justify-center p-12">
@@ -225,11 +227,11 @@ export default function Documents() {
                 </div>
                 <button
                   onClick={() => handleDownload(doc)}
-                  title="ဒေါင်းလုဒ်ဆွဲရန်"
+                  title={sameOriginPdfReaderPath(doc.fileUrl) ? 'App ထဲတွင် ဖတ်ရန်' : 'ဒေါင်းလုဒ်ဆွဲရန်'}
                   className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl transition shadow-sm border border-sky-100 cursor-pointer shrink-0"
                 >
-                  <Download className="w-5 h-5" />
-                  <span className="text-sm font-bold">ဒေါင်းလုဒ်</span>
+                  {sameOriginPdfReaderPath(doc.fileUrl) ? <FileText className="w-5 h-5" /> : <Download className="w-5 h-5" />}
+                  <span className="text-sm font-bold">{sameOriginPdfReaderPath(doc.fileUrl) ? 'ဖတ်ရန်' : 'ဒေါင်းလုဒ်'}</span>
                 </button>
               </div>
               );

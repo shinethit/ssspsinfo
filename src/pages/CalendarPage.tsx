@@ -131,30 +131,34 @@ export default function CalendarPage() {
         <Link to="/" className="text-xs font-semibold text-slate-600 hover:text-sky-800">ပင်မစာမျက်နှာ ➔</Link>
       </div>
 
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none">
+      {/* v24.36: two compact rows on a phone — both dropdowns side by
+          side, then clear + view toggle (was wrapped selects + a row). */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center">
+          <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="w-full min-w-0 min-h-[42px] px-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none cursor-pointer">
             <option value="all">အမျိုးအစား အားလုံး</option>
             <option value="festival">ပွဲ/အခမ်းအနား</option>
             <option value="school_activity">ကျောင်း လှုပ်ရှားမှု</option>
             <option value="sport">အားကစား</option>
             <option value="general">အထွေထွေ</option>
           </select>
-          <select value={zoneFilter} onChange={e => setZoneFilter(e.target.value)} className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none">
+          <select value={zoneFilter} onChange={e => setZoneFilter(e.target.value)} className="w-full min-w-0 min-h-[42px] px-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none cursor-pointer">
             {ZONE_FILTER_OPTIONS.map(opt => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
-          {/* v24.16 (C7): clearing filters also clears the range dates. */}
-          <button onClick={() => { setTypeFilter('all'); setZoneFilter('all'); setCurrentMonth(new Date()); setSelectedDate(null); setStartDate(''); setEndDate(''); }} className="px-3 py-2.5 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 cursor-pointer">Filter ရှင်းမည်</button>
         </div>
+        <div className="flex items-center justify-between gap-2">
+          {/* v24.16 (C7): clearing filters also clears the range dates. */}
+          <button onClick={() => { setTypeFilter('all'); setZoneFilter('all'); setCurrentMonth(new Date()); setSelectedDate(null); setStartDate(''); setEndDate(''); }} className="px-3 min-h-[42px] whitespace-nowrap text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 cursor-pointer">Filter ရှင်းမည်</button>
         <div className="flex bg-slate-100 p-1 rounded-xl">
-          <button onClick={() => setViewMode('month')} className={`px-3 py-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${viewMode === 'month' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-500'}`}>
+          <button onClick={() => setViewMode('month')} className={`px-2 sm:px-3 min-h-[40px] rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1 whitespace-nowrap transition cursor-pointer ${viewMode === 'month' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-500'}`}>
             <CalendarDays className="w-3.5 h-3.5" /> လအလိုက်
           </button>
-          <button onClick={() => setViewMode('range')} className={`px-3 py-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${viewMode === 'range' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-500'}`}>
+          <button onClick={() => setViewMode('range')} className={`px-2 sm:px-3 min-h-[40px] rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1 whitespace-nowrap transition cursor-pointer ${viewMode === 'range' ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-500'}`}>
             <LayoutList className="w-3.5 h-3.5" /> ရက်အပိုင်းအခြား
           </button>
+        </div>
         </div>
       </div>
 

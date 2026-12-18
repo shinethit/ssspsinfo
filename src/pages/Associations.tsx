@@ -117,60 +117,40 @@ export default function Associations() {
         </p>
       </div>
 
-      {/* Search & Township Filter */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      {/* v24.36: compact — search, then township dropdown + sort in one
+          row (the township chips wrapped over several rows). */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-xs space-y-2">
         <div className="relative">
-          <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="အသင်းအမည်၊ မြို့နယ် (သို့) အမှုဆောင်အဖွဲ့ဝင် အမည်ဖြင့် ရှာရန်..."
             aria-label="အသင်းအမည်၊ မြို့နယ် သို့မဟုတ် အမှုဆောင်အဖွဲ့ဝင် အမည်ဖြင့် ရှာရန်"
-            className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-sm sm:text-base"
+            className="w-full pl-9 pr-3 py-2 min-h-[42px] rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-xs sm:text-sm"
           />
         </div>
-        <div className="mt-3">
+        <div className="grid grid-cols-2 gap-2">
+          {townships.length > 0 ? (
+            <div className="min-w-0">
+              <label htmlFor="assoc-township" className="sr-only">မြို့နယ်</label>
+              <select id="assoc-township" aria-label="မြို့နယ်" value={selectedTownship} onChange={(e) => setSelectedTownship(e.target.value)} className="w-full min-w-0 min-h-[42px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:border-sky-500 outline-hidden text-xs sm:text-sm font-bold text-slate-800 cursor-pointer">
+                <option value="all">မြို့နယ်အားလုံး</option>
+                {townships.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          ) : <div />}
           <SortSelect
+            className="min-w-0 min-h-[42px]"
             value={sortBy}
             onChange={(val) => setSortBy(val as any)}
             options={[
-              { value: 'name_asc', label: 'အသင်းအမည် (က မှ အ)' },
-              { value: 'name_desc', label: 'အသင်းအမည် (အ မှ က)' }
+              { value: 'name_asc', label: 'အမည် (က→အ)' },
+              { value: 'name_desc', label: 'အမည် (အ→က)' }
             ]}
           />
         </div>
-
-        {townships.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-xs font-semibold text-slate-500 mr-1">မြို့နယ်အလိုက်:</span>
-            <button
-              onClick={() => setSelectedTownship('all')}
-              type="button"
-              className={`px-3.5 py-2.5 rounded-full text-sm font-medium border transition cursor-pointer ${
-                selectedTownship === 'all'
-                  ? 'bg-sky-900 text-white border-sky-900 shadow-xs'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              အားလုံး
-            </button>
-            {townships.map(t => (
-              <button
-                key={t}
-                onClick={() => setSelectedTownship(t)}
-                type="button"
-                className={`px-3.5 py-2.5 rounded-full text-sm font-medium border transition cursor-pointer ${
-                  selectedTownship === t
-                    ? 'bg-sky-900 text-white border-sky-900 shadow-xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Associations List */}

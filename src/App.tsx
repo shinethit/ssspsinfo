@@ -95,6 +95,8 @@ export default function App() {
               <Route path="nationwide-schools" element={<NationwideSchools />} />
               <Route path="education-laws" element={<EducationLaws />} />
               <Route path="education-laws/read/:id" element={<EducationLawReader />} />
+              {/* v24.36 (audit R2): the same reader for any other PDF this app serves (documents, attachments) — ?src= is re-validated same-origin .pdf inside. */}
+              <Route path="read-pdf" element={<EducationLawReader />} />
               <Route path="schools/:id" element={<SchoolDetail />} />
               <Route path="chat" element={<Chat />} />
               <Route path="versions" element={<VersionHistory />} />

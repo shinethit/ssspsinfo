@@ -7,6 +7,8 @@ import { recordAuditLog } from '../../lib/audit';
 import { toast } from 'sonner';
 import { confirmDialog } from '../../components/ConfirmModal';
 import { Plus, Trash2, FolderOpen, Link as LinkIcon, Edit2, ExternalLink } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { sameOriginPdfReaderPath } from '../../lib/linkTargets';
 
 export default function AdminDocumentManager() {
   const [docs, setDocs] = useState<DocumentItem[]>([]);
@@ -130,11 +132,16 @@ export default function AdminDocumentManager() {
                 <span className="text-xs text-slate-500 mt-1">{docItem.category}{docItem.uploadedAt ? ` • ${formatMyanmarDate(parseStoredDate(docItem.uploadedAt))}` : ''}</span>
               </div>
               <div className="flex gap-2 self-start md:self-center">
-                {docItem.fileUrl && (
+                {docItem.fileUrl && (sameOriginPdfReaderPath(docItem.fileUrl, undefined, docItem.title) ? (
+                  // v24.36 (audit R2): own-host PDF preview reads in-app too.
+                  <Link to={sameOriginPdfReaderPath(docItem.fileUrl, undefined, docItem.title)!} title="ဖွင့်ကြည့်ရန်" className="min-h-[40px] p-2 bg-sky-50 text-sky-700 rounded-lg hover:bg-sky-100 flex items-center gap-1 text-xs font-bold">
+                    <ExternalLink className="w-4 h-4" /> ဖွင့်ကြည့်ရန်
+                  </Link>
+                ) : (
                   <a href={docItem.fileUrl} target="_blank" rel="noopener noreferrer" title="ဖွင့်ကြည့်ရန်" className="min-h-[40px] p-2 bg-sky-50 text-sky-700 rounded-lg hover:bg-sky-100 flex items-center gap-1 text-xs font-bold">
                     <ExternalLink className="w-4 h-4" /> ဖွင့်ကြည့်ရန်
                   </a>
-                )}
+                ))}
                 <button onClick={() => startEditDoc(docItem)} title="ပြင်ဆင်ရန်" className="min-h-[40px] min-w-[40px] p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100">
                   <Edit2 className="w-4 h-4" />
                 </button>

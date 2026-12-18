@@ -6,6 +6,7 @@ import { Announcement } from '../types';
 import { getCategoryBadge } from './Announcements';
 import { Calendar, ArrowLeft, Paperclip, FileText } from 'lucide-react';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
+import { sameOriginPdfReaderPath } from '../lib/linkTargets';
 
 export default function AnnouncementDetail() {
   const { id } = useParams<{ id: string }>();
@@ -138,17 +139,16 @@ export default function AnnouncementDetail() {
                     return `ပူးတွဲဖိုင် #${idx + 1}`;
                   }
                 })();
-                return (
-                <a
-                  key={idx}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={fileName}
-                  className="flex w-full items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-sky-700 hover:bg-sky-50 transition"
-                >
-                  <Paperclip className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{fileName}</span>
-                </a>
+                // v24.36 (audit R2): an attachment PDF this app serves, in
+                // any spelling, opens in the in-app reader — a _blank
+                // anchor to an in-scope .pdf traps the installed app.
+                const readerPath = sameOriginPdfReaderPath(url, undefined, fileName);
+                const className = "flex w-full items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-sky-700 hover:bg-sky-50 transition";
+                const inner = (<><Paperclip className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{fileName}</span></>);
+                return readerPath ? (
+                  <Link key={idx} to={readerPath} title={fileName} className={className}>{inner}</Link>
+                ) : (
+                  <a key={idx} href={url} target="_blank" rel="noopener noreferrer" title={fileName} className={className}>{inner}</a>
                 );
               })}
             </div>

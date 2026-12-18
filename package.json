@@ -1,7 +1,7 @@
 {
   "name": "ssspsinfo",
   "private": true,
-  "version": "24.35.0",
+  "version": "24.36.0",
   "packageManager": "bun@1.4.4",
   "type": "module",
   "scripts": {
@@ -25,6 +25,7 @@
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.52.0",
     "motion": "^12.23.24",
+    "pdfjs-dist": "4.10.38",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-firebase-hooks": "^5.1.1",

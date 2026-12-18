@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 // raw here ("03/11/2026, 11:37:22 pm") — one shared formatter with the
 // admin tab now renders Myanmar dates for ISO and legacy en-GB values.
 import { formatTickerDateTime } from './admin/AdminTickersTab';
-import { EXTERNAL_LINK_PROPS, isInternalRoutePath } from '../lib/linkTargets';
+import { EXTERNAL_LINK_PROPS, isInternalRoutePath, sameOriginPdfReaderPath } from '../lib/linkTargets';
 
 export default function NewsTickerBar() {
   const [tickers, setTickers] = useState<NewsTicker[]>([]);
@@ -179,7 +179,19 @@ export default function NewsTickerBar() {
           // v24.35: only a real app route goes to the router. A ticker
           // pointing at a file this app serves ("/laws/x.pdf") used to
           // render an empty page, because no such route exists.
-          isInternalRoutePath(item.link) ? (
+          // v24.36: and nothing navigates to a .pdf this app serves,
+          // in any spelling (root-relative, absolute own-host,
+          // protocol-relative, relative) — it opens in the in-app
+          // reader, never the phone's bare PDF view.
+          sameOriginPdfReaderPath(item.link) ? (
+            <Link
+              to={sameOriginPdfReaderPath(item.link)!}
+              className="hover:underline flex items-center gap-1 text-sky-900 font-bold"
+            >
+              <span>{item.text}</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          ) : isInternalRoutePath(item.link) ? (
             <Link
               to={item.link}
               className="hover:underline flex items-center gap-1 text-sky-900 font-bold"

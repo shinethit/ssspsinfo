@@ -8,9 +8,27 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.35',
+    version: 'v24.36',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
     isLatest: true,
+    title: 'v24.36 — ဥပဒေ စာမျက်နှာများကို App ထဲမှာပဲ ဖတ်ခြင်း',
+    changes: [
+      { type: 'fix', text: 'အကြောင်းရင်း — v24.35 မှာလည်း iPhone မှာ ဥပဒေ PDF ပွင့်သွားရင် ပြန်ထွက်စရာ ခလုတ် မရှိဘဲ ပိတ်မိနေတုန်း ဖြစ်ပါသည်။ PDF ကို App ထဲ ထည့်ပြတာနဲ့ တိုက်ရိုက် ဖွင့်တဲ့ လင့်ခ် နှစ်ခုစလုံးက ဖုန်းရဲ့ PDF စာမျက်နှာဆီ ရောက်သွားနိုင်ပါသည်။' },
+      { type: 'fix', text: 'ပြင်ထားပုံ — PDF ဆီ လုံးဝ မသွားတော့ပါ။ စာမျက်နှာတွေကို ပုံတွေအဖြစ် App ထဲမှာပဲ အောက်ဆွဲဖတ်ရမှာ ဖြစ်ပြီး အပေါ်မှာ “ပြန်သွားရန်” ခလုတ် အမြဲရှိနေပါသည်။ ဖတ်၊ ပြီးရင် ပြန်ထွက်ရုံပါပဲ။' },
+      { type: 'fix', text: 'ပြင်ထားပုံ — စာမျက်နှာ ၈၈ မျက်နှာပါတဲ့ နည်းဥပဒေကိုလည်း မြင်ရတဲ့ စာမျက်နှာတွေပဲ ဖွင့်ပြတာမို့ ဖုန်း မလေးပါ။ ဘယ် စာမျက်နှာ ရောက်နေလဲလည်း အပေါ်မှာ ပြထားပါသည်။' },
+      { type: 'improve', text: 'စစ်ဆေးထားပုံ — ဥပဒေ နှစ်ခုစလုံးကို တကယ်ဖွင့်၊ စာမျက်နှာ ပေါ်တာ၊ အောက်ဆွဲရင် နောက်စာမျက်နှာ ပေါ်တာ၊ ပြန်ထွက်လို့ရတာတွေကို စစ်ထားပါသည်။ ဤ App မှာ ပါသော PDF ဆီ ဘယ်နေရာကမှ တိုက်ရိုက် မသွားတော့ပါ — စာရွက်စာတမ်းနဲ့ ကြေညာချက် ပူးတွဲဖိုင် PDF တွေပါ App ထဲမှာပဲ ပွင့်ပါသည်။ လိုင်းနှေးလို့ စာရွက် မပွင့်ပါကလည်း အကြာကြီး စောင့်မနေရဘဲ ပြန်ကြိုးစားရန် ခလုတ် ပေါ်လာပါသည်။' },
+      { type: 'fix', text: 'Cause — even in v24.35, opening a law PDF on iPhone could still leave the reader stuck with no button to get back: both the embedded PDF and the direct link could end in the phone\'s own PDF view.' },
+      { type: 'fix', text: 'Fix — the app no longer goes to a PDF at all. The pages are shown as pictures inside the app in a simple vertical scroll, with the “ပြန်သွားရန်” button always pinned at the top. Read, then go back.' },
+      { type: 'fix', text: 'Fix — the 88-page rules draw only the pages on screen, so the phone stays light, and the page you are on is shown at the top.' },
+      { type: 'improve', text: 'Checked — both laws were opened for real: pages appear, scrolling draws later pages, and back returns to the laws page. Nothing navigates straight to a PDF this app serves any more — document and announcement-attachment PDFs open in the same reader, and a load that stalls on a slow line offers a retry instead of waiting forever.' },
+      { type: 'improve', text: 'ပြင်ထားပုံ — အပေါ်ပိုင်းက Filter တွေ နေရာ အရမ်းယူနေလို့ ကျဉ်းထားပါသည်။ ကျောင်းစာရင်းမှာ ရှာဖွေရန်၊ ကဏ္ဍနဲ့ စီရန်၊ ကြည့်ပုံနဲ့ စစ်ထုတ်ရန်/Excel ဆိုပြီး (၃) တန်းပဲ ရှိတော့ပြီး ကျောင်းတွေ ချက်ချင်း မြင်ရပါသည်။ နိုင်ငံတစ်ဝန်း စာရင်း၊ ကြေညာချက်၊ အသင်း၊ စာရွက်စာတမ်း၊ ဓာတ်ပုံ၊ ဥပဒေနဲ့ ပြက္ခဒိန်မှာလည်း အလားတူ ကျဉ်းထားပါသည် — ဘာမှ ဖြုတ်မထားပါ။ “စစ်ထုတ်ရန်” ထဲမှာ နှစ်စဉ်ကြေး သွင်းပြီး / မသွင်းရသေး (လက်ရှိ ပညာသင်နှစ်အတိုင်း၊ အရေအတွက်ပါ) လည်း ဆက်ပါနေပါသည်။' },
+      { type: 'improve', text: 'Fix — the top filters took too much room, so they are compact now: on the schools page three rows (search; category + sort; view + filter + Excel) and the schools are visible at once. The nationwide list, announcements, associations, documents, photos, laws and calendar got the same treatment — nothing was removed. The စစ်ထုတ်ရန် panel still carries annual-fee paid / not paid for the current academic year, with counts.' },
+    ],
+  },
+  {
+    version: 'v24.35',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: false,
     title: 'v24.35 — ဥပဒေ မူရင်း ဖတ်ပြီး ပြန်ထွက်လို့ရခြင်း',
     changes: [
       { type: 'fix', text: 'အကြောင်းရင်း — ဖုန်းမှာ ဥပဒေ PDF ကို “မူရင်း ဖတ်ရန်” နှိပ်လိုက်ရင် App နေရာမှာ စာရွက်ပဲ ပေါ်လာပြီး ပြန်ထွက်စရာ ခလုတ် မရှိတော့ပါ။' },

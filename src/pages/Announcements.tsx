@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { Link } from 'react-router-dom';
 import { Announcement } from '../types';
 import { useData, getAnnouncementTimestamp } from '../context/DataContext';
-import { Tag, Calendar, ChevronLeft, ChevronRight, Search, FileText, ArrowLeft, MapPin } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Search, FileText, ArrowLeft, MapPin } from 'lucide-react';
 import SortSelect from '../components/ui/SortSelect';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone } from '../constants';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
@@ -151,7 +151,7 @@ export default function Announcements() {
     // space-y-6 the root used to; root space-y would add a margin
     // under the centre above the hidden rail).
     <div className="max-w-5xl mx-auto xl:max-w-none xl:grid xl:grid-cols-[minmax(0,680px)_320px] xl:gap-6 xl:justify-center">
-      <div className="space-y-6 min-w-0">
+      <div className="space-y-3 min-w-0">
       {/* Top Action Bar with Back Button */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
         <button
@@ -183,87 +183,54 @@ export default function Announcements() {
         </p>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-        {/* Search Input */}
+      {/* v24.36: compact filters (same order as the schools page) —
+          search, category + zone dropdowns side by side, sort + count.
+          The old card stacked a label and a wrapped chip block per
+          filter; dropdowns instead, never horizontal scroll. */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-xs space-y-2">
         <div className="relative">
-          <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="ကြေညာချက် ခေါင်းစဉ် (သို့) အကြောင်းအရာ ရှာဖွေရန်..."
-            className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-sm sm:text-base"
+            aria-label="ကြေညာချက် ရှာဖွေရန်"
+            className="w-full pl-9 pr-3 py-2 min-h-[42px] rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-hidden text-xs sm:text-sm"
           />
         </div>
-
-        {/* Categories Tab Buttons */}
-        <div>
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <Tag className="w-3.5 h-3.5" /> ကဏ္ဍအလိုက် ခွဲခြားကြည့်ရှုရန်
+        <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0">
+            <label htmlFor="ann-category" className="sr-only">ကဏ္ဍ</label>
+            <select id="ann-category" aria-label="ကဏ္ဍ" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className="w-full min-w-0 min-h-[42px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:border-sky-500 outline-hidden text-xs sm:text-sm font-bold text-slate-800 cursor-pointer">
+              {ANNOUNCEMENT_CATEGORIES.map(cat => (
+                <option key={cat.id} value={cat.id}>{cat.id === 'all' ? 'ကဏ္ဍအားလုံး' : cat.label}</option>
+              ))}
+            </select>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {ANNOUNCEMENT_CATEGORIES.map(cat => {
-              const isSelected = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  type="button"
-                  className={`px-3.5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer border ${
-                    isSelected
-                      ? 'bg-sky-800 text-white border-sky-800 shadow-xs ring-2 ring-sky-200'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-800'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
+          <div className="min-w-0">
+            <label htmlFor="ann-zone" className="sr-only">ဇုန်</label>
+            <select id="ann-zone" aria-label="ဇုန်" value={selectedZone} onChange={(e) => setSelectedZone(e.target.value)} className="w-full min-w-0 min-h-[42px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:border-sky-500 outline-hidden text-xs sm:text-sm font-bold text-slate-800 cursor-pointer">
+              {ZONE_FILTER_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.value === 'all' ? 'ဇုန်အားလုံး' : opt.label}</option>
+              ))}
+            </select>
           </div>
         </div>
-
-        {/* Zone Filter */}
-        <div>
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5" /> ဇုန်အလိုက် စစ်ထုတ်ရန်
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {ZONE_FILTER_OPTIONS.map(opt => {
-              const isSelected = selectedZone === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  onClick={() => setSelectedZone(opt.value)}
-                  type="button"
-                  className={`px-3.5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer border ` +
-                    (isSelected
-                      ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs ring-2 ring-indigo-200'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-800')}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Sort & Stats Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
-          <div className="flex items-center gap-2">
-            <SortSelect
-              value={sortBy}
-              onChange={(val) => setSortBy(val as any)}
-              options={[
-                { value: 'date_desc', label: 'ရက်စွဲ (အသစ်ဆုံး မှ အဟောင်း)' },
-                { value: 'date_asc', label: 'ရက်စွဲ (အဟောင်း မှ အသစ်)' },
-                { value: 'title_asc', label: 'ခေါင်းစဉ် (က မှ အ)' },
-                { value: 'title_desc', label: 'ခေါင်းစဉ် (အ မှ က)' }
-              ]}
-            />
-          </div>
-          <span className="text-slate-500">
-            ရှာဖွေတွေ့ရှိသည့် ကြေညာချက်: <strong>{filteredAnnouncements.length}</strong> ခု
+        <div className="flex items-center gap-2">
+          <SortSelect
+            className="flex-1 min-w-0 min-h-[42px]"
+            value={sortBy}
+            onChange={(val) => setSortBy(val as any)}
+            options={[
+              { value: 'date_desc', label: 'ရက်စွဲ (အသစ်ဆုံး)' },
+              { value: 'date_asc', label: 'ရက်စွဲ (အဟောင်းဆုံး)' },
+              { value: 'title_asc', label: 'ခေါင်းစဉ် (က→အ)' },
+              { value: 'title_desc', label: 'ခေါင်းစဉ် (အ→က)' }
+            ]}
+          />
+          <span className="text-xs text-slate-500 shrink-0 whitespace-nowrap">
+            တွေ့ရှိမှု <strong>{filteredAnnouncements.length}</strong> ခု
           </span>
         </div>
       </div>

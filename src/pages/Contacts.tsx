@@ -944,7 +944,7 @@ export default function Contacts() {
     // scroll container and traps the sticky rail (v24.11 lesson);
     // 'clip' stops horizontal overflow identically on phones.
     <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip xl:max-w-none xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
-      <div className="space-y-6 min-w-0">
+      <div className="space-y-3 min-w-0">
       {/* 1. Page Header & Actions (Compact with Back button) */}
       <div className="flex items-center justify-between gap-2.5 pb-2 border-b border-slate-200/80">
         <div className="flex items-center gap-2 min-w-0">
@@ -969,19 +969,27 @@ export default function Contacts() {
 
         <Link
           to="/"
-          className="text-xs font-semibold text-slate-600 hover:text-sky-800 px-2 py-1 rounded-lg hover:bg-slate-100 transition shrink-0"
+          className="hidden sm:block text-xs font-semibold text-slate-600 hover:text-sky-800 px-2 py-1 rounded-lg hover:bg-slate-100 transition shrink-0"
         >
           ပင်မစာမျက်နှာ ➔
         </Link>
       </div>
 
-      {/* 2. UNIFIED COMPACT CONTROL CENTER (Search + Category Select + Sort in ONE Card) */}
-      <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
+      {/* v24.36: filters in THREE compact rows (user, 2026-12-18:
+          "အပေါ်ပိုင်းက Filter တွေ အရမ်းနေရာယူနေတယ်" — the old card was
+          a label line, search, two stacked dropdowns, a wrapped view
+          toggle and a second button row before any school showed).
+          Row 1 search, row 2 category + sort side by side, row 3 view
+          toggle + စစ်ထုတ်ရန် + Excel. Same controls, nothing removed;
+          the category reset is the dropdown itself (ကဏ္ဍအားလုံး) and
+          the grouped header's အားလုံး link, so no fourth button is
+          needed in row 3. No horizontal scroll at any width. */}
+      <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
         {/* Main Search Input */}
         <div className="w-full relative">
           {/* v24.16 (Track A, C-N3): a visible label — before, only the
               placeholder said what this field searches. */}
-          <label htmlFor="contacts-search" className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor="contacts-search" className="sr-only">
             ရှာဖွေရန်
           </label>
           <div className="relative flex items-center w-full">
@@ -1009,19 +1017,19 @@ export default function Contacts() {
         </div>
 
         {/* Category & Sort Dropdowns in a single responsive row */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-12 gap-2">
           {/* Category Dropdown Select */}
-          <div className="sm:col-span-7 relative">
-            <div className="relative flex items-center bg-slate-50 border border-slate-300 hover:border-sky-400 focus-within:border-sky-500 rounded-xl px-2.5 py-1.5 transition">
-              <GraduationCap className="w-4 h-4 text-sky-600 shrink-0 mr-1.5" />
+          <div className="sm:col-span-7 relative min-w-0">
+            <div className="relative flex items-center bg-slate-50 border border-slate-300 hover:border-sky-400 focus-within:border-sky-500 rounded-xl px-2 py-1.5 min-h-[42px] transition">
+              <GraduationCap className="hidden sm:block w-4 h-4 text-sky-600 shrink-0 mr-1.5" />
               <select
                 id="category-dropdown-select"
                 value={resolveCategoryValue(selectedCategoryTab)}
                 onChange={(e) => handleSelectCategory(e.target.value)}
-                className="w-full bg-transparent font-bold text-slate-900 outline-hidden cursor-pointer text-xs pr-6 truncate"
+                className="w-full min-w-0 bg-transparent font-bold text-slate-900 outline-hidden cursor-pointer text-[11px] sm:text-xs pr-5 truncate appearance-none"
               >
                 <option value="all">
-                  ကဏ္ဍ အားလုံး — ({loading || loadError ? '—' : toBurmeseNumber(categoryCounts.all || schools.length)} ကျောင်း)
+                  ကဏ္ဍအားလုံး ({loading || loadError ? '—' : toBurmeseNumber(categoryCounts.all || schools.length)})
                 </option>
                 {unifiedLevels.map((lvl) => {
                   const count = lvl.total;
@@ -1032,7 +1040,7 @@ export default function Contacts() {
                     // Old name-based links still work: the filter match
                     // accepts both id and name.
                     <option key={lvl.id} value={lvl.id}>
-                      {lvl.name} — ({toBurmeseNumber(count)} ကျောင်း)
+                      {lvl.name} ({toBurmeseNumber(count)})
                     </option>
                   );
                 })}
@@ -1042,20 +1050,20 @@ export default function Contacts() {
           </div>
 
           {/* Sort Selector Dropdown */}
-          <div className="sm:col-span-5 relative">
-            <div className="relative flex items-center bg-slate-50 border border-slate-300 hover:border-sky-400 focus-within:border-sky-500 rounded-xl px-2.5 py-1.5 transition">
-              <ArrowUpDown className="w-3.5 h-3.5 text-sky-600 shrink-0 mr-1.5" />
+          <div className="sm:col-span-5 relative min-w-0">
+            <div className="relative flex items-center bg-slate-50 border border-slate-300 hover:border-sky-400 focus-within:border-sky-500 rounded-xl px-2 py-1.5 min-h-[42px] transition">
+              <ArrowUpDown className="hidden sm:block w-3.5 h-3.5 text-sky-600 shrink-0 mr-1.5" />
               <select
                 id="sort-select"
                 value={sortOption}
                 onChange={(e) => setSortOption(e.target.value as SortOption)}
-                className="w-full bg-transparent font-bold text-slate-800 outline-hidden cursor-pointer text-xs pr-6 truncate"
+                className="w-full min-w-0 bg-transparent font-bold text-slate-800 outline-hidden cursor-pointer text-[11px] sm:text-xs pr-5 truncate appearance-none"
               >
-                <option value="category_name">ကဏ္ဍနှင့် အက္ခရာစဉ်</option>
-                <option value="name_asc">ကျောင်းအမည် (က မှ အ ထိ)</option>
-                <option value="name_desc">ကျောင်းအမည် (အ မှ က ထိ)</option>
-                <option value="newest">နောက်ဆုံးထည့်သွင်းမှု (အသစ်ဆုံး)</option>
-                <option value="oldest">ရှေးအကျဆုံး (ထည့်သွင်းမှု)</option>
+                <option value="category_name">ကဏ္ဍ + အက္ခရာ</option>
+                <option value="name_asc">အမည် (က→အ)</option>
+                <option value="name_desc">အမည် (အ→က)</option>
+                <option value="newest">အသစ်ဆုံး</option>
+                <option value="oldest">ရှေးအကျဆုံး</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 pointer-events-none shrink-0" />
             </div>
@@ -1063,55 +1071,46 @@ export default function Contacts() {
         </div>
 
         {/* Action Controls Toolbar: View Mode + Filter + Excel */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-100">
           {/* Left Controls: View Mode & Category Status */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center min-w-0">
             <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
               <button
                 type="button"
                 onClick={() => setViewMode('grouped')}
                 title="ကဏ္ဍအလိုက် အုပ်စုဖွဲ့ပြရန်"
-                className={`px-2.5 py-2.5 rounded-md text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                className={`px-1.5 sm:px-2.5 min-h-[40px] rounded-md text-[11px] sm:text-xs font-bold flex items-center gap-1 whitespace-nowrap transition cursor-pointer ${
                   viewMode === 'grouped'
                     ? 'bg-white text-sky-900 shadow-2xs font-extrabold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <LayoutGrid className="w-3 h-3" />
-                <span>ကဏ္ဍအလိုက်</span>
+                <span className="sm:hidden">ကဏ္ဍ</span><span className="hidden sm:inline">ကဏ္ဍအလိုက်</span>
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
                 title="စာရင်းအတိုင်း တစ်ဆက်တည်း ပြရန်"
-                className={`px-2.5 py-2.5 rounded-md text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                className={`px-1.5 sm:px-2.5 min-h-[40px] rounded-md text-[11px] sm:text-xs font-bold flex items-center gap-1 whitespace-nowrap transition cursor-pointer ${
                   viewMode === 'list'
                     ? 'bg-white text-sky-900 shadow-2xs font-extrabold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <List className="w-3 h-3" />
-                <span>စာရင်းအတိုင်း (အားလုံး တစ်ဆက်တည်း)</span>
+                <span className="sm:hidden">စာရင်း</span><span className="hidden sm:inline">စာရင်းအတိုင်း</span>
               </button>
             </div>
 
-            {selectedCategoryTab !== 'all' && (
-              <button
-                type="button"
-                onClick={() => handleSelectCategory('all')}
-                className="text-sm font-bold text-sky-700 hover:text-sky-900 bg-sky-50 px-2 py-2 rounded-md border border-sky-200 cursor-pointer"
-              >
-                အားလုံးပြန်ကြည့် ✕
-              </button>
-            )}
           </div>
 
           {/* Right Controls: Advance Filter & Excel Export */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={() => setShowAdvancedFilter((prev) => !prev)}
               type="button"
-              className={`px-2.5 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+              className={`px-2 sm:px-2.5 min-h-[42px] rounded-xl border text-[11px] sm:text-xs font-bold flex items-center gap-1 whitespace-nowrap transition cursor-pointer ${
                 showAdvancedFilter || activeFilterCount > 0
                   ? 'bg-sky-50 border-sky-300 text-sky-900 shadow-2xs'
                   : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -1125,9 +1124,9 @@ export default function Contacts() {
                 </span>
               )}
               {showAdvancedFilter ? (
-                <ChevronUp className="w-3 h-3 text-slate-400" />
+                <ChevronUp className="hidden sm:block w-3 h-3 text-slate-400" />
               ) : (
-                <ChevronDown className="w-3 h-3 text-slate-400" />
+                <ChevronDown className="hidden sm:block w-3 h-3 text-slate-400" />
               )}
             </button>
 
@@ -1135,7 +1134,7 @@ export default function Contacts() {
               onClick={() => exportSchoolsToExcel(filteredSchools, 'Schools_Directory.xlsx').catch(() => toast.error('ဖိုင်ထုတ်ယူရာတွင် အမှားဖြစ်ပွားပါသည်။'))}
               type="button"
               title="လက်ရှိစာရင်းအား Excel ထုတ်ယူမည်"
-              className="px-2.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-bold flex items-center gap-1 transition cursor-pointer shadow-2xs"
+              className="px-2 sm:px-2.5 min-h-[42px] rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-[11px] sm:text-xs font-bold flex items-center gap-1 whitespace-nowrap transition cursor-pointer shadow-2xs"
             >
               <Download className="w-3 h-3 text-emerald-700" />
               <span>Excel</span>
@@ -1329,66 +1328,60 @@ export default function Contacts() {
         </div>
       ) : viewMode === 'grouped' ? (
         /* MODE A: GROUPED BY CATEGORY (Default & User Requested) */
-        <div className="space-y-4">
-          {/* Grouped Header Toolbar: Compact & responsive */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs">
+        <div className="space-y-3">
+          {/* v24.36: count + expand/collapse + phone toggles in ONE slim row. */}
+          <div className="flex items-center gap-1 sm:gap-2 bg-white px-2 sm:px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
             <div className="flex items-center gap-1.5 min-w-0">
-              <div className="p-1 rounded-md bg-sky-50 text-sky-700 border border-sky-100 shrink-0">
+              <div className="hidden sm:block p-1 rounded-md bg-sky-50 text-sky-700 border border-sky-100 shrink-0">
                 <Layers className="w-3.5 h-3.5" />
               </div>
-              <span className="font-bold text-slate-800 text-xs">
-                ကဏ္ဍ ({toBurmeseNumber(groupedCategories.length)}) ခု
-              </span>
-              <span className="text-slate-300">•</span>
-              <span className="text-slate-500 font-semibold text-xs">
-                စုစုပေါင်း ({toBurmeseNumber(sortedSchools.length)}) ကျောင်း
+              <span className="font-bold text-slate-800 text-[11px] sm:text-xs whitespace-nowrap">
+                ကဏ္ဍ {toBurmeseNumber(groupedCategories.length)} · {toBurmeseNumber(sortedSchools.length)}<span className="hidden sm:inline"> ကျောင်း</span>
               </span>
               {selectedCategoryTab !== 'all' && (
                 <button
                   type="button"
                   onClick={() => handleSelectCategory('all')}
-                  className="ml-1 text-sm text-sky-700 hover:text-sky-900 font-bold underline cursor-pointer"
+                  className="text-[11px] sm:text-xs text-sky-700 hover:text-sky-900 font-bold underline cursor-pointer whitespace-nowrap"
                 >
-                  (အားလုံးပြ)
+                  အားလုံး
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-1 flex-wrap self-end sm:self-auto shrink-0">
+            <div className="flex items-center gap-1 ml-auto shrink-0">
               <button
                 type="button"
                 onClick={expandAllCategories}
-                className="px-2.5 py-2.5 text-xs font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 rounded-lg transition border border-sky-200 cursor-pointer flex items-center gap-0.5"
+                className="px-1.5 sm:px-2.5 min-h-[40px] text-[11px] sm:text-xs font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 rounded-lg transition border border-sky-200 cursor-pointer flex items-center gap-0.5 whitespace-nowrap"
                 title="ကျောင်းအဆင့် အားလုံး ဖွင့်ပြရန်"
               >
-                <ChevronDown className="w-3 h-3 text-sky-600" />
+                <ChevronDown className="hidden sm:block w-3 h-3 text-sky-600" />
                 <span>အားလုံးဖွင့်</span>
               </button>
               <button
                 type="button"
                 onClick={collapseAllCategories}
-                className="px-2.5 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition border border-slate-200 cursor-pointer flex items-center gap-0.5"
+                className="px-1.5 sm:px-2.5 min-h-[40px] text-[11px] sm:text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition border border-slate-200 cursor-pointer flex items-center gap-0.5 whitespace-nowrap"
                 title="ကျောင်းအဆင့် အားလုံး ခေါက်သိမ်းရန်"
               >
-                <ChevronUp className="w-3 h-3 text-slate-500" />
+                <ChevronUp className="hidden sm:block w-3 h-3 text-slate-500" />
                 <span>ခေါက်</span>
               </button>
-
-              <span className="text-slate-300">|</span>
 
               <button
                 type="button"
                 onClick={expandAllPhoneDropdowns}
-                className="px-2.5 py-2.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition border border-emerald-200 cursor-pointer flex items-center gap-0.5"
+                className="px-1.5 sm:px-2.5 min-h-[40px] text-[11px] sm:text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition border border-emerald-200 cursor-pointer flex items-center gap-0.5 whitespace-nowrap"
                 title="ဖုန်းစာရင်း အားလုံး ဖွင့်ပြရန်"
               >
-                <Phone className="w-3 h-3 text-emerald-600" />
+                <Phone className="hidden sm:block w-3 h-3 text-emerald-600" />
                 <span>ဖုန်းဖွင့်</span>
               </button>
               <button
                 type="button"
                 onClick={collapseAllPhoneDropdowns}
-                className="px-2.5 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition border border-slate-200 cursor-pointer flex items-center gap-0.5"
+                className="px-1.5 sm:px-2.5 min-h-[40px] text-[11px] sm:text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition border border-slate-200 cursor-pointer flex items-center gap-0.5 whitespace-nowrap"
                 title="ဖုန်းစာရင်း အားလုံး ခေါက်ရန်"
               >
                 <span>ဖုန်းခေါက်</span>

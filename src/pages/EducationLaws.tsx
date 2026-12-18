@@ -46,7 +46,7 @@ export default function EducationLaws() {
 
   return (
     <div className="max-w-5xl mx-auto w-full pb-10 max-w-full overflow-x-clip">
-      <div className="space-y-4 min-w-0">
+      <div className="space-y-2.5 min-w-0">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-2 border-b border-slate-200/80">
           <div className="flex items-center gap-2 min-w-0 flex-1 basis-64">
             <button
@@ -86,30 +86,27 @@ export default function EducationLaws() {
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="အမျိုးအစား">
-          {chips.map((chip) => {
-            const selected = category === chip.value;
-            return (
-              <button
-                key={chip.value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setCategory(chip.value)}
-                className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer border ${
-                  selected
-                    ? 'bg-sky-900 text-white border-sky-900'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-sky-50 hover:text-sky-950'
-                }`}
-              >
-                {chip.label} ({num(chip.count)})
-              </button>
-            );
-          })}
+        {/* v24.36: category dropdown + count in one row (chips wrapped,
+            then the count owned another line). */}
+        <div className="flex items-center gap-2">
+          <label htmlFor="laws-category" className="sr-only">အမျိုးအစား</label>
+          <select
+            id="laws-category"
+            aria-label="အမျိုးအစား"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as EducationLawCategoryFilter)}
+            className="min-w-0 min-h-[42px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:border-sky-500 outline-hidden text-xs sm:text-sm font-bold text-slate-800 cursor-pointer flex-1 sm:max-w-sm bg-white"
+          >
+            {chips.map((chip) => (
+              <option key={chip.value} value={chip.value}>
+                {chip.value === 'all' ? 'အမျိုးအစားအားလုံး' : chip.label} ({num(chip.count)})
+              </option>
+            ))}
+          </select>
+          <span className="text-xs sm:text-sm font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+            တွေ့ရှိမှု {num(laws.length)} ခု
+          </span>
         </div>
-
-        <p className="text-xs sm:text-sm font-semibold text-slate-600">
-          တွေ့ရှိမှု {num(laws.length)} ခု
-        </p>
 
         {laws.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">

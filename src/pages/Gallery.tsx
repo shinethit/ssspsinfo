@@ -125,25 +125,21 @@ export default function Gallery() {
         <p className="text-sky-100 text-sm">အသင်း၏ လှုပ်ရှားမှုများနှင့် အခမ်းအနားများမှ ဓာတ်ပုံများ</p>
       </div>
 
+      {/* v24.36: album dropdown in one row (chips wrapped a row per
+          few albums, pushing the photos down). */}
       {albums.length > 0 && (
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => setSelectedAlbum('all')}
-            className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedAlbum === 'all' ? 'bg-sky-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-sky-50'}`}
-          >
-            အားလုံး ({photos.length})
-          </button>
-          {albums.map(album => (
-            <button
-              key={album}
-              onClick={() => setSelectedAlbum(album)}
-              className={`px-4 py-2.5 rounded-full text-sm font-bold transition cursor-pointer ${selectedAlbum === album ? 'bg-sky-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-sky-50'}`}
-            >
-              {album === NO_ALBUM
-                ? `အယ်လ်ဘမ် မသတ်မှတ်ရသေး (${photos.filter(p => !p.album).length})`
-                : `${album} (${photos.filter(p => p.album === album).length})`}
-            </button>
-          ))}
+        <div className="min-w-0">
+          <label htmlFor="gallery-album" className="sr-only">အယ်လ်ဘမ်</label>
+          <select id="gallery-album" aria-label="အယ်လ်ဘမ်" value={selectedAlbum} onChange={(e) => setSelectedAlbum(e.target.value)} className="min-w-0 min-h-[42px] px-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:border-sky-500 outline-hidden text-xs sm:text-sm font-bold text-slate-800 cursor-pointer w-full sm:w-80 bg-white">
+            <option value="all">အယ်လ်ဘမ်အားလုံး ({photos.length})</option>
+            {albums.map(album => (
+              <option key={album} value={album}>
+                {album === NO_ALBUM
+                  ? `အယ်လ်ဘမ် မသတ်မှတ်ရသေး (${photos.filter(p => !p.album).length})`
+                  : `${album} (${photos.filter(p => p.album === album).length})`}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
