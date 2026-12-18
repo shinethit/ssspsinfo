@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 // raw here ("03/11/2026, 11:37:22 pm") — one shared formatter with the
 // admin tab now renders Myanmar dates for ISO and legacy en-GB values.
 import { formatTickerDateTime } from './admin/AdminTickersTab';
+import { EXTERNAL_LINK_PROPS, isInternalRoutePath } from '../lib/linkTargets';
 
 export default function NewsTickerBar() {
   const [tickers, setTickers] = useState<NewsTicker[]>([]);
@@ -175,7 +176,10 @@ export default function NewsTickerBar() {
         )}
 
         {item.link ? (
-          item.link.startsWith('/') ? (
+          // v24.35: only a real app route goes to the router. A ticker
+          // pointing at a file this app serves ("/laws/x.pdf") used to
+          // render an empty page, because no such route exists.
+          isInternalRoutePath(item.link) ? (
             <Link
               to={item.link}
               className="hover:underline flex items-center gap-1 text-sky-900 font-bold"
@@ -186,8 +190,7 @@ export default function NewsTickerBar() {
           ) : (
             <a
               href={item.link}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...EXTERNAL_LINK_PROPS}
               className="hover:underline flex items-center gap-1 text-sky-900 font-bold"
             >
               <span>{item.text}</span>

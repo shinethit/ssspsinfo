@@ -2,7 +2,8 @@
 // Dataset compiled from official sources (src/data/educationLaws.ts);
 // each card links to the official source for the law text.
 import { useDeferredValue, useMemo, useState } from 'react';
-import { ArrowLeft, ExternalLink, Scale, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, BookOpen, ExternalLink, Scale, Search } from 'lucide-react';
 import {
   EDUCATION_LAWS,
   EDUCATION_LAW_CATEGORIES,
@@ -11,8 +12,11 @@ import {
 import {
   educationLawCategoryCounts,
   filterEducationLaws,
+  isRepoLawPdf,
+  lawViewerPath,
   type EducationLawCategoryFilter,
 } from '../lib/educationLaws';
+import { EXTERNAL_LINK_PROPS } from '../lib/linkTargets';
 import { toMyanmarDigits } from '../lib/myanmarDigits';
 import { useInAppBack } from '../hooks/useInAppBack';
 import InfoTip from '../components/ui/InfoTip';
@@ -140,17 +144,31 @@ export default function EducationLaws() {
                 <p className="text-[11px] sm:text-xs text-slate-400 leading-snug">
                   ရင်းမြစ် — {law.sourceLabelMy}
                 </p>
-                <a
-                  href={law.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl bg-sky-900 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold transition"
-                >
-                  <ExternalLink className="w-4 h-4 shrink-0" />
-                  <span>{law.fullText ? 'မူရင်း ဖတ်ရန်' : 'တရားဝင် ဖော်ပြချက် ဖတ်ရန်'}</span>
-                </a>
+                {/* v24.35: a PDF bundled with this app is read inside the
+                    app, under its own back button — a plain link to it
+                    trapped iPhone readers in the phone's bare PDF view
+                    with no way back. Laws on official websites still open
+                    out of the app, where the phone shows its own way back. */}
+                {isRepoLawPdf(law.sourceUrl) ? (
+                  <Link
+                    to={lawViewerPath(law)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl bg-sky-900 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold transition"
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    <span>မူရင်း ဖတ်ရန်</span>
+                  </Link>
+                ) : (
+                  <a
+                    href={law.sourceUrl}
+                    {...EXTERNAL_LINK_PROPS}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl bg-sky-900 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold transition"
+                  >
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                    <span>{law.fullText ? 'မူရင်း ဖတ်ရန်' : 'တရားဝင် ဖော်ပြချက် ဖတ်ရန်'}</span>
+                  </a>
+                )}
                 {law.extraUrl && (
-                  <a href={law.extraUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-950 text-xs sm:text-sm font-bold transition">
+                  <a href={law.extraUrl} {...EXTERNAL_LINK_PROPS} className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[40px] rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-950 text-xs sm:text-sm font-bold transition">
                     <ExternalLink className="w-4 h-4 shrink-0" /><span>{law.extraLabelMy}</span>
                   </a>
                 )}

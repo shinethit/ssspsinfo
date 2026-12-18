@@ -1,8 +1,8 @@
-// v24.34: cache bumped with the new logo — /icon.svg keeps its path with
-// new content, so the old cache must not keep serving the old brand.
-// The logo ships as text (SVG + embedded JPEG); the PNG icons below are
-// still the old binaries the manifest keeps for installability.
-const CACHE_NAME = 'ssspsinfo-live-v33';
+// v24.35: cache bumped with the PDF rule below, so no phone keeps the
+// old worker that could answer a law PDF with the app shell.
+// v24.34: the logo ships as text (SVG + embedded JPEG); the PNG icons
+// below are still the old binaries the manifest keeps for installability.
+const CACHE_NAME = 'ssspsinfo-live-v34';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -76,6 +76,30 @@ self.addEventListener('fetch', (event) => {
   // would otherwise serve (and re-store) a stale copy. Network-only.
   if (url.pathname === '/version.json') {
     event.respondWith(fetch(request));
+    return;
+  }
+
+  // v24.35: a PDF this app serves (/laws/*.pdf) is NEVER answered with
+  // the app shell. Its request is a navigation (the reader page embeds
+  // it), so the branch below used to apply its 10s timeout and, on a slow
+  // line with nothing cached, hand back /index.html — the whole app
+  // inside the reading frame, or a law that never opens. Network first
+  // with no timeout, keep a copy so a law read once still opens offline,
+  // and a genuine network error when there is no copy. Range replies
+  // (206, how PDF viewers page through a big file) are passed through
+  // and never cached.
+  if (url.origin === self.location.origin && url.pathname.toLowerCase().endsWith('.pdf')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || Response.error()))
+    );
     return;
   }
 

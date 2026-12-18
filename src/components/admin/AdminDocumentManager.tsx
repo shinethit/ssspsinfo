@@ -131,7 +131,7 @@ export default function AdminDocumentManager() {
               </div>
               <div className="flex gap-2 self-start md:self-center">
                 {docItem.fileUrl && (
-                  <a href={docItem.fileUrl} target="_blank" rel="noreferrer" title="ဖွင့်ကြည့်ရန်" className="min-h-[40px] p-2 bg-sky-50 text-sky-700 rounded-lg hover:bg-sky-100 flex items-center gap-1 text-xs font-bold">
+                  <a href={docItem.fileUrl} target="_blank" rel="noopener noreferrer" title="ဖွင့်ကြည့်ရန်" className="min-h-[40px] p-2 bg-sky-50 text-sky-700 rounded-lg hover:bg-sky-100 flex items-center gap-1 text-xs font-bold">
                     <ExternalLink className="w-4 h-4" /> ဖွင့်ကြည့်ရန်
                   </a>
                 )}

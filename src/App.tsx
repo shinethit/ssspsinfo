@@ -29,6 +29,7 @@ const AnnouncementDetail = lazy(() => import('./pages/AnnouncementDetail'));
 const Contacts = lazy(() => import('./pages/Contacts'));
 const NationwideSchools = lazy(() => import('./pages/NationwideSchools'));
 const EducationLaws = lazy(() => import('./pages/EducationLaws'));
+const EducationLawReader = lazy(() => import('./pages/EducationLawReader'));
 const SchoolDetail = lazy(() => import('./pages/SchoolDetail'));
 const Associations = lazy(() => import('./pages/Associations'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -93,6 +94,7 @@ export default function App() {
               <Route path="contacts" element={<Contacts />} />
               <Route path="nationwide-schools" element={<NationwideSchools />} />
               <Route path="education-laws" element={<EducationLaws />} />
+              <Route path="education-laws/read/:id" element={<EducationLawReader />} />
               <Route path="schools/:id" element={<SchoolDetail />} />
               <Route path="chat" element={<Chat />} />
               <Route path="versions" element={<VersionHistory />} />

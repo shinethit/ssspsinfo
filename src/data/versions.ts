@@ -8,9 +8,25 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
+    version: 'v24.35',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: true,
+    title: 'v24.35 — ဥပဒေ မူရင်း ဖတ်ပြီး ပြန်ထွက်လို့ရခြင်း',
+    changes: [
+      { type: 'fix', text: 'အကြောင်းရင်း — ဖုန်းမှာ ဥပဒေ PDF ကို “မူရင်း ဖတ်ရန်” နှိပ်လိုက်ရင် App နေရာမှာ စာရွက်ပဲ ပေါ်လာပြီး ပြန်ထွက်စရာ ခလုတ် မရှိတော့ပါ။' },
+      { type: 'fix', text: 'ပြင်ထားပုံ — App ထဲမှာ ပါသော ဥပဒေ PDF နှစ်ခုကို App ထဲမှာပဲ ဖတ်ရအောင် လုပ်ထားပါသည်။ အပေါ်မှာ “ပြန်သွားရန်” ခလုတ် အမြဲရှိနေပြီး စာရွက် မပေါ်ပါက “PDF တိုက်ရိုက် ဖွင့်ရန်” ကိုလည်း နှိပ်နိုင်ပါသည်။' },
+      { type: 'fix', text: 'ပြင်ထားပုံ — လိုင်းနှေးချိန်မှာ ဥပဒေ PDF အစား App စာမျက်နှာ ပြန်ပေါ်လာနိုင်သော အချက်ကိုလည်း ပြင်ထားပြီး တစ်ခါ ဖတ်ပြီးသော ဥပဒေကို လိုင်းမရှိချိန်တွင်ပါ ပြန်ဖွင့်နိုင်ပါသည်။' },
+      { type: 'improve', text: 'စစ်ဆေးထားပုံ — App တစ်လျှောက် အပြင်ထွက်သော လင့်ခ်အားလုံးကို စစ်ထားပါသည်။ တရားဝင် website လင့်ခ်များ၊ စာရွက်စာတမ်း၊ ဓာတ်ပုံနှင့် ကြေညာချက် ပူးတွဲဖိုင်များသည် App ကို မပိတ်ဘဲ ပွင့်ပြီး ဖုန်းနံပါတ် နှိပ်ခေါ်ခြင်းမှာ မပြောင်းပါ။' },
+      { type: 'fix', text: 'Cause — on a phone, tapping “မူရင်း ဖတ်ရန်” for a law PDF replaced the app with the bare document, with no button to get back.' },
+      { type: 'fix', text: 'Fix — the two law PDFs bundled with the app are now read inside the app, with a “ပြန်သွားရန်” button always pinned at the top and a “PDF တိုက်ရိုက် ဖွင့်ရန်” link beside it if the document does not show.' },
+      { type: 'fix', text: 'Fix — a slow line could also answer a law PDF with the app page itself; that is corrected, and a law read once still opens with no line.' },
+      { type: 'improve', text: 'Checked — every link that leaves the app was swept: official websites, documents, photos and announcement attachments open without closing the app, and tap-to-call numbers are unchanged.' },
+    ],
+  },
+  {
     version: 'v24.34',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၇ ရက်',
-    isLatest: true,
+    isLatest: false,
     title: 'v24.34 — အသင်း Logo အသစ်နှင့် ချယ်ရီပန်း အလှဆင်',
     changes: [
       { type: 'feat', text: 'အသင်း၏ Logo အသစ် — ချယ်ရီပန်းဝိုင်း၊ စာအုပ်နှင့် ကျောင်းသားများ — ကို App တစ်လျှောက် သုံးထားပါသည်။' },
