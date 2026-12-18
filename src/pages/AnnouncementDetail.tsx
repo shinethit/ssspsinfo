@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -7,6 +7,7 @@ import { getCategoryBadge } from './Announcements';
 import { Calendar, ArrowLeft, Paperclip, FileText } from 'lucide-react';
 import { formatAnnouncementDate } from '../lib/myanmarDate';
 import { sameOriginPdfReaderPath } from '../lib/linkTargets';
+import { useData } from '../context/DataContext';
 
 export default function AnnouncementDetail() {
   const { id } = useParams<{ id: string }>();
@@ -15,6 +16,13 @@ export default function AnnouncementDetail() {
   // v24.16 (AD1): a failed read is NOT "not found" — keep them separate.
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  // v24.37: the stored copy from the app's own list. Offline with an
+  // evicted Firestore cache, getDoc answers 'not in cache', which this
+  // page used to show as ရှာမတွေ့ပါ for an announcement on screen a tap
+  // earlier. Same rule as SchoolDetail: only the server can delete.
+  const { announcements } = useData();
+  const storedRef = useRef<Announcement | undefined>(undefined);
+  storedRef.current = announcements.find((a) => a.id === id);
 
   useEffect(() => {
     const fetchAnnouncement = async () => {
@@ -27,13 +35,19 @@ export default function AnnouncementDetail() {
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           setAnnouncement({ id: docSnap.id, ...docSnap.data() } as Announcement);
+        } else if (docSnap.metadata.fromCache && storedRef.current) {
+          setAnnouncement(storedRef.current);
         } else {
           setAnnouncement(null);
         }
       } catch (err) {
         console.error('Error fetching announcement detail:', err);
-        setLoadError(true);
-        setAnnouncement(null);
+        if (storedRef.current) {
+          setAnnouncement(storedRef.current);
+        } else {
+          setLoadError(true);
+          setAnnouncement(null);
+        }
       } finally {
         setLoading(false);
       }

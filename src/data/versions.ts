@@ -8,9 +8,27 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.36',
+    version: 'v24.37',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
     isLatest: true,
+    title: 'v24.37 — အင်တာနက် မရှိလည်း App ပွင့်ခြင်း (Offline First)',
+    changes: [
+      { type: 'fix', text: 'အကြောင်းရင်း — App က ပထမစာမျက်နှာနဲ့ Logo တွေပဲ သိမ်းထားပြီး စာမျက်နှာတွေကိုယ်တိုင် မသိမ်းထားပါ။ မဖွင့်ဖူးတဲ့ စာမျက်နှာဆို လိုင်းမရှိချိန် မပွင့်ဘဲ၊ လိုင်းနှေးချိန်မှာလည်း စက္ကန့် ၁၀ လောက် စောင့်ပြီးမှ သိမ်းထားတာ ပြပါသည်။ Version အသစ်တက်တိုင်းလည်း ဖတ်ထားတဲ့ ဥပဒေ စာရွက်တွေ ပျက်သွားပါသည်။' },
+      { type: 'feat', text: 'ပြင်ထားပုံ — လိုင်းရှိချိန် App ကို တစ်ခါ ဖွင့်လိုက်တာနဲ့ စာမျက်နှာ အားလုံးနီးပါး ဖုန်းထဲ သိမ်းပြီးသား ဖြစ်သွားပါသည်။ နောက်ပိုင်း လိုင်းမရှိလည်း၊ လိုင်းနှေးလည်း App က ချက်ချင်း ပွင့်ပါသည်။ နိုင်ငံတစ်ဝန်း ကျောင်းစာရင်းလည်း မဖွင့်ဖူးသေးရင်တောင် လိုင်းမရှိချိန် ကြည့်နိုင်ပါသည်။' },
+      { type: 'feat', text: 'ပြင်ထားပုံ — ကျောင်းများ၊ ကြေညာချက်၊ အသင်း၊ ပွဲ/အခမ်းအနား၊ စာရွက်စာတမ်း၊ ဓာတ်ပုံ စာရင်းနဲ့ အားကစား အချက်အလက်တွေကို နောက်ကွယ်ကနေ ကြိုသိမ်းထားပေးလို့ လိုင်းမရှိချိန် နောက်ဆုံး ရထားတဲ့ အချက်အလက် ပြပါသည်။ တစ်ခါ ဖတ်ပြီးတဲ့ ဥပဒေ စာရွက်နဲ့ မြင်ပြီးသား ဓာတ်ပုံ၊ ကျောင်း Logo တွေလည်း Version အသစ်တက်ရင်တောင် မပျက်တော့ပါ။' },
+      { type: 'improve', text: 'သတိပြုရန် — ပထမဆုံး တစ်ခါတော့ အင်တာနက် လိုပါသည်။ ဥပဒေ စာရွက် ဖတ်တဲ့အပိုင်းနဲ့ Excel ထုတ်တဲ့အပိုင်းလို ကြီးတဲ့ အပိုင်းတွေကို App ပေါ့အောင် ကြိုမထည့်ထားဘဲ လိုင်းရှိချိန် တစ်ခါ သုံးပြီးမှ လိုင်းမရှိချိန် သုံးနိုင်ပါမည်။ မရသေးတဲ့ အပိုင်းကို လိုင်းမရှိချိန် ဖွင့်မိရင် စာမျက်နှာ အလွတ်ကြီး မဖြစ်ဘဲ အကြောင်းရင်းနဲ့ ပြန်သွားစရာ ပြပေးပါသည်။ အချက်အလက် အသစ်ဝင်ဖို့နဲ့ စာရင်းသွင်းတာ၊ စာပို့တာတွေကတော့ လိုင်း လိုနေဆဲ ဖြစ်ပါသည်။' },
+      { type: 'improve', text: 'စစ်ဆေးထားပုံ — လိုင်းရှိချိန် ဖွင့်၊ ပြီးမှ လိုင်းကို တကယ်ဖြတ်ပြီး ပင်မစာမျက်နှာ၊ ကျောင်းစာရင်းနဲ့ ရှာဖွေမှု၊ ကျောင်းအသေးစိတ်၊ နိုင်ငံတစ်ဝန်း စာရင်း၊ ဥပဒေနဲ့ ဖတ်ထားတဲ့ စာရွက်၊ ကြေညာချက်၊ ပွဲ၊ စာရွက်စာတမ်း၊ ဓာတ်ပုံတို့ကို ပြန်ဖွင့်ကြည့်ထားပါသည်။ လိုင်းမရှိတာကိုလည်း အောက်ခြေမှာ ပြထားပါသည်။' },
+      { type: 'fix', text: 'Cause — the app stored only its first page and logos, not the pages themselves. A page never opened could not open with no line, a slow line waited about ten seconds before the stored copy was even tried, and every new version threw away law documents already read.' },
+      { type: 'feat', text: 'Fix — open the app once with a line and nearly every page is stored on the phone. After that the app opens at once, with no line or a slow one. The nationwide school list works offline even if it was never opened.' },
+      { type: 'feat', text: 'Fix — schools, announcements, associations, events, documents, the photo list and sports are kept up to date in the background, so offline shows the latest data received. A law already read and photos and school logos already seen now survive app updates.' },
+      { type: 'improve', text: 'Please note — the very first open needs internet. Large parts such as the law reader and Excel export are not carried up front, to keep the app light; use each once with a line and it works offline after that. Opening one too early offline explains itself with a way back, never a blank page. New data, registrations and messages still need a line.' },
+      { type: 'improve', text: 'Checked — opened online, then with the network really cut: home, schools and search, a school page, the nationwide list, the laws and a law already read, announcements, events, documents and photos. The offline notice shows at the bottom.' },
+    ],
+  },
+  {
+    version: 'v24.36',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: false,
     title: 'v24.36 — ဥပဒေ စာမျက်နှာများကို App ထဲမှာပဲ ဖတ်ခြင်း',
     changes: [
       { type: 'fix', text: 'အကြောင်းရင်း — v24.35 မှာလည်း iPhone မှာ ဥပဒေ PDF ပွင့်သွားရင် ပြန်ထွက်စရာ ခလုတ် မရှိဘဲ ပိတ်မိနေတုန်း ဖြစ်ပါသည်။ PDF ကို App ထဲ ထည့်ပြတာနဲ့ တိုက်ရိုက် ဖွင့်တဲ့ လင့်ခ် နှစ်ခုစလုံးက ဖုန်းရဲ့ PDF စာမျက်နှာဆီ ရောက်သွားနိုင်ပါသည်။' },

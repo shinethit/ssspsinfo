@@ -37,6 +37,14 @@ function isNewerVersion(live: string, current: string): boolean {
   return false;
 }
 
+// v24.37 (offline-first): ask the browser not to evict this app's caches
+// and Firestore database under storage pressure. Best effort only — some
+// browsers grant it silently for installed apps, some refuse, and the app
+// works either way.
+try {
+  navigator.storage?.persist?.().catch(() => {});
+} catch {}
+
 if ('serviceWorker' in navigator) {
   // v24.16 (F4): the newest LIVE version seen by a /version.json check, so
   // the controllerchange handler below can offer the update prompt (with

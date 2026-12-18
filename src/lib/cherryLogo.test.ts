@@ -92,9 +92,11 @@ describe('cherry logo wiring (v24.34, text-only)', () => {
 
   it('service worker cache was bumped and precaches the text emblem', () => {
     const sw = readSource('public/sw.js');
-    // v24.35 bumped it again for the PDF rule (lawReader.test.ts pins it);
-    // what this test guards is that it never goes back to a pre-logo cache.
-    expect(sw).toMatch(/ssspsinfo-live-v(3[3-9]|[4-9]\d|\d{3,})/);
+    // v24.37: the shell cache is stamped from the build itself, and the
+    // pre-logo shared caches are deleted on activate — a phone can never
+    // go back to one.
+    expect(sw).toContain("'ssspsinfo-shell-' + BUILD_ID");
+    expect(sw).toContain("k.startsWith('ssspsinfo-live-')");
     expect(sw).toContain("'/logo-emblem.svg'");
     expect(sw).toContain("'/icon.svg'");
     expect(sw).not.toContain('.jpg');

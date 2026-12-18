@@ -124,6 +124,12 @@ export const VersionUpdateModal: React.FC = () => {
   // asks for confirmation first — and is only offered at all when a live
   // new version exists (see the footer render below).
   const handleForceReloadClick = async () => {
+    // v24.37: wiping the worker and every cache with no line leaves an
+    // app that cannot open at all until the line returns. Refuse offline.
+    if (!navigator.onLine) {
+      await confirmDialog('အင်တာနက် မရှိချိန် cache ဖျက်လို့ မရပါ — လိုင်းပြန်ရမှ လုပ်ပါ။');
+      return;
+    }
     const ok = await confirmDialog('cache အားလုံး ဖျက်ပြီး ပြန်ဖွင့်မည် — သေချာပါသလား?');
     if (!ok) return;
     await handleForceReload();

@@ -17,6 +17,7 @@ import { db, cleanFirestoreData } from '../lib/firebase';
 import { recordAuditLog } from '../lib/audit';
 import { School, Announcement, Association, DEFAULT_SCHOOL_LEVELS, SchoolLevelItem } from '../types';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { isEmptyCacheSnapshot, scheduleOfflinePrefetch } from '../lib/offlinePrefetch';
 import { toast } from 'sonner';
 
 const CACHE_KEY = 'pss_offline_data_cache_v5';
@@ -331,6 +332,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: docSnap.id,
             ...docSnap.data(),
           })) as School[];
+          // v24.37: never let an empty cache erase stored schools.
+          if (isEmptyCacheSnapshot(snapshot.metadata.fromCache, updatedSchools.length, cacheStateRef.current.schools.length)) {
+            setLoading(false);
+            return;
+          }
 
           cacheStateRef.current = { ...cacheStateRef.current, schools: updatedSchools };
           setSchools(updatedSchools);
@@ -360,6 +366,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: docSnap.id,
             ...docSnap.data(),
           })) as Announcement[];
+          if (isEmptyCacheSnapshot(snapshot.metadata.fromCache, updated.length, cacheStateRef.current.announcements.length)) return;
           const sortedUpdated = sortAnnouncementsByEventDate(updated);
           cacheStateRef.current = { ...cacheStateRef.current, announcements: sortedUpdated };
           setAnnouncements(sortedUpdated);
@@ -386,6 +393,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: docSnap.id,
             ...docSnap.data(),
           })) as Association[];
+          if (isEmptyCacheSnapshot(snapshot.metadata.fromCache, updated.length, cacheStateRef.current.associations.length)) return;
           cacheStateRef.current = { ...cacheStateRef.current, associations: updated };
           setAssociations(updated);
           reportLoadError('associations', false);
@@ -448,8 +456,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const syncData = useCallback(
     async (force: boolean = false) => {
       if (syncInFlightRef.current) return;
-      if (!navigator.onLine && !force) {
+      // v24.37: offline, getDocs answers happily from the persistent
+      // cache — a forced sync then announced 'Sync အောင်မြင်ပါသည်' for
+      // data that never touched the server. Say what is true instead.
+      if (!navigator.onLine) {
         setLoading(false);
+        if (force) toast.error('အင်တာနက် မရှိပါ — သိမ်းထားသော ဒေတာ ပြနေပါသည်');
         return;
       }
 
@@ -482,17 +494,25 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...docSnap.data(),
         })) as Association[];
 
-        setSchools(fetchedSchools);
-        setAnnouncements(sortAnnouncementsByEventDate(fetchedAnnouncements));
-        setAssociations(fetchedAssociations);
+        // v24.37: same rule as the listeners — a cache-empty collection
+        // keeps what is already stored (see isEmptyCacheSnapshot).
+        const keepSchools = isEmptyCacheSnapshot(schoolsSnap.metadata.fromCache, fetchedSchools.length, cacheStateRef.current.schools.length)
+          ? cacheStateRef.current.schools : fetchedSchools;
+        const keepAnnouncements = isEmptyCacheSnapshot(announcementsSnap.metadata.fromCache, fetchedAnnouncements.length, cacheStateRef.current.announcements.length)
+          ? cacheStateRef.current.announcements : fetchedAnnouncements;
+        const keepAssociations = isEmptyCacheSnapshot(associationsSnap.metadata.fromCache, fetchedAssociations.length, cacheStateRef.current.associations.length)
+          ? cacheStateRef.current.associations : fetchedAssociations;
+        setSchools(keepSchools);
+        setAnnouncements(sortAnnouncementsByEventDate(keepAnnouncements));
+        setAssociations(keepAssociations);
         // v24.19 (F1): mirror the fetched triple synchronously, so a
         // mutation scheduled before the next render builds on it.
         cacheStateRef.current = {
-          schools: fetchedSchools,
-          announcements: sortAnnouncementsByEventDate(fetchedAnnouncements),
-          associations: fetchedAssociations,
+          schools: keepSchools,
+          announcements: sortAnnouncementsByEventDate(keepAnnouncements),
+          associations: keepAssociations,
         };
-        persistCache(fetchedSchools, sortAnnouncementsByEventDate(fetchedAnnouncements), fetchedAssociations);
+        persistCache(keepSchools, sortAnnouncementsByEventDate(keepAnnouncements), keepAssociations);
         reportLoadError('sync', false);
 
         if (!levelsSnap.empty) {
@@ -508,7 +528,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         if (force) {
-          toast.success('Sync အောင်မြင်ပါသည်');
+          // v24.37: getDocs resolves from the persistent cache when the
+          // server cannot be reached, even with navigator.onLine true
+          // (a dead router, a captive line). Success only when the
+          // server really answered at least one collection.
+          const fromServer = [schoolsSnap, announcementsSnap, associationsSnap, levelsSnap]
+            .some((snap) => !snap.metadata.fromCache);
+          if (fromServer) toast.success('Sync အောင်မြင်ပါသည်');
+          else toast.error('ဆာဗာကို မရောက်ပါ — သိမ်းထားသော ဒေတာ ပြနေပါသည်');
         }
       } catch (err) {
         console.error('Offline Sync background error:', err);
@@ -536,6 +563,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener('online', handleOnline);
     };
   }, [syncData]);
+
+  // v24.37 (offline-first): warm events/documents/gallery/sports into
+  // Firestore's persistent cache in the background (throttled, public
+  // collections only — see src/lib/offlinePrefetch.ts), so those pages
+  // work offline even if they were never opened while online. Re-armed
+  // when the line comes back; the module guard keeps it to one schedule.
+  useEffect(() => {
+    if (isOnline) scheduleOfflinePrefetch();
+  }, [isOnline]);
 
   // 5. Direct Mutation Helpers (Optimistic Update + Firestore Persistence + LocalStorage)
   const addSchool = useCallback(

@@ -1,61 +1,177 @@
-// v24.36: cache bumped again — the reader no longer navigates to a
-// .pdf at all, and no phone may keep a bundle that does. install calls
-// skipWaiting() and activate claims the clients, so the new worker
-// takes over on the next check instead of waiting for every tab to close.
-// v24.35: cache bumped with the PDF rule below, so no phone keeps the
-// old worker that could answer a law PDF with the app shell.
-// v24.34: the logo ships as text (SVG + embedded JPEG); the PNG icons
-// below are still the old binaries the manifest keeps for installability.
-const CACHE_NAME = 'ssspsinfo-live-v35';
-const PRECACHE_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/logo-emblem.svg',
-  '/icon.svg',
-  '/apple-touch-icon.png',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-];
+// v24.37: OFFLINE-FIRST.
+//
+// What was wrong before: the worker precached only "/" + "/index.html" +
+// icons. The hashed JS/CSS were cached only if a request happened to pass
+// through an already-controlling worker — on the very first visit none of
+// them did, and a page never visited was never cached at all. Code was
+// network-first behind a 10s timeout (a slow line waited the full 10s
+// before the cache was even tried), and every version bump deleted the
+// one shared cache, so a law PDF read once was thrown away by the next
+// update. Cloudinary photos and the Myanmar webfont were excluded
+// outright, so they could never work offline.
+//
+// Now, caches each with their own lifetime:
+//  - SHELL (one per build): index.html + every built JS/CSS chunk except
+//    the heavy on-demand ones (pdf.js reader/worker, Excel, PDF export)
+//    + logo/icons/manifest. The list and the build id are stamped into
+//    this file AT BUILD TIME by the plugin in vite.config.ts, from the
+//    files actually in dist — so the hashed names can never drift, and
+//    sw.js itself changes on every deploy, which is how the browser
+//    notices an update at all. Install is atomic: if any precache file
+//    fails, the new worker fails to install and the old, working one
+//    stays. skipWaiting happens only AFTER the shell is complete.
+//  - RUNTIME (kept across versions): law PDFs and the heavy lazy chunks,
+//    cached on first use. An update no longer deletes a law someone read.
+//  - IMAGES / FONTS (kept, capped): school logos, gallery photos and the
+//    Myanmar webfont, cached as they are seen.
+//
+// Strategies: navigations and hashed /assets/ are cache-first (the shell
+// is one build, tied together; a new build arrives as a new worker, never
+// as a half-updated index). PDFs and font CSS are stale-while-revalidate.
+// Firestore/Auth are NEVER intercepted — Firestore's own persistent cache
+// (src/lib/firebase.ts) is the data layer offline. /version.json is still
+// a true bypass (v24.36): freshness never routes through this worker.
+const BUILD_ID = '__SSSPS_BUILD_ID__';
+const PRECACHE_MANIFEST = /* __SSSPS_PRECACHE__ */ null;
+
+const SHELL_CACHE = 'ssspsinfo-shell-' + BUILD_ID;
+const RUNTIME_CACHE = 'ssspsinfo-runtime-v1';
+const IMAGE_CACHE = 'ssspsinfo-images-v1';
+const FONT_CACHE = 'ssspsinfo-fonts-v1';
+const IMAGE_CACHE_LIMIT = 150;
+
+// Dev / unstamped fallback: the old basic list, so this file is always
+// valid on its own. A real build always stamps the full manifest.
+const PRECACHE_ASSETS = Array.isArray(PRECACHE_MANIFEST)
+  ? PRECACHE_MANIFEST
+  : [
+      '/',
+      '/index.html',
+      '/manifest.webmanifest',
+      '/logo-emblem.svg',
+      '/icon.svg',
+      '/apple-touch-icon.png',
+      '/pwa-192x192.png',
+      '/pwa-512x512.png',
+    ];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS)).catch(() => {})
+    caches
+      .open(SHELL_CACHE)
+      // cache:'reload' — the shell must be this build's files from the
+      // network, never an HTTP-cached index from the previous deploy
+      // paired with new chunks. addAll is all-or-nothing on purpose.
+      .then((cache) =>
+        cache.addAll(PRECACHE_ASSETS.map((url) => new Request(url, { cache: 'reload' })))
+      )
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
+    caches
+      .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter(
+              (k) =>
+                (k.startsWith('ssspsinfo-shell-') && k !== SHELL_CACHE) ||
+                k.startsWith('ssspsinfo-live-')
+            )
+            .map((k) => caches.delete(k))
+        )
       )
+      // RUNTIME / IMAGES / FONTS are deliberately NOT deleted: a law read
+      // once and photos already seen must survive every app update.
       .then(() => self.clients.claim())
   );
 });
 
-// v24.15 (V2): the VersionUpdateModal posts SKIP_WAITING to a waiting worker
-// after reg.update(). Without this listener the message did nothing (the
-// install handler's skipWaiting() covers the normal path, but this makes the
-// modal's "Update Now" flow work as its comment claims).
+// v24.15 (V2): the VersionUpdateModal posts SKIP_WAITING to a waiting
+// worker after reg.update().
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
-function fetchWithTimeout(request, timeoutMs = 1500) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Fetch timeout')), timeoutMs);
-    fetch(request, { redirect: 'follow' })
-      .then((response) => {
-        clearTimeout(timer);
-        resolve(response);
-      })
-      .catch((err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-  });
+async function matchIn(names, request) {
+  for (const name of names) {
+    const cache = await caches.open(name);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+async function putQuietly(name, request, response) {
+  try {
+    const cache = await caches.open(name);
+    await cache.put(request, response);
+  } catch {}
+}
+
+// Cache-first with no timeout, ever. v24.36 (audit R1) proved why: the
+// pdf.js worker on slow mobile data passes 10s, and a timeout branch
+// answered it with Response.error() — the reader then waited forever.
+// Hashed /assets/ files are immutable, so a cached copy is always the
+// right copy; a miss goes to the network for as long as it takes and is
+// kept in RUNTIME (that is how the reader, its worker, Excel and PDF
+// export become offline after their first use). A genuine network
+// failure stays a genuine error — never the shell, never a fake file.
+async function cacheFirstAsset(request) {
+  const cached = await matchIn([SHELL_CACHE, RUNTIME_CACHE], request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response && response.status === 200) {
+    await putQuietly(RUNTIME_CACHE, request, response.clone());
+  }
+  return response;
+}
+
+// Serve the copy we have at once, refresh it in the background. A law
+// re-read on a slow line opens instantly instead of downloading ~2 MB
+// again; if the file on the server changed, the next open has it.
+async function staleWhileRevalidate(event, name, request) {
+  const cache = await caches.open(name);
+  const cached = await cache.match(request);
+  const network = fetch(request)
+    .then(async (response) => {
+      if (response && response.status === 200) {
+        await putQuietly(name, request, response.clone());
+      }
+      return response;
+    })
+    .catch(() => undefined);
+  if (cached) {
+    event.waitUntil(network);
+    return cached;
+  }
+  const response = await network;
+  return response || Response.error();
+}
+
+async function cacheFirstImage(request) {
+  const cached = await matchIn([SHELL_CACHE, IMAGE_CACHE], request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  // Remote photos (Cloudinary) arrive as opaque no-cors responses
+  // (status 0) from <img> tags; caching those is the only way they can
+  // ever show offline. The cap below is what keeps opaque padding from
+  // eating the phone's storage quota.
+  if (response && (response.status === 200 || response.type === 'opaque')) {
+    const clone = response.clone();
+    try {
+      const cache = await caches.open(IMAGE_CACHE);
+      await cache.put(request, clone);
+      const keys = await cache.keys();
+      for (let i = 0; i < keys.length - IMAGE_CACHE_LIMIT; i++) {
+        await cache.delete(keys[i]);
+      }
+    } catch {}
+  }
+  return response;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -64,125 +180,114 @@ self.addEventListener('fetch', (event) => {
   if (!request.url.startsWith('http')) return;
 
   const url = new URL(request.url);
+  const sameOrigin = url.origin === self.location.origin;
+
+  // Myanmar webfont: the CSS can change (stale-while-revalidate), the
+  // font files themselves are versioned and immutable (cache-first).
+  // Before v24.37 both were excluded with all of Google, so offline the
+  // app fell back to whatever font the phone had.
+  if (url.hostname === 'fonts.googleapis.com') {
+    event.respondWith(staleWhileRevalidate(event, FONT_CACHE, request));
+    return;
+  }
+  if (url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(
+      matchIn([FONT_CACHE], request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then(async (response) => {
+            if (response && (response.status === 200 || response.type === 'opaque')) {
+              await putQuietly(FONT_CACHE, request, response.clone());
+            }
+            return response;
+          })
+      )
+    );
+    return;
+  }
+
+  // Data and sign-in are never intercepted. Firestore has its own
+  // persistent IndexedDB cache and its own offline queue; a worker in
+  // that path can only hang or answer stale.
   if (
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('identitytoolkit.googleapis.com') ||
+    url.hostname.includes('securetoken.googleapis.com') ||
     url.hostname.includes('firebase') ||
-    url.hostname.includes('google') ||
-    url.hostname.includes('cloudinary')
+    url.hostname.includes('googleapis.com')
   ) {
     return;
   }
 
-  // v24.15 re-audit (G5): /version.json must NEVER be cached or served
-  // from cache — the live version check is the only safety net when a
-  // deploy ships a byte-identical sw.js, and the cache-first branch below
-  // would otherwise serve (and re-store) a stale copy. Network-only.
+  if (!sameOrigin) {
+    // Photos and logos from wherever they are hosted (Cloudinary today):
+    // cache as seen, capped. Everything else cross-origin (maps, embeds,
+    // official sites) is left exactly alone.
+    if (request.destination === 'image') {
+      event.respondWith(cacheFirstImage(request).catch(() => Response.error()));
+    }
+    return;
+  }
+
+  // /version.json must NEVER be cached or served from cache (v24.15 G5),
+  // and since v24.36 it is a true bypass — no respondWith at all, so the
+  // check never routes through this worker (a worker in the path can hang
+  // or answer from cache on iOS, which is how a phone stays on an old
+  // bundle). The browser fetches it itself, cache: 'no-store'.
   if (url.pathname === '/version.json') {
-    // v24.36: a true bypass — no respondWith at all, so the check
-    // never routes through this worker (a worker in the path can hang
-    // or answer from cache on iOS, which is how a phone stays on an
-    // old bundle). The browser fetches it itself, cache: 'no-store'.
     return;
   }
 
-  // v24.35/v24.36: a PDF this app serves (/laws/*.pdf) is NEVER
-  // answered with the app shell. Since v24.36 the reader asks for it
-  // with fetch() as data — never a navigation — but the branch below
-  // would still apply its 10s timeout to /assets-style requests and,
-  // on a slow line with nothing cached, could hand back /index.html
-  // for a navigation-shaped request. Network first
-  // with no timeout, keep a copy so a law read once still opens offline,
-  // and a genuine network error when there is no copy. Range replies
-  // (206, how PDF viewers page through a big file) are passed through
-  // and never cached.
-  if (url.origin === self.location.origin && url.pathname.toLowerCase().endsWith('.pdf')) {
+  // v24.35/v24.36, kept: a PDF this app serves (/laws/*.pdf) is NEVER
+  // answered with the app shell, and never put behind a timeout. The
+  // reader asks for it with fetch() as data — never a navigation.
+  // v24.37: a copy already read opens at once (stale-while-revalidate,
+  // kept in RUNTIME across updates); no copy + no line is a genuine
+  // error the reader can show with a retry. Range requests go to the
+  // network untouched — a 206 is never cached as the file.
+  if (url.pathname.toLowerCase().endsWith('.pdf')) {
+    if (request.headers.has('range')) return;
+    event.respondWith(staleWhileRevalidate(event, RUNTIME_CACHE, request));
+    return;
+  }
+
+  // Hashed build output: immutable, cache-first, no timeout (see
+  // cacheFirstAsset — this covers the pdf.js worker and reader chunk
+  // the v24.36 R1 branch protected, and every other chunk with them).
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(cacheFirstAsset(request).catch(() => Response.error()));
+    return;
+  }
+
+  // App navigations: the precached shell, at once, online or off. This is
+  // the offline-first change a person feels — the app opens immediately
+  // instead of waiting on the line. A new build still arrives promptly:
+  // main.tsx calls registration.update() on load, every 5 minutes and on
+  // visibility, sw.js changes on every deploy, and the new worker
+  // precaches its whole shell before taking over (controllerchange then
+  // reloads, unless a form is dirty). Paths that name a real file
+  // (/logo.svg, /favicon.ico …) are not app routes and never get the shell.
+  if (request.mode === 'navigate' && !/\.(html|js|css|json|svg|png|jpe?g|webp|gif|ico|txt|xml|webmanifest|woff2?)$/i.test(url.pathname)) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || Response.error()))
+      matchIn([SHELL_CACHE], '/index.html').then(
+        (cached) =>
+          cached ||
+          fetch(request).catch(() => matchIn([SHELL_CACHE], '/').then((r) => r || Response.error()))
+      )
     );
     return;
   }
 
-  // v24.36 (audit R1): the pdf.js worker and the reader chunk are NOT
-  // under the 10s code timeout below. First open of a law downloads
-  // ~407 kB (gzip) of worker; on slow mobile data that can pass 10s,
-  // and the timeout branch answered an uncached .js with
-  // Response.error() — the reader then waited forever. Same rule as
-  // the PDF itself: network first, no timeout, keep the 200 so the
-  // next law opens from cache, genuine error only when the network
-  // really fails and nothing is cached. The reader's own 45s budget
-  // is what tells the person, with a retry.
-  if (
-    url.origin === self.location.origin &&
-    (url.pathname.includes('/pdf.worker') || url.pathname.includes('/EducationLawReader-'))
-  ) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || Response.error()))
-    );
+  if (request.destination === 'image' || /\.(svg|png|jpe?g|webp|gif|ico)$/i.test(url.pathname)) {
+    event.respondWith(cacheFirstImage(request).catch(() => Response.error()));
     return;
   }
 
-  const isCodeOrHtml =
-    request.mode === 'navigate' ||
-    url.pathname.endsWith('.html') ||
-    url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.css') ||
-    url.pathname.startsWith('/assets/');
-
-  if (isCodeOrHtml) {
-    // Network-first with a 10s timeout (v24.15 V2: the old 1.5s timeout
-    // served stale bundles on slow networks); cache successful responses
-    // so offline works.
-    event.respondWith(
-      fetchWithTimeout(request, 10000)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() =>
-          caches.match(request).then((cached) => {
-            if (cached) return cached;
-            if (request.mode === 'navigate') return caches.match('/index.html');
-            // v24.15 (V2): NEVER return a fake 408 'Offline' Response for
-            // JS/CSS — a failed chunk must surface as a genuine network
-            // error, never masquerade as a served file.
-            return Response.error();
-          })
-        )
-    );
-    return;
-  }
-
-  // Other requests (images, fonts, etc.): cache-first, falling back to network.
+  // Anything else same-origin (manifest, text files): this build's copy
+  // if it was precached, otherwise stale-while-revalidate.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request, { redirect: 'follow' }).then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        }
-        return response;
-      });
-    })
+    matchIn([SHELL_CACHE], request).then(
+      (cached) => cached || staleWhileRevalidate(event, RUNTIME_CACHE, request)
+    )
   );
 });

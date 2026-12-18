@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { doc, getDoc, deleteField, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
@@ -57,7 +57,12 @@ export default function SchoolDetail() {
   // v24.16 (Track A, D-S3): a broken logo URL falls back to the default icon.
   const [logoBroken, setLogoBroken] = useState(false);
 
+  // v24.37: the latest stored copy, readable from the fetch below after
+  // it resolves — on a direct offline open the stored schools arrive a
+  // tick after mount, so the mount-time closure has none.
+  const cachedSchoolRef = useRef(cachedSchool);
   useEffect(() => {
+    cachedSchoolRef.current = cachedSchool;
     if (cachedSchool) {
       setSchool(cachedSchool);
     }
@@ -73,17 +78,33 @@ export default function SchoolDetail() {
         if (docSnap.exists()) {
           setSchool({ id: docSnap.id, ...docSnap.data() } as School);
           setFetchError(false);
+        } else if (docSnap.metadata.fromCache && cachedSchoolRef.current) {
+          // v24.37: 'not in Firestore's cache' is not 'deleted'. Offline
+          // with an evicted IndexedDB this answered not-found for a
+          // school sitting in the app's own stored list. Keep the stored
+          // copy; the offline indicator says what it is.
+          setSchool(cachedSchoolRef.current);
+          setFetchError(false);
         } else {
           // v24.13: a deleted school must show not-found even when a stale
           // cached copy exists — before, the cached copy stayed forever.
+          // (The server answering is what makes this a deletion.)
           setSchool(null);
         }
       } catch (err) {
         console.error('Error fetching school detail:', err);
         // v24.13: a fetch error must show an error state, not silently keep
         // stale cached data on screen as if it were current.
-        setFetchError(true);
-        setSchool(null);
+        // v24.37: with a stored copy, offline-first shows it (the
+        // offline indicator is the honesty); the error state is for
+        // having nothing to show.
+        if (cachedSchoolRef.current) {
+          setSchool(cachedSchoolRef.current);
+          setFetchError(false);
+        } else {
+          setFetchError(true);
+          setSchool(null);
+        }
       } finally {
         setLoading(false);
       }

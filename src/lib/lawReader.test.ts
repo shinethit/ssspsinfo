@@ -104,7 +104,7 @@ describe('service worker PDF rule (v24.35)', () => {
 
   it('answers a same-origin PDF before the navigation branch', () => {
     const pdf = sw.indexOf("endsWith('.pdf')");
-    const nav = sw.indexOf('const isCodeOrHtml');
+    const nav = sw.indexOf("request.mode === 'navigate'");
     expect(pdf).toBeGreaterThan(-1);
     expect(nav).toBeGreaterThan(pdf);
     // Only this app's own PDFs; another site's file is left alone.
@@ -113,17 +113,26 @@ describe('service worker PDF rule (v24.35)', () => {
 
   it('never serves the app shell for a PDF, and keeps an offline copy', () => {
     const start = sw.indexOf("endsWith('.pdf')");
-    const branch = sw.slice(start, sw.indexOf('const isCodeOrHtml'));
+    const branch = sw.slice(start, sw.indexOf("request.mode === 'navigate'"));
     expect(branch).not.toContain('index.html');
-    expect(branch).not.toContain('fetchWithTimeout');
-    expect(branch).toContain('caches.match(request)');
-    expect(branch).toContain('Response.error()');
-    // A range reply (206) is passed through, never cached as the file.
-    expect(branch).toContain('response.status === 200');
+    // v24.37: no timeout anywhere in the worker any more.
+    expect(sw).not.toContain('fetchWithTimeout');
+    // A copy read once is kept in RUNTIME (survives updates) and served
+    // at once; the shared helper answers a genuine error with no copy
+    // and only ever caches a 200, so a 206 is never stored as the file.
+    expect(branch).toContain('staleWhileRevalidate(event, RUNTIME_CACHE, request)');
+    expect(branch).toContain("request.headers.has('range')");
+    const helper = sw.slice(sw.indexOf('async function staleWhileRevalidate'), sw.indexOf('async function cacheFirstImage'));
+    expect(helper).toContain('cache.match(request)');
+    expect(helper).toContain('Response.error()');
+    expect(helper).toContain('response.status === 200');
   });
 
-  it('cache name moved on from v24.35', () => {
-    expect(sw).toContain("const CACHE_NAME = 'ssspsinfo-live-v35';");
+  it('the shell cache is the build itself (v24.37), never a hand-bumped name', () => {
+    expect(sw).toContain("'ssspsinfo-shell-' + BUILD_ID");
+    expect(sw).not.toContain('ssspsinfo-live-v35');
+    // The legacy shared cache is cleaned up on activate.
+    expect(sw).toContain("k.startsWith('ssspsinfo-live-')");
   });
 });
 
@@ -235,10 +244,15 @@ describe('real in-app reader, no PDF navigation anywhere (v24.36)', () => {
     expect(reader).toContain('worker.onerror = fail');
     expect(reader).toContain('LOAD_TIMEOUT_MS = 45000');
     expect(reader).toContain('ပြန်ကြိုးစားရန်');
-    const workerBranch = sw.slice(sw.indexOf("'/pdf.worker'"), sw.indexOf('const isCodeOrHtml'));
-    expect(workerBranch).toContain('EducationLawReader-');
-    expect(workerBranch).not.toContain('fetchWithTimeout');
-    expect(workerBranch).toContain('cache.put');
+    // v24.37: the R1 protection is now the rule for every hashed chunk —
+    // /assets/ is cache-first with no timeout at all, and a miss is kept
+    // in RUNTIME so the next open is offline.
+    expect(sw).not.toContain('fetchWithTimeout');
+    expect(sw).toContain("url.pathname.startsWith('/assets/')");
+    const assetHelper = sw.slice(sw.indexOf('async function cacheFirstAsset'), sw.indexOf('async function staleWhileRevalidate'));
+    expect(assetHelper).toContain('matchIn([SHELL_CACHE, RUNTIME_CACHE], request)');
+    expect(assetHelper).toContain('putQuietly(RUNTIME_CACHE, request, response.clone())');
+    expect(assetHelper).not.toContain('setTimeout');
   });
 
   it('the version check bypasses the service worker entirely', () => {
@@ -251,9 +265,9 @@ describe('real in-app reader, no PDF navigation anywhere (v24.36)', () => {
     expect(readRepoFile('public/_headers')).toContain('/version.json');
   });
 
-  it('version is 24.36 everywhere it is stated', () => {
-    expect(readRepoFile('package.json')).toContain('"version": "24.36.0"');
-    expect(readRepoFile('public/version.json')).toContain('"24.36.0"');
-    expect(readRepoFile('src/constants.ts')).toContain("'v24.36'");
+  it('version is 24.37 everywhere it is stated', () => {
+    expect(readRepoFile('package.json')).toContain('"version": "24.37.0"');
+    expect(readRepoFile('public/version.json')).toContain('"24.37.0"');
+    expect(readRepoFile('src/constants.ts')).toContain("'v24.37'");
   });
 });

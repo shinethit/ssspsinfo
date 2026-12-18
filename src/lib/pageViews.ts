@@ -122,6 +122,10 @@ export interface VisitCounts {
  * the Hero shows '—', never a fake 0.
  */
 export async function fetchVisitCounts(): Promise<VisitCounts> {
+  // v24.37: count queries are server-only by nature; offline, answer at
+  // once with nulls (the Hero shows '—') instead of leaving a request
+  // hanging on a line that is not there.
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return { total: null, today: null };
   try {
     const viewsRef = collection(db, 'page_views');
     const [totalSnap, todaySnap] = await Promise.all([

@@ -14,7 +14,7 @@ export const OfflineIndicator: React.FC = () => {
     >
       <span className="h-2 w-2 rounded-full bg-white animate-ping shrink-0" />
       <WifiOff className="w-4 h-4 shrink-0" />
-      <span>အင်တာနက် လိုင်းမရှိပါ — ဒေတာများကို အော့ဖ်လိုင်း မှတ်ဉာဏ်မှ ဖတ်ရှုနေပါသည်။</span>
+      <span>အင်တာနက်မရှိ — သိမ်းထားသော ဒေတာ ပြနေပါသည်</span>
     </div>
   );
 };

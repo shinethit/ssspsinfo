@@ -31,6 +31,7 @@ import GlobalSearch from './GlobalSearch';
 import { CURRENT_VERSION } from '../constants';
 import { getAdminSession, clearAdminSession } from '../lib/adminAuth';
 import { OfflineIndicator } from './OfflineIndicator';
+import { PageErrorBoundary } from './PageErrorBoundary';
 import { OfflineSyncStatusBadge } from './OfflineSyncStatusBadge';
 import { ConfirmModalHost } from './ConfirmModal';
 import { openForceUpdate } from '../lib/forceUpdate';
@@ -468,7 +469,11 @@ export default function Layout() {
             (see RightRail). Non-opt-in pages keep their own centred
             caps inside it. */}
         <main className={isAdminRoute ? 'w-full py-6 sm:py-10 flex-1 overflow-x-clip' : 'w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 overflow-x-clip md:max-w-[880px] lg:max-w-[800px] xl:max-w-[1144px]'}>
-          <Outlet />
+          {/* v24.37: a page whose chunk is not on the phone yet must say
+              so with a way back, never blank the whole app. */}
+          <PageErrorBoundary>
+            <Outlet />
+          </PageErrorBoundary>
         </main>
 
         {/* Global Footer */}
