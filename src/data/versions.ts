@@ -8,9 +8,27 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
-    version: 'v24.38',
+    version: 'v24.39',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
     isLatest: true,
+    title: 'v24.39 — အားကစား စည်းမျဉ်းများ (အသင်း + နိုင်ငံတကာ)',
+    changes: [
+      { type: 'feat', text: 'အားကစား ၆ မျိုး — ဘက်စကက်ဘော (3 on 3)၊ စားပွဲတင်တင်းနစ်၊ တိုက်ကွမ်ဒို၊ ကြက်တောင်၊ စစ်တုရင်၊ ဖူဆယ် — စည်းမျဉ်းများ App ထဲ ရောက်လာပါပြီ။ အားကစား စာမျက်နှာမှ “အားကစား စည်းမျဉ်းများ” ကို နှိပ်ပါ။' },
+      { type: 'feat', text: 'အားကစားတိုင်းတွင် အသင်း စည်းမျဉ်းနှင့် နိုင်ငံတကာ စည်းမျဉ်း (FIBA 3x3၊ ITTF၊ World Taekwondo၊ BWF၊ FIDE၊ FIFA Futsal) ကို ဘေးချင်းယှဉ်၍ မြန်မာလို အပြည့်အစုံ ဖတ်နိုင်ပြီး အဖွဲ့ချုပ် မူရင်းစာရွက်သို့ လင့်ခ်လည်း ပါပါသည်။' },
+      { type: 'feat', text: 'ဘုံစည်းမျဉ်းများ — အသက် ဖြတ်ရက် ဇန်နဝါရီ ၁ တစ်ခုတည်း၊ တံခွန်စိုက်ဆု တွက်နည်း တစ်ခုတည်း (ရွှေ → ငွေ → ကြေး)၊ ကန့်ကွက်ခြင်း၊ ဆေးအဖွဲ့နှင့် မိဘ သဘောတူညီချက်။' },
+      { type: 'fix', text: 'မူရင်းစာရွက်တွင် မပါခဲ့သော ကစားနည်း အချက်များ ဖြည့်ထားပါသည် — 3x3 ၁၀ မိနစ်/၂၁ မှတ်/shot clock ၁၂ စက္ကန့်၊ စားပွဲတင်တင်းနစ် ၁၁ မှတ် best of 5 နှင့် ကတ်အမှတ် အမှား ပြင်ခြင်း၊ ကြက်တောင် 3×21၊ စစ်တုရင် Rapid 30+10၊ ဖူဆယ် foul ၆ ကြိမ်မြောက် 10m နှင့် အုပ်စု တန်းတူ ခွဲခြင်း၊ တိုက်ကွမ်ဒို ကွက်ပွဲ အဓိက။' },
+      { type: 'improve', text: 'အတည်မပြုရသေးသော ရက်၊ နေရာနှင့် အချက်များကို (အတည်ပြုရန်) ဟု ရိုးရိုးသားသား ပြထားပါသည် — ခန့်မှန်း၍ မရေးထားပါ။ စည်းမျဉ်းများထဲတွင် ရှာဖွေနိုင်ပြီး အင်တာနက် မရှိလည်း ဖတ်နိုင်ပါသည်။' },
+      { type: 'feat', text: 'The rules for all six sports are in the app — 3x3 basketball, table tennis, taekwondo, badminton, chess and futsal. Open them from the sports page.' },
+      { type: 'feat', text: 'Every sport carries the association rules beside the international rules in full, in Burmese (FIBA 3x3, ITTF, World Taekwondo, BWF, FIDE, FIFA Futsal), with a link to the federation document.' },
+      { type: 'feat', text: 'One common section — a single January 1 age cut-off, one trophy method (gold, then silver, then bronze), protests, medical cover and parent consent.' },
+      { type: 'fix', text: 'What the original sheet was missing is filled in — 3x3 ten minutes / 21 points / 12-second shot clock, table tennis 11 points best of five with the card error fixed, badminton 3x21, chess Rapid 30+10, futsal sixth-foul 10m kick and even groups, taekwondo forms first.' },
+      { type: 'improve', text: 'Dates, venues and points nobody has confirmed yet are marked (အတည်ပြုရန်) rather than guessed. The rules are searchable and work offline.' },
+    ],
+  },
+  {
+    version: 'v24.38',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
+    isLatest: false,
     title: 'v24.38 — App ဖွင့်မရသော အမှား ပြင်ခြင်း၊ မျက်နှာပြင်အပြည့်နှင့် အားလုံးရှာဖွေမှု',
     changes: [
       { type: 'fix', text: 'App ဖွင့်မရတဲ့ အမှားကို ပြင်ထားပါသည်။ အရင် သိမ်းထားတဲ့ မိတ္တူကြောင့် ဖွင့်မရဖြစ်နေသူများ အင်တာနက် ရှိချိန် App ကို ပြန်ဖွင့်ပါ — ပထမတစ်ခါ မပွင့်သေးပါက နောက်တစ်ခါ ထပ်ဖွင့်လိုက်ပါက ပွင့်လာပါမည်။' },

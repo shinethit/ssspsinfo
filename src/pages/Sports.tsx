@@ -117,6 +117,10 @@ export default function Sports() {
         <Link to="/medals" className="mt-4 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/30 rounded-xl px-4 py-2.5 text-sm font-bold transition">
           <Award className="w-4 h-4" /> ဆုတံဆိပ်ဇယား ကြည့်ရန်
         </Link>
+        {/* v24.39: the six sports' rules, association + international. */}
+        <Link to="/sports/rules" className="mt-3 ml-0 sm:ml-2 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/30 rounded-xl px-4 py-2.5 text-sm font-bold transition">
+          <Info className="w-4 h-4" /> အားကစား စည်းမျဉ်းများ
+        </Link>
       </div>
 
       <UniversalSearchInput value={searchQuery} onChange={setSearchQuery} label="အားကစား ရှာဖွေရန်" placeholder="အသင်း၊ ကစားသမား၊ ကျောင်း၊ နေရာ၊ ရလဒ် — ဘာရိုက်ရိုက် ရှာဖွေပါ..." />

@@ -36,6 +36,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const VersionHistory = lazy(() => import('./pages/VersionHistory'));
 const Help = lazy(() => import('./pages/Help'));
 const Sports = lazy(() => import('./pages/Sports'));
+const SportsRules = lazy(() => import('./pages/SportsRules')); // v24.39: precached chunk, rules work offline
 const Documents = lazy(() => import('./pages/Documents'));
 const Gallery = lazy(() => import('./pages/Gallery'));
 const Events = lazy(() => import('./pages/Events'));
@@ -81,6 +82,8 @@ export default function App() {
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="announcements" element={<Announcements />} />
               <Route path="sports" element={<Sports />} />
+              <Route path="sports/rules" element={<SportsRules />} />
+              <Route path="sports/rules/:id" element={<SportsRules />} />
               <Route path="medals" element={<MedalTally />} />
               <Route path="documents" element={<Documents />} />
               <Route path="gallery" element={<Gallery />} />

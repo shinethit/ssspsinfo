@@ -106,6 +106,14 @@ service cloud.firestore {
     }
     match /sports_events/{id}  { allow read: if true; allow write: if isModerator(); }
     match /sport_info/{id}     { allow read: if true; allow write: if isModerator(); }
+    // v24.39: sports-rules section overrides (src/lib/sportsRulesStore.ts).
+    // Public read (the rules are public; the bundled defaults render even
+    // if this read is denied), ADMIN-only write — the edit controls are
+    // admin-only in the app and the rule must say the same, or a moderator
+    // could rewrite the rules by a direct API call. NOTE: this rule must
+    // be published in Firebase Console after deploy, or admin edits are
+    // denied (the bundled rules still show for everyone).
+    match /sports_rules/{id}   { allow read: if true; allow write: if isAdmin(); }
     match /athletes/{id}       { allow read: if true; allow write: if isModerator(); }
     match /documents/{id}      { allow read: if true; allow write: if isModerator(); }
 
