@@ -24,7 +24,6 @@ import {
   GraduationCap,
   BookOpen,
   Sparkles,
-  Building2,
   ArrowUpDown,
   Layers,
   LayoutGrid,
@@ -43,6 +42,7 @@ import {
 } from '../lib/schoolLevels';
 import { ZONE_FILTER_OPTIONS, isSchoolInZone, countSchoolsByZone } from '../constants';
 import { RightRail, RailCard } from '../components/RightRail';
+import { autoExpandKey, expandGroups, initialCollapsedGroups } from '../lib/contactsGroups';
 
 export type SortOption = 'category_name' | 'name_asc' | 'name_desc' | 'newest' | 'oldest';
 
@@ -50,7 +50,6 @@ export type SortOption = 'category_name' | 'name_asc' | 'name_desc' | 'newest' |
 interface ContactsGroupedRowProps {
   school: School;
   index: number;
-  config: UnifiedSchoolLevel;
   isPhoneOpen: boolean;
   onTogglePhone: (schoolId: string) => void;
   isLogoBroken: boolean;
@@ -63,7 +62,7 @@ interface ContactsGroupedRowProps {
 // of every row; the row re-renders only when its own props change
 // (stable handlers from the parent keep the memo effective).
 const ContactsGroupedRow = memo(function ContactsGroupedRow({
-  school, index, config, isPhoneOpen, onTogglePhone, isLogoBroken, onLogoError,
+  school, index, isPhoneOpen, onTogglePhone, isLogoBroken, onLogoError,
 }: ContactsGroupedRowProps) {
   const categorizedPhones = useMemo(
     () => getCategorizedSchoolPhones(school),
@@ -73,7 +72,7 @@ const ContactsGroupedRow = memo(function ContactsGroupedRow({
                       return (
                         <div
                           key={school.id}
-                          className="group py-3 px-2 sm:px-4 rounded-xl hover:bg-slate-50/80 transition flex flex-col gap-2.5 first:pt-1 last:pb-1"
+                          className="group py-2.5 px-2 sm:px-3 rounded-xl hover:bg-slate-50/80 transition flex flex-col gap-2 first:pt-1.5 last:pb-1.5"
                         >
                           {/* Index & Logo & Details + Actions */}
                           <div className="flex items-start gap-2.5 sm:gap-3.5">
@@ -153,13 +152,10 @@ const ContactsGroupedRow = memo(function ContactsGroupedRow({
 
                               {/* Badges */}
                               <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
-                                {/* Level badge */}
-                                {school.level && (
-                                  <span className={`inline-block px-2 py-0.5 rounded-md border font-semibold shrink-0 ${config.color.tagBadge}`}>
-                                    {school.level}
-                                  </span>
-                                )}
-
+                                {/* v24.43: no level badge here — the group header
+                                    directly above already names the level, and the
+                                    repeated badge cost a whole badge line on phones.
+                                    List view keeps it (no header there). */}
                                 {/* Student Range badge */}
                                 {school.studentRange && (
                                   <span className="inline-block px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-100 font-medium shrink-0">
@@ -590,10 +586,12 @@ export default function Contacts() {
     return map;
   }, [unifiedLevels]);
 
-  // v24.16 (Track A, C-M1): open the FIRST TWO categories by default once
-  // the levels load — before, collapsedCategories started as {} so
+  // v24.16 (Track A, C-M1): open a category by default once the levels
+  // load — before, collapsedCategories started as {} so
   // `collapsedCategories[id] !== false` was true for everything and
-  // /contacts opened with NO schools visible. Only the first run
+  // /contacts opened with NO schools visible. v24.43: the FIRST level
+  // only (was the first two, which pushed every other level far down
+  // the page — src/lib/contactsGroups.ts). Only the first run
   // initialises (collapsedInitRef); the user's own expand/collapse
   // choices afterwards are never overwritten.
   const collapsedInitRef = useRef(false);
@@ -601,11 +599,7 @@ export default function Contacts() {
     if (collapsedInitRef.current) return;
     if (unifiedLevels.length === 0) return;
     collapsedInitRef.current = true;
-    const next: Record<string, boolean> = {};
-    unifiedLevels.forEach((l, i) => {
-      next[l.id] = i >= 2;
-    });
-    setCollapsedCategories(next);
+    setCollapsedCategories(initialCollapsedGroups(unifiedLevels.map((l) => l.id)));
   }, [unifiedLevels]);
 
   // v24.16 (Track A, C-N2): resolve a legacy name-based ?category= value
@@ -881,6 +875,34 @@ export default function Contacts() {
     });
     return groups;
   }, [sortedSchools, unifiedLevels, getSchoolCategory]);
+
+  // v24.43: searching or filtering opens every group that has a match
+  // (search text, annual fee, zone, category) — before, only search
+  // did, so a fee/zone filter left most of its schools inside closed
+  // groups (the user's 2026-12-19 screenshot: 10 filtered schools, all
+  // behind taps). Fires once per filter+groups key, so a group closed
+  // by hand afterwards — or ခေါက် — stays closed until the filter
+  // changes again. Rules in src/lib/contactsGroups.ts.
+  const autoExpandedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const groupIds = groupedCategories.map((g) => g.config.id);
+    const key = autoExpandKey(
+      { search: deferredSearchTerm, feeFilter, zone: selectedZone, category: selectedCategoryTab },
+      groupIds,
+    );
+    if (key === null) {
+      // Clearing the search/filter returns to the tidy default (first
+      // level open) instead of leaving every matched group sprawled.
+      if (autoExpandedKeyRef.current !== null && unifiedLevels.length > 0) {
+        setCollapsedCategories(initialCollapsedGroups(unifiedLevels.map((l) => l.id)));
+      }
+      autoExpandedKeyRef.current = null;
+      return;
+    }
+    if (autoExpandedKeyRef.current === key) return;
+    autoExpandedKeyRef.current = key;
+    setCollapsedCategories((prev) => expandGroups(prev, groupIds));
+  }, [groupedCategories, deferredSearchTerm, feeFilter, selectedZone, selectedCategoryTab, unifiedLevels]);
 
   // v24.15 P30: same shrink clamp as Announcements — when the list shrinks
   // (filter/delete), currentPage drops to the last valid page; never a
@@ -1354,64 +1376,52 @@ export default function Contacts() {
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-2">
             {groupedCategories.map((group) => {
             const { config, schools: catSchools } = group;
-            const Icon = config.isUnassigned ? Building2 : GraduationCap;
-            // v24.38: while searching, groups are OPEN — a matched
-            // school hidden inside a collapsed group is not "surfaced
-            // as you type" (harness caught exactly that).
-            const isCollapsed = deferredSearchTerm.trim() === '' && collapsedCategories[config.id] !== false;
+            // v24.43: matches are opened by the auto-expand effect above
+            // when the search/filter changes, so this is simply the
+            // user's own state — a group closed by hand stays closed.
+            const isCollapsed = collapsedCategories[config.id] !== false;
 
             return (
               <section
                 key={config.id}
-                className={`rounded-2xl border ${config.color.border} bg-white shadow-2xs overflow-hidden transition-all`}
+                className={`rounded-xl border ${config.color.border} bg-white shadow-2xs overflow-hidden`}
               >
-                {/* Category Header */}
-                <div
+                {/* v24.43 (user, 2026-12-19: "ကြည့်ရခက်နေသလိုပဲ"): ONE light
+                    compact row — level name, count, chevron. Was a huge
+                    dark gradient bar (108px at 360 in the harness) with a
+                    sub-line repeating the title ("အဆင့်သတ်မှတ်ချက် (…)"),
+                    "အဆင့် ကျောင်းများ" after every name and a "ဖွင့်ရန်" word
+                    beside the chevron. The level's own light tint and a
+                    thin colour edge keep the levels tellable apart; the
+                    whole row is the button, at least 48px tall. */}
+                <button
+                  type="button"
+                  data-level-header={config.id}
+                  aria-expanded={!isCollapsed}
                   onClick={() => toggleCategoryCollapse(config.id)}
-                  className={`bg-gradient-to-r ${config.color.headerGradient} p-3.5 sm:p-4.5 flex items-center justify-between gap-2.5 cursor-pointer select-none`}
+                  className={`w-full min-h-[48px] ${config.color.headerBg} hover:brightness-95 px-3 py-2 flex items-center gap-2 text-left cursor-pointer select-none transition ${isCollapsed ? '' : 'border-b border-slate-100'}`}
                 >
-                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0 border border-white/20">
-                      <Icon className="w-5 h-5 text-white" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm sm:text-lg font-bold flex flex-wrap items-center gap-1.5 sm:gap-2 leading-snug min-w-0">
-                        <span className="truncate">{config.title}</span>
-                        <span className="text-xs sm:text-sm font-extrabold px-2 py-0.5 rounded-full bg-white/20 text-white border border-white/30 shrink-0">
-                          {toBurmeseNumber(catSchools.length)} ကျောင်း
-                        </span>
-                      </h3>
-                      <p className="text-xs sm:text-sm text-white/80 line-clamp-1 font-normal">
-                        {config.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <span className="text-sm font-medium text-white/80 hidden sm:inline">
-                      {isCollapsed ? 'ဖွင့်ရန်' : 'ခေါက်ရန်'}
-                    </span>
-                    <button
-                      type="button"
-                      className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition"
-                      aria-label={isCollapsed ? 'Expand category' : 'Collapse category'}
-                    >
-                      {isCollapsed ? (
-                        <ChevronDown className="w-5 h-5 text-white" />
-                      ) : (
-                        <ChevronUp className="w-5 h-5 text-white" />
-                      )}
-                    </button>
-                  </div>
-                </div>
+                  <span aria-hidden="true" className={`w-1.5 self-stretch rounded-full shrink-0 ${config.color.bar}`} />
+                  <span className="min-w-0 flex-1 text-[15px] sm:text-base font-extrabold text-slate-900 leading-snug break-words">
+                    {config.name}
+                  </span>
+                  <span className={`text-xs sm:text-sm font-bold px-2 py-0.5 rounded-full border border-white bg-white/80 text-slate-700 shrink-0 whitespace-nowrap`}>
+                    {toBurmeseNumber(catSchools.length)} ကျောင်း
+                  </span>
+                  {isCollapsed ? (
+                    <ChevronDown className="w-5 h-5 text-slate-500 shrink-0" />
+                  ) : (
+                    <ChevronUp className="w-5 h-5 text-slate-500 shrink-0" />
+                  )}
+                </button>
 
                 {/* Schools list inside this Category */}
                 {!isCollapsed && (
-                  <div className="p-2.5 sm:p-4 divide-y divide-slate-100 bg-white">
-                    {catSchools.map((school, index) => (<ContactsGroupedRow key={school.id} school={school} index={index} config={config} isPhoneOpen={!!openPhoneDropdowns[school.id]} onTogglePhone={togglePhoneDropdown} isLogoBroken={!!brokenLogos[school.id]} onLogoError={handleLogoError} />))}
+                  <div className="px-2 py-1 sm:px-3 divide-y divide-slate-100 bg-white">
+                    {catSchools.map((school, index) => (<ContactsGroupedRow key={school.id} school={school} index={index} isPhoneOpen={!!openPhoneDropdowns[school.id]} onTogglePhone={togglePhoneDropdown} isLogoBroken={!!brokenLogos[school.id]} onLogoError={handleLogoError} />))}
                   </div>
                 )}
               </section>

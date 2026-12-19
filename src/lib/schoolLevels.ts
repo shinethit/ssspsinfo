@@ -1,10 +1,12 @@
 import { School, SchoolLevelItem } from '../types';
 import { isCurrentYearPaid } from './academicYear';
 
+// v24.43: no dark header gradient any more — level headers are one light
+// compact row (bg tint + bar edge + badge). See src/lib/contactsGroups.ts.
 export interface LevelColorPalette {
   bg: string;
+  headerBg: string;
   border: string;
-  headerGradient: string;
   badge: string;
   tagBadge: string;
   text: string;
@@ -16,29 +18,29 @@ export interface LevelColorPalette {
 
 export const LEVEL_COLOR_PALETTES: LevelColorPalette[] = [
   {
-    bg: 'bg-slate-50/60', border: 'border-slate-200', headerGradient: 'from-slate-800 via-slate-900 to-slate-950 text-white',
+    bg: 'bg-slate-50/60', headerBg: 'bg-slate-100', border: 'border-slate-200',
     badge: 'bg-slate-100 text-slate-700 border-slate-200', tagBadge: 'bg-slate-100 text-slate-600 border-slate-200',
     text: 'text-slate-900', accent: 'text-slate-600', iconBg: 'bg-slate-100 text-slate-600', bar: 'bg-slate-500', barBg: 'bg-slate-200',
   },
   {
-    bg: 'bg-sky-50/60', border: 'border-sky-100', headerGradient: 'from-sky-800 via-sky-900 to-sky-950 text-white',
+    bg: 'bg-sky-50/60', headerBg: 'bg-sky-100', border: 'border-sky-100',
     badge: 'bg-sky-50 text-sky-700 border-sky-100', tagBadge: 'bg-sky-50 text-sky-600 border-sky-100',
     text: 'text-sky-900', accent: 'text-sky-600', iconBg: 'bg-sky-50 text-sky-600', bar: 'bg-sky-500', barBg: 'bg-sky-100',
   },
   {
-    bg: 'bg-indigo-50/60', border: 'border-indigo-100', headerGradient: 'from-indigo-800 via-indigo-900 to-indigo-950 text-white',
+    bg: 'bg-indigo-50/60', headerBg: 'bg-indigo-100', border: 'border-indigo-100',
     badge: 'bg-indigo-50 text-indigo-700 border-indigo-100', tagBadge: 'bg-indigo-50 text-indigo-600 border-indigo-100',
     text: 'text-indigo-900', accent: 'text-indigo-600', iconBg: 'bg-indigo-50 text-indigo-600', bar: 'bg-indigo-500', barBg: 'bg-indigo-100',
   },
   {
-    bg: 'bg-emerald-50/60', border: 'border-emerald-100', headerGradient: 'from-emerald-800 via-emerald-900 to-emerald-950 text-white',
+    bg: 'bg-emerald-50/60', headerBg: 'bg-emerald-100', border: 'border-emerald-100',
     badge: 'bg-emerald-50 text-emerald-700 border-emerald-100', tagBadge: 'bg-emerald-50 text-emerald-600 border-emerald-100',
     text: 'text-emerald-900', accent: 'text-emerald-600', iconBg: 'bg-emerald-50 text-emerald-600', bar: 'bg-emerald-500', barBg: 'bg-emerald-100',
   },
 ];
 
 export const OTHER_LEVEL_PALETTE: LevelColorPalette = {
-  bg: 'bg-slate-50', border: 'border-slate-200', headerGradient: 'from-slate-700 to-slate-900 text-white',
+  bg: 'bg-slate-50', headerBg: 'bg-slate-100', border: 'border-slate-200',
   badge: 'bg-slate-100 text-slate-700 border-slate-200', tagBadge: 'bg-slate-100 text-slate-600 border-slate-200',
   text: 'text-slate-900', accent: 'text-slate-600', iconBg: 'bg-slate-100 text-slate-600', bar: 'bg-slate-400', barBg: 'bg-slate-100',
 };

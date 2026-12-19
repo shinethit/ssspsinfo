@@ -8,9 +8,25 @@ export interface VersionItem {
 
 export const VERSIONS: VersionItem[] = [
   {
+    version: 'v24.43',
+    date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၉ ရက်',
+    isLatest: true,
+    title: 'v24.43 — ရှမ်း (တောင်) ကျောင်းစာရင်း ကြည့်ရလွယ်အောင်',
+    changes: [
+      { type: 'improve', text: 'အဆင့်ခေါင်းစဉ် အမည်းရောင် အကြီးကြီးများကို အရောင်နု တစ်တန်းတည်း ခေါင်းစဉ်များ ပြောင်းထားပါသည် — အဆင့်အမည်၊ ကျောင်းအရေအတွက်နှင့် မြှားသာ ပါပါသည်။' },
+      { type: 'improve', text: 'ခေါင်းစဉ်ကို ထပ်ရေးထားသော စာတန်းနှင့် “ဖွင့်ရန်” စာလုံးကို ဖယ်လိုက်ပါသည်။ ခေါင်းစဉ်တစ်တန်းလုံးကို နှိပ်နိုင်ပြီး နှိပ်ရ လွယ်ကူဆဲ ဖြစ်ပါသည်။' },
+      { type: 'fix', text: 'ရှာဖွေခြင်း သို့မဟုတ် စစ်ထုတ်ခြင်း (နှစ်စဉ်ကြေး၊ ဇုန်၊ အဆင့်) လုပ်လိုက်ရင် ကိုက်ညီသော ကျောင်းများ အလိုအလျောက် ပွင့်ပြပါသည် — ထပ်နှိပ် ဖွင့်စရာ မလိုတော့ပါ။ ကိုယ်တိုင် ပြန်ခေါက်ထားရင်တော့ ခေါက်ထားသည့်အတိုင်း နေပါသည်။' },
+      { type: 'improve', text: 'စာမျက်နှာ စဖွင့်ချိန်မှာ ပထမအဆင့်သာ ပွင့်နေပြီး ကျန်အဆင့်များကို တစ်တန်းစီ မြင်ရပါသည်။ ကျောင်းအချက်အလက်၊ အရေအတွက်၊ ရှာဖွေမှုနှင့် Excel ထုတ်ယူမှု မပြောင်းပါ။' },
+      { type: 'improve', text: 'The huge dark level bars in the Shan (South) school list are now one light row each — level name, school count and a chevron.' },
+      { type: 'improve', text: 'The sub-line that repeated the title, and the “ဖွင့်ရန်” word beside the chevron, are gone. The whole row is still the tap target.' },
+      { type: 'fix', text: 'Searching or filtering — annual fee, zone or level — now opens every group that has a match, so no school hides behind an extra tap. A group you close by hand stays closed.' },
+      { type: 'improve', text: 'The page opens with the first level showing and every other level one row away. School information, counts, search and the Excel export are unchanged.' },
+    ],
+  },
+  {
     version: 'v24.42',
     date: '၂၀၂၆ ခုနှစ်၊ ဒီဇင်ဘာလ ၁၈ ရက်',
-    isLatest: true,
+    isLatest: false,
     title: 'v24.42 — ၂၀၂၇ တက္ကသိုလ်ဝင်စာမေးပွဲ အချိန်စာရင်းနှင့် ကျန်ရက်၊ ရှမ်း (တောင်) ကျောင်းစာရင်း',
     changes: [
       { type: 'feat', text: 'ပင်မစာမျက်နှာမှာ ၂၀၂၇ တက္ကသိုလ်ဝင်စာမေးပွဲ စတင်ရန် ကျန်ချိန် — ရက်၊ နာရီ၊ မိနစ်၊ စက္ကန့် — အချိန်နှင့်တစ်ပြေးညီ ရေတွက်ပြနေပါသည်။ ဖုန်း အချိန်ဇုန် ဘာပဲဖြစ်ဖြစ် မြန်မာနိုင်ငံ အချိန်ဖြင့်သာ တွက်ပါသည်။' },

@@ -230,7 +230,7 @@ describe('wiring (v24.42)', () => {
     const entry = v.slice(v.indexOf("version: 'v24.42'"), v.indexOf("version: 'v24.41'"));
     expect(entry).toContain('တက္ကသိုလ်ဝင်စာမေးပွဲ');
     expect(entry).toContain('counts down live');
-    expect(entry).toContain('isLatest: true');
+    expect(entry).toContain('isLatest: false'); // v24.43 is latest now
     expect(entry).not.toMatch(/Admin|အက်ဒမင်|Firestore/);
   });
 
